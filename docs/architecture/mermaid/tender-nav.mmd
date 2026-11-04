@@ -1,0 +1,11 @@
+flowchart LR
+    list["C1 Tender list"]
+    intake["C2 Intake inbox"]
+    overview["C3 Overview"]
+    workspace["Workspace sub-nav"]
+    drafting["Drafting app C9–C11"]
+
+    list --> overview
+    intake --> list
+    overview --> workspace
+    workspace --> drafting
