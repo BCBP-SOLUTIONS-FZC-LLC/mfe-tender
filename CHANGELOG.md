@@ -29,6 +29,7 @@ Nothing is tagged yet. `package.json` `version` is `0.0.0`. Everything that is t
 - Workspace storage, Tier 3 metrics, and the message catalog now live under `src/infrastructure` (`storage`, `telemetry`, `configuration`). `src/data/tenderEdits.ts`, `src/metrics.ts`, and `src/i18n.ts` re-export those modules, so existing imports keep working.
 - Pages, layouts, and tests follow the constitution tree. Routes are `src/app/routes.tsx`, layouts `src/app/layouts`, pages `src/presentation/pages`, and Vitest `src/tests`. `src/App.tsx` re-exports the routes so the shell still loads `./App` from that file.
 - GitHub Actions pipeline (`ci`, `validate-test`, `validate-quality`, `validate-metrics`, `changelog-check`, `release`), Dependabot, and issue and PR templates. See [docs/pipeline](docs/pipeline/README.md).
+- Quality gate matches web-shell: ESLint with no warnings, architecture lint (`.dependency-cruiser.cjs`), `metrics-check` against the SDK meters, and `tsc`. The test gate also enforces a gzip bundle budget. A release keeps hidden source maps as a workflow artifact and does not attach them to the GitHub Release. Dependabot reads GitHub Packages with `PACKAGES_READ_TOKEN`.
 - Operator docs: this changelog, [README.md](README.md), [VERSIONING.md](VERSIONING.md), [CONTRIBUTING.md](CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [docs/](docs/README.md).
 
 ### Removed

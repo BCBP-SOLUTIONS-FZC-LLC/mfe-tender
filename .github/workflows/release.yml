@@ -97,6 +97,15 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # Not attached to the GitHub Release: for reading production stack traces of this build.
+      - name: Upload source maps
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sourcemaps-${{ env.RELEASE_TAG }}
+          path: sourcemaps_mfe-tender_*.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+
   docker:
     name: Docker image → GHCR
     runs-on: ubuntu-latest

@@ -78,6 +78,7 @@ There is nothing to migrate. The remote emitted no metrics before this inventory
 | Check | Where |
 |---|---|
 | Namespace, suffixes, required labels, prohibited labels, registry names and label vocabulary for every metric in `src/infrastructure/telemetry/metrics.ts` | `src/tests/unit/metrics/tender-metrics.test.tsx` (`npm test`). The SDK's `getServiceMeter` also throws `InvalidMetricError` at registration. |
+| The same rules through the SDK's meters, plus literal names and the inventory table | `npm run metrics-check` ([`.github/scripts/metrics-check.mjs`](../.github/scripts/metrics-check.mjs)), in Validate / Quality |
 | The same inventory through platform-gincommon's `metricslint check -strict` | [`.github/workflows/validate-metrics.yml`](../.github/workflows/validate-metrics.yml). It builds `metricslint` at the gincommon commit the installed SDK's registry copy came from. |
 
 To produce the inventory locally:

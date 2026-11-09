@@ -12,6 +12,8 @@ name: Changelog check
       - 'Dockerfile'
       - 'nginx/**'
       - 'rsbuild.config.ts'
+      - 'config/**'
+      - 'public/config/**'
       - 'index.html'
 
 permissions:

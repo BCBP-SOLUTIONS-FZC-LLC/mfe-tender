@@ -1,5 +1,5 @@
 # Reusable workflow — quality gate.
-# Workflow hygiene · digest-pinned Dockerfile · npm audit.
+# Lint · architecture · metrics · typecheck · workflow hygiene · digest-pinned Dockerfile · npm audit.
 # Called by ci.yml and release.yml. Must pass before push/release.
 name: Validate / Quality
 
@@ -38,17 +38,29 @@ jobs:
           node-version: 26
           cache: npm
 
-      # @bcbp-solutions-fzc-llc/webpack-preset comes from GitHub Packages (.npmrc). This repository
-      # needs read access on the package's page: Package settings → Manage Actions access.
+      # @bcbp-solutions-fzc-llc/* come from GitHub Packages (.npmrc). This repository needs read
+      # access on each package's page: Package settings → Manage Actions access.
       - name: Install dependencies
         run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # The platform's rules (@bcbp-solutions-fzc-llc/eslint-plugin: SDK storage, no unsafe HTML, public
-      # SDK subpaths, …) and the React hooks rules, as in web-shell.
-      - name: Lint
-        run: npm run lint
+      - name: Lint (ESLint + platform rules)
+        run: npm run lint -- --max-warnings 0
+
+      # Clean Architecture component boundaries (.dependency-cruiser.cjs): every dependency in src/
+      # must be declared; the counterpart of the IAM services' go-arch-lint.
+      - name: Architecture lint (component boundaries)
+        run: npm run -s arch-lint
+
+      # Enterprise Platform Observability Standard (docs/observability.md): the SDK's own meters
+      # reject a definition that breaks the standard, and every name must be in the inventory.
+      # validate-metrics.yml still runs gincommon's metricslint on the rendered exposition.
+      - name: Metrics follow the observability standard
+        run: npm run -s metrics-check
+
+      - name: Typecheck (sources and tests)
+        run: npm run typecheck
 
       # Workflow files must use literal operators, not HTML entity encodings.
       - name: Reject HTML-escaped operators in workflow files
