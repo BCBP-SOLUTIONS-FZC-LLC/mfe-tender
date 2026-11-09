@@ -6,7 +6,7 @@ Six workflow files. Markdown-only pushes and pull requests skip `ci.yml` (`paths
 
 | Workflow | When | What it decides |
 |---|---|---|
-| [`ci.yml`](../../.github/workflows/ci.yml) | Pull request or push to `main` or `master`, or a manual run | Tests, image, scan, smoke. Push to `main` also publishes and signs |
+| [`ci.yml`](../../.github/workflows/ci.yml) | Pull request or push to `main` or `master`, or a manual run | Tests, browser, image, scan, smoke. Push to `main` also publishes and signs |
 | [`validate-test.yml`](../../.github/workflows/validate-test.yml) | Called by `ci.yml` and `release.yml` | Vitest, the 95% coverage gate, `npm run build`, then the bundle budget |
 | [`validate-quality.yml`](../../.github/workflows/validate-quality.yml) | Called by `ci.yml` and `release.yml` | ESLint with the platform rules, arch-lint, metrics-check, the typecheck, workflow hygiene, digest-pinned `FROM` lines, production `npm audit` |
 | [`validate-metrics.yml`](../../.github/workflows/validate-metrics.yml) | Called by `ci.yml` and `release.yml`, or a manual run | `metricslint check -strict` from the pinned `platform-gincommon` accepts the metric inventory. See [observability](../observability.md) |
@@ -26,7 +26,8 @@ flowchart LR
     metrics["validate-metrics\nmetricslint -strict"]
     build["build-image\nHadolint then Buildx cache"]
     trivy["trivy\nCRITICAL HIGH UNKNOWN"]
-    smoke["smoke\nsize, /healthz, /, remoteEntry.js"]
+    smoke["smoke\nsize, /healthz, test/smoke"]
+    browser["browser\nPlaywright, production build"]
     summary["pr-summary\npull requests only"]
     push["push\nmain and master only\nGHCR and Cosign"]
 
@@ -40,16 +41,18 @@ flowchart LR
     build --> summary
     trivy --> summary
     smoke --> summary
+    browser --> summary
     test --> push
     quality --> push
     metrics --> push
     trivy --> push
     smoke --> push
+    browser --> push
 ```
 
 Source: [`mermaid/ci-flow.mmd`](mermaid/ci-flow.mmd).
 
-`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `validate-quality` and `validate-metrics` do not block those two. They do block `push`. The summary comment is posted whatever the results (`if: always()`), failures included. The host's browser suite and its dashboard contract stay in web-shell; they load this remote rather than the other way around.
+`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `browser` runs beside them and does not wait for the image. `validate-quality` and `validate-metrics` do not block the scan or the smoke run. They, and `browser`, block `push`. The summary comment is posted whatever the results (`if: always()`), failures included. web-shell's dashboard-contract job still loads this remote inside the host; that suite stays there.
 
 | Job | Gate |
 |---|---|
@@ -58,7 +61,8 @@ Source: [`mermaid/ci-flow.mmd`](mermaid/ci-flow.mmd).
 | `validate-metrics` | Renders the inventory and runs platform-gincommon's `metricslint check -strict`. See [observability](../observability.md) |
 | `build-image` | Hadolint on `Dockerfile`, then a `linux/amd64` build tagged `mfe-tender-ci-test` and stored in the Actions cache. Build arg: `PUBLIC_APP1_URL` from the repository variable, otherwise `http://localhost:5001` |
 | `trivy` | Reloads that cached image. Fails on unfixed **CRITICAL**, **HIGH**, or **UNKNOWN**. SARIF is uploaded and does not fail the job by itself. CycloneDX SBOM is an artifact named `sbom-<sha>`. Allowlist file: [`.trivyignore`](../../.trivyignore). See [the image runbook](../runbook-image-scan.md) |
-| `smoke` | Same cached image. [`.github/scripts/smoke-tests.sh`](../../.github/scripts/smoke-tests.sh): at most 200 MB, `GET /healthz` contains `ok`, `GET /` is 200 and contains `id="app"`, `GET /remoteEntry.js` is 200 |
+| `smoke` | Same cached image. [`.github/scripts/smoke-tests.sh`](../../.github/scripts/smoke-tests.sh): at most 200 MB, `/healthz`, `/` and `/remoteEntry.js` answer, no source maps in the image, then `npm run test-smoke` ([test/smoke](../../test/smoke/README.md)) |
+| `browser` | Production standalone build in Chromium, Firefox and WebKit ([test/browser](../../test/browser/README.md)). Playwright's `v1.64.1-noble` image, the same digest as web-shell. Gates `push`. The host's contract suite stays in web-shell |
 | `pr-summary` | [`.github/scripts/pr-summary.js`](../../.github/scripts/pr-summary.js) posts one comment. The coverage cell uses the `pct` output of `validate-test` |
 | `push` | Push events on `main` or `master` only. Publishes `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` with the branch tag and `sha-<short>`, `provenance` and `sbom` on the build, then Cosign keyless sign and verify. The verify identity is `refs/heads/main` or `refs/heads/master` |
 
@@ -96,6 +100,8 @@ Checkout uses `secrets.CI_REPO_READ_TOKEN` when set, otherwise `github.token`.
 | Quality gate | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check`, `npm run typecheck` |
 | Coverage gate | `npm run test:ci` |
 | Production build and budget | `npm run build`, then `npm run budget` |
+| Browser suite | `npm run build`, then `npm run test-browser` |
+| Image smoke suite | `SMOKE_BASE_URL=http://127.0.0.1:18080 npm run test-smoke` against a running image |
 | Pre-commit checks | `npm run hooks:install`, then commit |
 | Image | `docker build -t mfe-tender:dev .` |
 

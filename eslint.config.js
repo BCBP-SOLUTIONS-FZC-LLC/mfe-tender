@@ -27,7 +27,7 @@ function browserProperties(message) {
 }
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'test-results', 'playwright-report'] },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
@@ -90,7 +90,7 @@ export default tseslint.config(
   },
   {
     // Tests drive the real browser APIs the SDK wraps (storage, DOM) to set up fixtures.
-    files: ['src/tests/**/*.{ts,tsx}'],
+    files: ['src/tests/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

@@ -31,6 +31,7 @@ Nothing is tagged yet. `package.json` `version` is `0.0.0`. Everything that is t
 - GitHub Actions pipeline (`ci`, `validate-test`, `validate-quality`, `validate-metrics`, `changelog-check`, `release`), Dependabot, and issue and PR templates. See [docs/pipeline](docs/pipeline/README.md).
 - Quality gate matches web-shell: ESLint with no warnings, architecture lint (`.dependency-cruiser.cjs`), `metrics-check` against the SDK meters, and `tsc`. The test gate also enforces a gzip bundle budget. A release keeps hidden source maps as a workflow artifact and does not attach them to the GitHub Release. Dependabot reads GitHub Packages with `PACKAGES_READ_TOKEN`.
 - Architecture lint uses web-shell's component map: each folder's allowed dependencies are declared, and ESLint repeats the domain, application and infrastructure rules (pages may still call the SDK and the composition root). `src/tests/unit/arch-lint.test.ts` and `layer-rules.test.ts` prove each rule fires.
+- The image smoke gate runs `test/smoke` (the shell's GET-only suite, for this remote's document, `remoteEntry.js`, manifest integrity and runtime config). A browser job runs the production standalone build in Chromium, Firefox and WebKit (`test/browser`) and gates push. The host's contract suite stays in web-shell.
 - Operator docs: this changelog, [README.md](README.md), [VERSIONING.md](VERSIONING.md), [CONTRIBUTING.md](CONTRIBUTING.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [docs/](docs/README.md).
 
 ### Removed

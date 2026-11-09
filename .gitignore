@@ -25,3 +25,7 @@ docker.local.env
 *.njsproj
 *.sln
 *.sw?
+
+# Real-browser suite (Playwright)
+test-results/
+playwright-report/
