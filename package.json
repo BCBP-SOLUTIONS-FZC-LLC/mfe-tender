@@ -10,6 +10,8 @@
     "dev": "rsbuild dev",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && rsbuild build && node config/remote-manifest-entry.mjs",
     "test": "vitest run",
+    "test-unit": "vitest run src/tests/unit test/unit",
+    "test-e2e": "vitest run src/tests/e2e",
     "test:coverage": "vitest run --coverage",
     "test-smoke": "vitest run --config vitest.smoke.config.ts",
     "test-browser": "playwright test",

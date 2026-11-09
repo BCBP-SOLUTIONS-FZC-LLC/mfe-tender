@@ -1,0 +1,13 @@
+graph LR
+    subgraph remote["tenders, when the shell has loaded it"]
+        meters["getServiceMeter\ntender_management_tenders_actions_total\ntender_management_tenders_step_up_required_total"]
+        bounds["MFEErrorBoundary mfe=tenders"]
+    end
+    subgraph alone["standalone page"]
+        ident["initializeCore\nservice mfe-tender, domain portal"]
+        warn["runtime config unavailable\nconsole warn outside local, dev, test"]
+    end
+    shell["web-shell starts tracing, logging and metrics\nand exports to /otel"]
+    meters --> shell
+    bounds --> shell
+    ident --> warn

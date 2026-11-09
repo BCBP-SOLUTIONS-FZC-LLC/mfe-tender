@@ -1,0 +1,40 @@
+graph LR
+    expose(["src/App.tsx"])
+    routes(["app/routes.tsx"])
+    layouts(["app/layouts"])
+    comp(["app/composition.ts"])
+    stand(["app/bootstrap/standalone.ts"])
+    pages(["presentation/pages"])
+    hooks(["hooks/"])
+    ui(["components/, theme/, lib/"])
+    appn(["application/tender"])
+    domain(["domain/tender"])
+    infra(["infrastructure/"])
+    facades(["src/i18n.ts, src/metrics.ts,\nsrc/data/tenderEdits.ts"])
+    sdk(["frontend-sdk subpaths"])
+
+    expose --> routes
+    routes --> layouts
+    routes --> pages
+    routes --> sdk
+    layouts --> hooks
+    layouts --> ui
+    layouts --> sdk
+    pages --> comp
+    pages --> appn
+    pages --> hooks
+    pages --> ui
+    pages --> sdk
+    hooks --> comp
+    hooks --> appn
+    hooks --> facades
+    hooks --> sdk
+    comp --> infra
+    comp -. types .-> domain
+    appn --> domain
+    infra --> domain
+    infra --> sdk
+    facades --> infra
+    ui --> facades
+    ui --> sdk
+    stand --> sdk

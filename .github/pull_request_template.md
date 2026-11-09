@@ -15,7 +15,7 @@ Provide a clear description of the changes.
 ---
 
 ## Testing
-- [ ] `npm run test:ci` passes (unit, integration, e2e, coverage ≥ 95%)
+- [ ] `npm run test:ci` passes (unit and e2e, coverage ≥ 95%)
 - [ ] `npm run build` passes (typecheck and production bundle)
 - [ ] Manual testing performed (tender list, intake, tender workspace, theme, logout), standalone and inside web-shell
 
@@ -26,7 +26,7 @@ Provide a clear description of the changes.
 ### Code Quality
 - [ ] No debug logs or commented-out code
 - [ ] No secrets, tokens, or `.env` values committed
-- [ ] `CHANGELOG.md` updated under `Unreleased` when this PR changes `src/`, dependencies, the Dockerfile, or nginx config
+- [ ] `CHANGELOG.md` updated under `Unreleased` (a dated subsection) when this PR changes `src/`, `package.json`, `package-lock.json`, `Dockerfile`, `nginx/`, `rsbuild.config.ts`, `config/`, `public/config/`, or `index.html`
 
 ### Remote contract
 - [ ] Container `tenders`, expose `./App`, and the preset version still load in the shell (`rsbuild.config.ts`; preset not newer than web-shell's SDK)

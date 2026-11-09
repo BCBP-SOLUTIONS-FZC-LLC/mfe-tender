@@ -30,6 +30,7 @@
   "theme.choose": "Choose theme",
   "theme.list": "Themes",
   "theme.appThemes": "App themes",
+  "theme.daisy": "daisyUI",
 
   "load.tendersFailed": "Tenders could not be loaded.",
   "load.tenderFailed": "Tender could not be loaded.",

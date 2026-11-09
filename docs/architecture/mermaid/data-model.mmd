@@ -1,0 +1,22 @@
+classDiagram
+    class TenderRepository {
+        listTenders()
+        getTender(id)
+        listIntake()
+        savePatch(id, patch)
+        saveRows(key, rows)
+    }
+    class TenderDetail {
+        id, title, lifecycle
+        documents, kti, risks
+    }
+    class TenderPatch {
+        fields the screens may change
+    }
+    class FixtureAdapter {
+        reads src/mocks
+        writes SDK storage
+    }
+    TenderRepository <|.. FixtureAdapter
+    FixtureAdapter --> TenderDetail
+    TenderRepository --> TenderPatch

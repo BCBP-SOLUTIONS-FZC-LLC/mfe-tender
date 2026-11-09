@@ -4,8 +4,8 @@ flowchart LR
     metrics["validate-metrics\nmetricslint -strict"]
     build["build-image\nHadolint then Buildx cache"]
     trivy["trivy\nCRITICAL HIGH UNKNOWN"]
-    smoke["smoke\nsize, /healthz, test/smoke"]
-    browser["browser\nPlaywright, production build"]
+    smoke["smoke\nsize, startup gate, no .map\nnpm run test-smoke"]
+    browser["browser\nChromium, Firefox, WebKit\nstandalone build"]
     summary["pr-summary\npull requests only"]
     push["push\nmain and master only\nGHCR and Cosign"]
 

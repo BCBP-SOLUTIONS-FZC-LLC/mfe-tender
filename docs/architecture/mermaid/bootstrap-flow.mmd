@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Browser
+    participant Main as main.tsx
+    participant Stand as startStandalone
+    participant SDK
+    participant App as App
+    Browser->>Main: GET / (standalone document)
+    Main->>Main: show the stored theme, or light
+    Main->>Stand: startStandalone (never rejects)
+    Stand->>SDK: initializeCore (portal / mfe-tender)
+    Stand->>SDK: loadRuntimeConfig, 5s
+    alt config missing or invalid
+        Stand->>Stand: warn; logout uses PUBLIC_APP1_URL
+    end
+    Stand->>App: MFEErrorBoundary + App
+    Note over Browser,App: Inside web-shell this file never runs. The shell loads remoteEntry.js and renders ./App.

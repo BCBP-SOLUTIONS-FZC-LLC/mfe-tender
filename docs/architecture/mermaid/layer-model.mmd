@@ -1,13 +1,54 @@
-flowchart TB
-    host["web-shell app1\nloads remoteEntry.js"]
-    app["src/App.tsx\nexpose ./App"]
-    shell["AppShellLayout\nsearch, theme, logout"]
-    pages["Tender list / Intake\nWorkspace C3–C17"]
-    data["src/mocks/tenders.ts\nfixture data"]
-    nginx["nginx :8080\n/healthz / remoteEntry.js"]
+graph TD
+    subgraph app["app/ — composition root"]
+        main["bootstrap/main.tsx\nstandalone entry"]
+        stand["bootstrap/standalone.ts\nidentity and runtime config"]
+        remoteEntry["bootstrap/remote.ts\nempty; the shell never loads it"]
+        routes["routes.tsx\nembedded or standalone router"]
+        layouts["layouts/\nchrome and workspace"]
+        comp["composition.ts\nfixture repository"]
+    end
 
-    host --> app
-    app --> shell
-    shell --> pages
-    pages --> data
-    nginx --> app
+    subgraph presentation["presentation/"]
+        pages["pages/\nC1–C8 and C12–C17"]
+    end
+
+    subgraph application["application/"]
+        usecases["tender/commands, queries"]
+    end
+
+    subgraph domain["domain/"]
+        dom["model, rules, TenderRepository"]
+    end
+
+    subgraph infrastructure["infrastructure/"]
+        infra["fixture adapter, storage,\ncatalog, metrics"]
+    end
+
+    subgraph localui["until platform-design-system"]
+        ui["components/, hooks/, theme/, lib/"]
+    end
+
+    subgraph sdk["frontend-sdk, shared from the shell"]
+        sdkmods["/react /auth /config /i18n\n/storage /logging /metrics /problem"]
+    end
+
+    expose["src/App.tsx\nexpose ./App"]
+
+    expose --> routes
+    main --> stand
+    main --> expose
+    main --> sdkmods
+    stand --> sdkmods
+    routes --> layouts
+    routes --> pages
+    layouts --> pages
+    pages --> comp
+    pages --> usecases
+    pages --> ui
+    pages --> sdkmods
+    hooks["hooks/"] --> comp
+    comp --> infra
+    usecases --> dom
+    infra -. types .-> dom
+    infra --> sdkmods
+    ui --> sdkmods

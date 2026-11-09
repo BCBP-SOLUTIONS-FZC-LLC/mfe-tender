@@ -10,12 +10,12 @@ Six workflow files. Markdown-only pushes and pull requests skip `ci.yml` (`paths
 | [`validate-test.yml`](../../.github/workflows/validate-test.yml) | Called by `ci.yml` and `release.yml` | Vitest, the 95% coverage gate, `npm run build`, then the bundle budget |
 | [`validate-quality.yml`](../../.github/workflows/validate-quality.yml) | Called by `ci.yml` and `release.yml` | ESLint with the platform rules, arch-lint, metrics-check, the typecheck, workflow hygiene, digest-pinned `FROM` lines, production `npm audit` |
 | [`validate-metrics.yml`](../../.github/workflows/validate-metrics.yml) | Called by `ci.yml` and `release.yml`, or a manual run | `metricslint check -strict` from the pinned `platform-gincommon` accepts the metric inventory. See [observability](../observability.md) |
-| [`changelog-check.yml`](../../.github/workflows/changelog-check.yml) | Pull request touching `src/`, the lockfile, the Dockerfile, nginx, the Rsbuild config, the runtime config, or `index.html` | `CHANGELOG.md` is in the diff |
+| [`changelog-check.yml`](../../.github/workflows/changelog-check.yml) | Pull request touching the remote, the lockfile, the Dockerfile, nginx, the Rsbuild config, the runtime config, or `index.html` | `CHANGELOG.md` is in the diff |
 | [`release.yml`](../../.github/workflows/release.yml) | Tag `vX.Y.Z` or `vX.Y.Z-*`, or a manual run with a tag input | Changelog section, image, SBOM, provenance, GitHub Release |
 
-Dependabot opens pull requests for npm, Docker, and GitHub Actions (`.github/dependabot.yml`). The npm job uses the `github-packages` registry with the Dependabot secret `PACKAGES_READ_TOKEN` (without it every npm update fails with a 401 on `npm.pkg.github.com`) and ignores `@bcbp-solutions-fzc-llc/*`, which are upgraded by hand, all three together.
+Dependabot opens pull requests for npm, Docker, and GitHub Actions (`.github/dependabot.yml`). The npm job uses the `github-packages` registry with the Dependabot secret `PACKAGES_READ_TOKEN` (without it every npm update fails with a 401 on `npm.pkg.github.com`) and ignores `@bcbp-solutions-fzc-llc/*`, which are upgraded by hand, all three together. A `@playwright/test` update also needs the browser job's container tag and digest bumped in the same PR.
 
-Node on every job is **26**. Every `npm ci` reads `@bcbp-solutions-fzc-llc/*` from GitHub Packages with `GITHUB_TOKEN` (`packages: read`). `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` is set so JavaScript actions run on the runner's current Node.
+Node on every job is **26**. Every `npm ci` reads `@bcbp-solutions-fzc-llc/*` from GitHub Packages with `GITHUB_TOKEN` (`packages: read`), and the image builds pass it as the BuildKit secret `npm_token`. The repository needs read access on each package's page (Package settings → Manage Actions access); without it `npm ci` fails with 403. `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` is set so JavaScript actions run on the runner's current Node.
 
 ## Pull request and main
 
@@ -26,8 +26,8 @@ flowchart LR
     metrics["validate-metrics\nmetricslint -strict"]
     build["build-image\nHadolint then Buildx cache"]
     trivy["trivy\nCRITICAL HIGH UNKNOWN"]
-    smoke["smoke\nsize, /healthz, test/smoke"]
-    browser["browser\nPlaywright, production build"]
+    smoke["smoke\nsize, startup gate, no .map\nnpm run test-smoke"]
+    browser["browser\nChromium, Firefox, WebKit\nstandalone build"]
     summary["pr-summary\npull requests only"]
     push["push\nmain and master only\nGHCR and Cosign"]
 
@@ -52,17 +52,17 @@ flowchart LR
 
 Source: [`mermaid/ci-flow.mmd`](mermaid/ci-flow.mmd).
 
-`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `browser` runs beside them and does not wait for the image. `validate-quality` and `validate-metrics` do not block the scan or the smoke run. They, and `browser`, block `push`. The summary comment is posted whatever the results (`if: always()`), failures included. web-shell's dashboard-contract job still loads this remote inside the host; that suite stays there.
+`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `validate-quality` and `validate-metrics` do not block those two. They, and `browser`, block `push`. `browser` does not wait for the image: it builds the standalone page itself. The summary comment is posted whatever the results (`if: always()`), failures included. web-shell's `dashboard-contract` job still loads this remote inside the host; that suite stays there and never blocks this repository's `push`.
 
 | Job | Gate |
 |---|---|
 | `validate-test` | `npm ci`, `npm run test:coverage`, [`.github/scripts/coverage-gate.mjs`](../../.github/scripts/coverage-gate.mjs) at 95% for statements, branches, functions, and lines, upload `coverage/`, then `npm run build` (`tsc` and Rsbuild) and `npm run budget` ([`.github/scripts/bundle-budget.mjs`](../../.github/scripts/bundle-budget.mjs): entry 230 KB, JS+CSS 270 KB, largest file 85 KB gzip, images 160 KB). See [the coverage runbook](../runbook-coverage-gate.md) |
 | `validate-quality` | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check` and `npm run typecheck`. No HTML entities in workflows or scripts. LF in `.github/scripts`, `.github/workflows`, `Dockerfile`, and `nginx/`. Every `FROM` is `image:tag@sha256:…`. `.dockerignore` exists. `npm audit --omit=dev --audit-level=high` |
 | `validate-metrics` | Renders the inventory and runs platform-gincommon's `metricslint check -strict`. See [observability](../observability.md) |
-| `build-image` | Hadolint on `Dockerfile`, then a `linux/amd64` build tagged `mfe-tender-ci-test` and stored in the Actions cache. Build arg: `PUBLIC_APP1_URL` from the repository variable, otherwise `http://localhost:5001` |
+| `build-image` | Hadolint on `Dockerfile`, then a `linux/amd64` build tagged `mfe-tender-ci-test` and stored in the Actions cache. Build args: `BUILD_VERSION`, `SOURCE_DATE_EPOCH`, and `PUBLIC_APP1_URL` (the repository variable, otherwise `http://localhost:5001`); secret `npm_token` |
 | `trivy` | Reloads that cached image. Fails on unfixed **CRITICAL**, **HIGH**, or **UNKNOWN**. SARIF is uploaded and does not fail the job by itself. CycloneDX SBOM is an artifact named `sbom-<sha>`. Allowlist file: [`.trivyignore`](../../.trivyignore). See [the image runbook](../runbook-image-scan.md) |
-| `smoke` | Same cached image. [`.github/scripts/smoke-tests.sh`](../../.github/scripts/smoke-tests.sh): at most 200 MB, `/healthz`, `/` and `/remoteEntry.js` answer, no source maps in the image, then `npm run test-smoke` ([test/smoke](../../test/smoke/README.md)) |
-| `browser` | Production standalone build in Chromium, Firefox and WebKit ([test/browser](../../test/browser/README.md)). Playwright's `v1.64.1-noble` image, the same digest as web-shell. Gates `push`. The host's contract suite stays in web-shell |
+| `smoke` | Same cached image, then Node 26 and `npm ci` (`NODE_AUTH_TOKEN`). [`.github/scripts/smoke-tests.sh`](../../.github/scripts/smoke-tests.sh): at most 200 MB, `GET /healthz` contains `ok`, `GET /` is 200 and contains `id="app"`, `GET /remoteEntry.js` is 200 and defines `__platform_mfe_tenders`, no `.map` file is in the image, then `npm run test-smoke` with `SMOKE_MODE=image` ([test/smoke](../../test/smoke/README.md): SPA rule, root-absolute scripts, manifest integrity, SDK-validated runtime config, document security headers) |
+| `browser` | In Playwright's digest-pinned image for the exact `@playwright/test` version (`mcr.microsoft.com/playwright:v1.64.1-noble`: browsers, their system libraries and Node 26 preinstalled, so nothing comes from apt; a step fails if the image lacks this version's browsers), `npm ci`, `npm run build`, `npm run test-browser` ([test/browser](../../test/browser/README.md)): Chromium, Firefox and WebKit against the standalone production build. The report is uploaded on failure. Gates `push`. This remote has no sign-in of its own, so there is no fake identity provider |
 | `pr-summary` | [`.github/scripts/pr-summary.js`](../../.github/scripts/pr-summary.js) posts one comment. The coverage cell uses the `pct` output of `validate-test` |
 | `push` | Push events on `main` or `master` only. Publishes `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` with the branch tag and `sha-<short>`, `provenance` and `sbom` on the build, then Cosign keyless sign and verify. The verify identity is `refs/heads/main` or `refs/heads/master` |
 
@@ -89,20 +89,55 @@ flowchart LR
 
 Source: [`mermaid/release-flow.mmd`](mermaid/release-flow.mmd).
 
-`verify-release-tag.sh` requires `RELEASE_TAG` to equal `git describe --tags --exact-match`. `extract-release-notes.sh` prints the body under `## [X.Y.Z]` and fails when that section is empty. The image tags drop the leading `v` (`{{version}}`). `latest` is applied only when the tag has no `-`. Release Trivy is **CRITICAL** and **HIGH** (it does not include `UNKNOWN`). The GitHub Release asset is `mfe-tender_<tag>_dist.tar.gz` plus checksums, the remote manifest entry, the SBOM and the provenance file. Source maps stay a workflow artifact (`sourcemaps-<tag>`, 90 days) and are not attached to the release. Publish waits for the image job. There is no deploy job.
+`publish` needs both `build` and `docker`. A failed scan does not open the GitHub Release. Nothing in this workflow deploys a cluster.
+
+`verify-release-tag.sh` requires `RELEASE_TAG` to equal `git describe --tags --exact-match`. The Git tag keeps the `v`. Image tags from `docker/metadata-action` drop it (`{{version}}`): `X.Y.Z`, `X.Y`, and `X`. `latest` is added when the tag has no `-`. A pre-release tag publishes `X.Y.Z-rc.N` only.
+
+Release Trivy fails on unfixed **CRITICAL** and **HIGH**. It does not include the CI job's **UNKNOWN** severity. Both jobs honor `.trivyignore`.
+
+The GitHub Release attaches `mfe-tender_<tag>_dist.tar.gz`, `checksums.txt`, `remote-manifest-entry.json`, `sbom.cyclonedx.json`, and `provenance.slsa.json`. The build's source maps stay a workflow artifact (`sourcemaps-<tag>`, 90 days), for reading production stack traces. They are not attached to the Release. Notes come from the matching `## [X.Y.Z]` section. Steps when a tag fails are in [the release runbook](../runbook-release.md). Maintainer order of work is in [VERSIONING.md](../../VERSIONING.md).
 
 Checkout uses `secrets.CI_REPO_READ_TOKEN` when set, otherwise `github.token`.
 
+## Changelog check
+
+`changelog-check.yml` is separate from `ci.yml`. It runs on pull requests whose paths include any of:
+
+- `src/**`
+- `package.json`, `package-lock.json`
+- `Dockerfile`, `nginx/**`
+- `rsbuild.config.ts`, `config/**`, `public/config/**`, `index.html`
+
+The job fails when `CHANGELOG.md` is absent from that diff. A docs-only pull request does not run it. A release tag is checked again by `verify-changelog-entry.sh`, which looks for `## [X.Y.Z]` and does not require the date.
+
 ## Local equivalents
 
-| CI step | Local command |
-|---|---|
-| Quality gate | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check`, `npm run typecheck` |
-| Coverage gate | `npm run test:ci` |
-| Production build and budget | `npm run build`, then `npm run budget` |
-| Browser suite | `npm run build`, then `npm run test-browser` |
-| Image smoke suite | `SMOKE_BASE_URL=http://127.0.0.1:18080 npm run test-smoke` against a running image |
-| Pre-commit checks | `npm run hooks:install`, then commit |
-| Image | `docker build -t mfe-tender:dev .` |
+```bash
+npm run hooks:install   # once per clone; again if .githooks/pre-commit changes
+npm run lint -- --max-warnings 0
+npm run arch-lint
+npm run metrics-check
+npm run typecheck
+npm run test:ci
+npm run build && npm run budget
+npm run test-browser    # after npm run build; Chromium locally once `npx playwright install chromium`
+```
 
-The hook does not replace `npm run test:ci`.
+`hooks:install` copies `.githooks/pre-commit` into `.git/hooks`. Each commit then checks staged env files, workflow hygiene, the Dockerfile digest pin, and `tsc`. `npm run lint`, `npm run arch-lint`, `npm run metrics-check` and `npm run typecheck` are the first half of `validate-quality`; `npm run test:ci`, `npm run build` and `npm run budget` are `validate-test`. They do not run Hadolint, Trivy, or the image smoke script. Image checks need Docker:
+
+```bash
+docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t mfe-tender:local .
+docker run -d --rm -p 127.0.0.1:18080:8080 mfe-tender:local
+SMOKE_BASE_URL=http://127.0.0.1:18080 npm run test-smoke
+```
+
+## Adding a check
+
+| You want | Change |
+|---|---|
+| A new unit or e2e test | A file under `src/tests`. The coverage gate already includes `src/**/*.{ts,tsx}` and excludes `src/tests` |
+| A new browser case | `test/browser`. It is not part of `npm test` or the coverage gate |
+| A new image behaviour | `nginx/` and `test/smoke/deployment.test.ts` together (`smoke-tests.sh` only for a startup check: size, `/healthz`, the container global, no source maps) |
+| A new workflow file rule | A step in `validate-quality.yml`. Keep the script LF |
+| A new build constant inside the image | A Dockerfile `ARG`, `rsbuild.config.ts` `source.define`, and the `build-args` blocks in `ci.yml` (`build-image`, `trivy`, `smoke`, `browser`, `push`) and `release.yml` (`docker`). Runtime settings go in `/config/runtime.json` instead |
+| A new release asset | `prepare-release-asset.sh` or `create-github-release.sh`, and the artifact upload/download pair in `release.yml` |

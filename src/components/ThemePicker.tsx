@@ -88,7 +88,7 @@ export function ThemePicker({ activeThemeId, open, onOpenChange, onSelect }: The
           ))}
           <div className={`my-1.5 border-t ${dashBorderClass}`} role="separator" />
           <p className="px-3 pb-1 text-[0.65rem] font-semibold uppercase tracking-wider text-aura-muted">
-            daisyUI
+            {t('theme.daisy')}
           </p>
           {daisyThemes.map((theme) => (
             <ThemeOption
