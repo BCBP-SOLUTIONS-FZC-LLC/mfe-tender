@@ -1,0 +1,20 @@
+{
+  "risk.choiceRequired": "Recommendation is advisory only — you must explicitly choose Bid, No-Bid or Reject.",
+  "risk.rationaleRequired": "Rationale and named decider are required.",
+  "risk.recorded": "{choice} recorded by {decider}.",
+  "risk.title": "Risk & Bid / No-Bid",
+  "risk.subtitle": "Advisory recommendation only — never pre-selected.",
+  "risk.overallRecommendation": "Overall Recommendation",
+  "risk.advisoryOutcome": "Advisory Outcome",
+  "risk.confidence": "Confidence",
+  "risk.advisoryNotice": "Important: Recommendation is advisory only",
+  "risk.riskMatrix": "Risk Matrix",
+  "risk.categoryRisk": "{category} Risk",
+  "risk.evidencePanel": "Evidence Panel · Contributing Factors",
+  "risk.decisionSection": "Decision Section",
+  "risk.rationaleLabel": "Decision Rationale (Required)",
+  "risk.rationalePlaceholder": "Decision rationale…",
+  "risk.decider": "Decider",
+  "risk.deciderPlaceholder": "Jane Smith",
+  "risk.submit": "Submit Decision"
+}

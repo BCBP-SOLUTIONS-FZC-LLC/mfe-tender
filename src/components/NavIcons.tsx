@@ -39,20 +39,6 @@ export function IconTenders({ className = 'h-5 w-5' }: IconProps) {
   )
 }
 
-export function IconDrafting({ className = 'h-5 w-5' }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M5 19h4l9.5-9.5a1.5 1.5 0 00-2.1-2.1L7 16.9V19z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path d="M13.5 6.5l2.1 2.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 export function IconList({ className = 'h-5 w-5' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
@@ -99,20 +85,6 @@ export function IconSidebar({ className = 'h-5 w-5' }: IconProps) {
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2" stroke="currentColor" strokeWidth="1.5" />
       <path d="M9 5v14" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
-
-export function IconBell({ className = 'h-5 w-5' }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M6 17h12l-1.2-1.5a6.5 6.5 0 01-1.3-4V9a4.5 4.5 0 00-9 0v2.5c0 1.5-.5 2.9-1.3 4L6 17z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path d="M10 19a2 2 0 004 0" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   )
 }

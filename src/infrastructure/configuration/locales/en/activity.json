@@ -1,0 +1,13 @@
+{
+  "activity.filterAll": "All",
+  "activity.filterHuman": "Human",
+  "activity.filterAutomation": "Automation",
+  "activity.filterUploads": "Uploads",
+  "activity.filterDecisions": "Decisions",
+  "activity.filterApprovals": "Approvals",
+  "activity.filterAiGeneration": "AI Generation",
+  "activity.title": "Activity",
+  "activity.subtitle": "Unified audit feed of human and automation actions.",
+  "activity.emptyMessage": "No activity for this filter.",
+  "activity.emptyTitle": "No activity"
+}

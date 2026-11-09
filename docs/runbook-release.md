@@ -12,7 +12,7 @@
 
 ## Image built with the wrong shell origin
 
-`VITE_APP1_URL` is a build arg. The workflow uses the repository variable of that name, otherwise `http://localhost:5001`. A production tag built without the variable sends logout to localhost. Set the variable and re-run the workflow. The value is public in the bundle.
+`PUBLIC_APP1_URL` is a build arg. The workflow uses the repository variable of that name, otherwise `http://localhost:5001`. A production tag built without the variable sends logout to localhost. Set the variable and re-run the workflow. The value is public in the bundle.
 
 ## Image tag looks wrong
 

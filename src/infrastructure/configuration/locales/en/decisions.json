@@ -1,0 +1,20 @@
+{
+  "decisions.title": "Decisions",
+  "decisions.subtitle": "Timeline of Stage decisions with filters by type, stage, decider and date.",
+  "decisions.decisionType": "Decision type",
+  "decisions.all": "All",
+  "decisions.stage": "Stage",
+  "decisions.decider": "Decider",
+  "decisions.timelinePanel": "Timeline",
+  "decisions.by": "By: {decider}",
+  "decisions.reason": "Reason:",
+  "decisions.createPanel": "Create decision (authorized Tender Admin)",
+  "decisions.decision": "Decision",
+  "decisions.decisionPlaceholder": "e.g. Bid",
+  "decisions.inputs": "Inputs",
+  "decisions.inputsPlaceholder": "Documents / packs used",
+  "decisions.rationale": "Required rationale",
+  "decisions.required": "Decision, decider and rationale are required.",
+  "decisions.recorded": "Decision recorded.",
+  "decisions.create": "Create decision"
+}

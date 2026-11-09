@@ -26,19 +26,19 @@ The hook rejects:
 
 ## What a change has to keep true
 
-- Federation name stays `app3`, the expose stays `./App`, and the shared React ranges stay aligned with web-shell (`module-federation.config.ts`).
+- Federation name stays `tenders`, the expose stays `./App`, and the shared React version stays aligned with web-shell (`rsbuild.config.ts`).
 - `./App` keeps optional `userLabel` and `onLogout`. New required props are a breaking change ([VERSIONING.md](VERSIONING.md)).
 - Route prefix stays `/t/:slug/tenders/*` unless VERSIONING and the shell are updated together.
-- A new `VITE_*` variable is documented in [README.md](README.md) and given a Dockerfile `ARG` default when the image needs it.
-- `localStorage` stays limited to `bcbp.appTheme` and `bcbp.themeMode`.
-- nginx keeps `/healthz`, port 8080, and no-cache on `remoteEntry.js` and `mf-manifest.json`.
+- A new `PUBLIC_*` variable is documented in [README.md](README.md) and given a Dockerfile `ARG` default when the image needs it.
+- Theme preference stays in the SDK storage namespace for this remote.
+- nginx keeps `/healthz`, port 8080, and no-cache on `remoteEntry.js`.
 
 ## Tests
 
 | Layer | Directory | Use it for |
 |---|---|---|
-| Unit | `test/unit` | Theme helpers, presentational UI helpers, `main.tsx` |
-| End to end | `test/e2e` | Render `App` inside `MemoryRouter` (embedded) and without one (standalone `BrowserRouter`) |
+| Unit | `src/tests/unit` | Theme helpers, presentational UI helpers, `main.tsx` |
+| End to end | `src/tests/e2e` | Render `App` inside `MemoryRouter` (embedded) and without one (standalone `BrowserRouter`) |
 
 `npm run test:ci` must stay at or above 95% statements, branches, functions, and lines. The check is `.github/scripts/coverage-gate.mjs`, not a Vitest threshold.
 
@@ -46,8 +46,8 @@ The hook rejects:
 
 | You changed | Update |
 |---|---|
-| `src/`, dependencies, Dockerfile, nginx, Vite or federation config, `index.html` | `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) |
-| A route, prop, or `VITE_*` name | [README.md](README.md) and, if the contract moved, [VERSIONING.md](VERSIONING.md) |
+| `src/`, dependencies, Dockerfile, nginx, Rsbuild or federation config, `index.html` | `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) |
+| A route, prop, or `PUBLIC_*` name | [README.md](README.md) and, if the contract moved, [VERSIONING.md](VERSIONING.md) |
 | A pipeline job | [docs/pipeline/README.md](docs/pipeline/README.md) and the matching runbook |
 
 ## Branches and commits

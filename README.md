@@ -1,6 +1,6 @@
 # mfe-tender
 
-Tender discovery, intake, information, lifecycle and tracking remote for the BCBP shell. Module Federation name **`app3`**. The shell (`web-shell`, container `app1`) loads `remoteEntry.js` and mounts `./App`. This repo does not sign users in. Drafting screens C9–C11 belong to a separate Drafting remote.
+Tender discovery, intake, information, lifecycle and tracking remote for the BCBP shell. Module Federation name **`tenders`**. The shell (`web-shell`) loads `remoteEntry.js` and mounts `./App`. This repo does not sign users in. Drafting screens C9–C11 belong to a separate Drafting remote.
 
 `package.json` is private. Consume the GHCR image or the release tarball. Do not `npm install` this package. Versioning rules are in [VERSIONING.md](VERSIONING.md).
 
@@ -8,10 +8,10 @@ Tender discovery, intake, information, lifecycle and tracking remote for the BCB
 
 | Piece | Role |
 |---|---|
-| `src/App.tsx` | Exposed module. Relative routes when a router already exists, otherwise its own `BrowserRouter` |
-| `src/layouts/AppShellLayout.tsx` | Sidebar (list + intake), search, theme, logout |
-| `src/layouts/TenderWorkspaceLayout.tsx` | C3 header and sub-navigation for C4–C17 |
-| `src/pages/` | C1 list, C2 intake, and workspace screens C3–C8 / C12–C17 |
+| `src/App.tsx` | Federation expose. Re-exports `src/app/routes.tsx` |
+| `src/app/layouts/AppShellLayout.tsx` | Sidebar (list + intake), search, theme, logout |
+| `src/app/layouts/TenderWorkspaceLayout.tsx` | C3 header and sub-navigation for C4–C17 |
+| `src/presentation/pages/` | C1 list, C2 intake, and workspace screens C3–C8 / C12–C17 |
 | `src/mocks/tenders.ts` | Fixture tenders, intake, KTI fields, risks, stages, tracking data |
 | `src/theme/` | Aura light/dark and daisyUI themes in `localStorage` |
 | `nginx/default.conf` | Static host for the production image |
@@ -20,8 +20,8 @@ Props the shell may pass:
 
 | Prop | Meaning |
 |---|---|
-| `userLabel` | Display name or email. Default `Tender Admin` |
-| `onLogout` | Called from the header. When omitted, the browser goes to `VITE_APP1_URL` |
+| `userLabel` | Display name or email. Default: the signed-in user's email or name, else `User` |
+| `onLogout` | Called from the header. When omitted, the browser goes to `PUBLIC_APP1_URL` |
 
 ## Routes
 
@@ -47,19 +47,18 @@ Mounted under `/t/:slug/tenders/*`:
 | How it is opened | Paths |
 |---|---|
 | Inside the shell | Relative routes under the shell's `/t/:slug/tenders/*` |
-| Alone (`npm run dev`) | `/` and unknown paths redirect to `/t/demo/tenders` |
+| Alone (`npm run dev`) | `/` and unknown paths redirect to `/tenders` |
 
 Dev server: `http://localhost:5003` (`strictPort`). The image listens on **8080**.
 
 ## Federation
 
-`module-federation.config.ts`:
+`rsbuild.config.ts` builds the remote with `@bcbp-solutions-fzc-llc/webpack-preset`:
 
-- name `app3`, file `remoteEntry.js`, expose `./App` from `src/App.tsx`
-- `bundleAllCSS: true`
-- shared singletons: `react` `^19.3.0`, `react-dom` `^19.3.0`, `react-router-dom` `^7.18.4`
+- name `tenders`, file `remoteEntry.js`, expose `./App` from `src/App.tsx`
+- React and `@opentelemetry/api` are shared singletons supplied by the shell
 
-Those ranges must stay aligned with web-shell.
+Those versions must stay aligned with web-shell.
 
 ## nginx
 
@@ -67,23 +66,23 @@ Those ranges must stay aligned with web-shell.
 |---|---|
 | `GET /healthz` | `200` and body `ok` |
 | `GET /` | SPA document (`id="app"`) |
-| `GET /remoteEntry.js`, `GET /mf-manifest.json` | `Cache-Control: no-cache` |
+| `GET /remoteEntry.js` | `Cache-Control: no-cache` |
 | `/assets/*` | immutable, 1 year |
 | anything else | `try_files` back to `index.html` |
 
 ## Repository layout
 
 ```
-src/App.tsx                      exposed remote
-src/main.tsx                     standalone bootstrap (#app)
-src/layouts/                     shell chrome and tender workspace
-src/pages/                       C1–C8 and C12–C17 screens
+src/App.tsx                      federation expose, re-exports app/routes
+src/app/bootstrap/main.tsx       standalone bootstrap (#app)
+src/app/layouts/                 shell chrome and tender workspace
+src/presentation/pages/          C1–C8 and C12–C17 screens
 src/mocks/tenders.ts             fixtures
-src/theme/                       localStorage theme
-module-federation.config.ts
+src/theme/                       SDK storage for the theme
+rsbuild.config.ts                remote and standalone builds
 nginx/default.conf
 .githooks/                       pre-commit
-test/                            Vitest unit and e2e
+src/tests/                       Vitest unit and e2e
 docs/                            pipeline map and runbooks
 ```
 
@@ -97,13 +96,13 @@ npm run hooks:install
 npm run dev
 ```
 
-Open `http://localhost:5003`. You land on `/t/demo/tenders`. Logout without an `onLogout` prop navigates to `http://localhost:5001` unless you set `VITE_APP1_URL`.
+Open `http://localhost:5003`. You land on `/tenders`. Logout without an `onLogout` prop navigates to `http://localhost:5001` unless you set `PUBLIC_APP1_URL`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Vite on port 5003 |
+| `npm run dev` | Rsbuild on port 5003 |
 | `npm run build` | `tsc` and production bundle |
 | `npm test` | Vitest once |
 | `npm run test:coverage` | Vitest with the v8 report |
@@ -113,20 +112,20 @@ Open `http://localhost:5003`. You land on `/t/demo/tenders`. Logout without an `
 
 ## Tests
 
-Vitest 5, happy-dom, Testing Library. `vitest.config.ts` does **not** load the federation plugin. Layers:
+Vitest 5, happy-dom, Testing Library. `vitest.config.ts` does **not** load the Rsbuild config. Layers:
 
 | Directory | What it exercises |
 |---|---|
-| `test/unit` | Theme storage, presentational helpers, `main.tsx` |
-| `test/e2e` | List, intake, workspace navigation, standalone redirect |
+| `src/tests/unit` | Theme storage, presentational helpers, `main.tsx` |
+| `src/tests/e2e` | List, intake, workspace navigation, standalone redirect |
 
-The gate requires **95%** statements, branches, functions, and lines on `src/**/*.{ts,tsx}`. Thresholds are not in the Vitest config. `COVERAGE_THRESHOLD` overrides the gate locally.
+The gate requires **95%** statements, branches, functions, and lines on `src/**/*.{ts,tsx}` except `src/tests`. Thresholds are not in the Vitest config. `COVERAGE_THRESHOLD` overrides the gate locally.
 
 ## Environment
 
 | Variable | When | Default |
 |---|---|---|
-| `VITE_APP1_URL` | Build time. Logout target when `onLogout` is omitted | `http://localhost:5001` |
+| `PUBLIC_APP1_URL` | Build time. Logout target when `onLogout` is omitted | `http://localhost:5001` |
 
 ## Image
 

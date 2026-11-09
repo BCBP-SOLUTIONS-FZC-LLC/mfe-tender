@@ -1,4 +1,8 @@
 import type { ReactNode } from 'react'
+import { formatDate as formatLocaleDate, formatNumber, problemMessage, t } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
+import { isProblemError, type ApiError } from '@bcbp-solutions-fzc-llc/frontend-sdk/problem'
+import { APP_ID } from '../../i18n'
+import { calendarDate } from '../../lib/dates'
 import type { EvidenceStatus, LifecycleStep } from '../../types/tender'
 
 export function PageHeader({
@@ -197,13 +201,19 @@ export function TextInput({
   value,
   onChange,
   placeholder,
+  type = 'text',
+  label,
 }: {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  type?: 'text' | 'date'
+  label?: string
 }) {
   return (
     <input
+      type={type}
+      aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -245,7 +255,7 @@ export function DataTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-sm" style={{ minWidth }}>
+      <table className="w-full border-collapse text-start text-sm" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-aura-border text-xs uppercase tracking-wide text-aura-muted">
             {headers.map((h) => (
@@ -263,7 +273,7 @@ export function DataTable({
 
 export function EmptyState({
   message,
-  title = 'Nothing here yet',
+  title = t(APP_ID, 'ui.emptyTitle'),
   action,
 }: {
   message: string
@@ -279,7 +289,7 @@ export function EmptyState({
   )
 }
 
-export function LoadingState({ label = 'Loading…' }: { label?: string }) {
+export function LoadingState({ label = t(APP_ID, 'ui.loading') }: { label?: string }) {
   return (
     <div className="space-y-3" role="status" aria-live="polite" aria-label={label}>
       {[1, 2, 3].map((i) => (
@@ -299,7 +309,7 @@ export function ErrorState({
 }) {
   return (
     <div className="rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-red-900">
-      <p className="m-0 text-sm font-medium">Something went wrong</p>
+      <p className="m-0 text-sm font-medium">{t(APP_ID, 'ui.errorTitle')}</p>
       <p className="mt-1 text-sm">{message}</p>
       {onRetry ? (
         <button
@@ -307,7 +317,7 @@ export function ErrorState({
           onClick={onRetry}
           className="mt-3 cursor-pointer text-sm font-semibold text-red-800 underline"
         >
-          Retry
+          {t(APP_ID, 'ui.retry')}
         </button>
       ) : null}
     </div>
@@ -315,13 +325,13 @@ export function ErrorState({
 }
 
 export function PermissionState({
-  message = 'You do not have permission to view or change this tender.',
+  message = t(APP_ID, 'ui.permissionMessage'),
 }: {
   message?: string
 }) {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-6 py-8 text-center text-amber-950">
-      <p className="m-0 text-sm font-medium">Access restricted</p>
+      <p className="m-0 text-sm font-medium">{t(APP_ID, 'ui.accessRestricted')}</p>
       <p className="mt-1 text-sm">{message}</p>
     </div>
   )
@@ -368,32 +378,32 @@ export function ProgressBar({
 }
 
 export function EvidenceBadge({ status }: { status: EvidenceStatus | string }) {
-  if (status === 'Verified') return <Badge tone="green">🟢 Verified</Badge>
-  if (status === 'AI Extracted') return <Badge tone="amber">🟡 AI Extracted</Badge>
-  if (status === 'Missing') return <Badge tone="red">🔴 Missing</Badge>
-  return <Badge tone="neutral">🟡 Pending</Badge>
+  if (status === 'Verified') return <Badge tone="green">{t(APP_ID, 'ui.evidenceVerified')}</Badge>
+  if (status === 'AI Extracted') return <Badge tone="amber">{t(APP_ID, 'ui.evidenceAiExtracted')}</Badge>
+  if (status === 'Missing') return <Badge tone="red">{t(APP_ID, 'ui.evidenceMissing')}</Badge>
+  return <Badge tone="neutral">{t(APP_ID, 'ui.evidencePending')}</Badge>
 }
 
 export function EvidenceGradeBadge({ grade }: { grade: string }) {
   const tone =
     grade === 'A' ? 'green' : grade === 'B' ? 'blue' : grade === 'C' ? 'amber' : 'red'
-  return <Badge tone={tone as 'green' | 'blue' | 'amber' | 'red'}>Evidence {grade}</Badge>
+  return <Badge tone={tone as 'green' | 'blue' | 'amber' | 'red'}>{t(APP_ID, 'ui.evidenceGrade', { grade })}</Badge>
 }
 
 export function FreshnessIndicator({ at }: { at: string }) {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-aura-muted">
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-      Updated {relativeTime(at)}
+      {t(APP_ID, 'ui.updated', { time: relativeTime(at) })}
     </span>
   )
 }
 
 export function RestrictionBadge({ restricted }: { restricted: boolean }) {
   return restricted ? (
-    <Badge tone="red">🔒 Restricted</Badge>
+    <Badge tone="red">{t(APP_ID, 'ui.restricted')}</Badge>
   ) : (
-    <Badge tone="green">Open</Badge>
+    <Badge tone="green">{t(APP_ID, 'ui.open')}</Badge>
   )
 }
 
@@ -415,14 +425,14 @@ export function StageIndicator({
         </Badge>
       </div>
       <ProgressBar value={progress} />
-      <p className="mt-1 text-[10px] text-aura-muted">{progress}%</p>
+      <p className="mt-1 text-[10px] text-aura-muted">{formatNumber(progress)}%</p>
     </div>
   )
 }
 
 export function DeadlineCountdown({ iso, compact = false }: { iso: string; compact?: boolean }) {
   const label = deadlineCountdown(iso)
-  const overdue = label.includes('overdue')
+  const overdue = isOverdue(iso)
   if (compact) {
     return (
       <span className={`text-sm font-semibold ${overdue ? 'text-red-600' : deadlineRiskClass(iso)}`}>
@@ -466,7 +476,7 @@ export function LifecycleRail({ steps }: { steps: LifecycleStep[] }) {
                 {step.label}
               </span>
               {step.current ? (
-                <span className="mt-0.5 text-[10px] font-semibold text-aura-primary">▲ Current</span>
+                <span className="mt-0.5 text-[10px] font-semibold text-aura-primary">{t(APP_ID, 'ui.current')}</span>
               ) : null}
             </div>
             {index < steps.length - 1 ? (
@@ -494,12 +504,12 @@ export function GapCard({
   return (
     <div className="rounded-lg border border-aura-border bg-aura-canvas px-3 py-2.5">
       <p className="m-0 text-[0.65rem] font-semibold uppercase tracking-wide text-aura-muted">
-        Gaps
+        {t(APP_ID, 'ui.gaps')}
       </p>
       <p className="m-0 mt-1 text-xl font-semibold text-aura-text">
-        {openCount ?? count} Open
+        {t(APP_ID, 'ui.openCount', { n: formatNumber(openCount ?? count) })}
       </p>
-      <p className="m-0 text-xs text-aura-muted">{bySeverity ?? `${count} total`}</p>
+      <p className="m-0 text-xs text-aura-muted">{bySeverity ?? t(APP_ID, 'ui.total', { n: formatNumber(count) })}</p>
     </div>
   )
 }
@@ -514,12 +524,12 @@ export function ClarificationCard({
   return (
     <div className="rounded-lg border border-aura-border bg-aura-canvas px-3 py-2.5">
       <p className="m-0 text-[0.65rem] font-semibold uppercase tracking-wide text-aura-muted">
-        Clarifications
+        {t(APP_ID, 'ui.clarifications')}
       </p>
       <p className="m-0 mt-1 text-xl font-semibold text-aura-text">
-        {pending ?? count} Pending
+        {t(APP_ID, 'ui.pendingCount', { n: formatNumber(pending ?? count) })}
       </p>
-      <p className="m-0 text-xs text-aura-muted">{count} total</p>
+      <p className="m-0 text-xs text-aura-muted">{t(APP_ID, 'ui.total', { n: formatNumber(count) })}</p>
     </div>
   )
 }
@@ -544,7 +554,7 @@ export function StageProgressGraph({
                     : 'bg-[linear-gradient(180deg,#ff4fa3,#8b5cf6)]'
               }`}
               style={{ height: `${Math.max(stage.progress, 4)}%` }}
-              title={`${stage.name}: ${stage.progress}%`}
+              title={t(APP_ID, 'ui.stageProgressTitle', { name: stage.name, progress: stage.progress })}
             />
           </div>
           <span className="w-full truncate text-center text-[10px] text-aura-muted">
@@ -556,58 +566,80 @@ export function StageProgressGraph({
   )
 }
 
+/** A failed load: the catalog message, the SDK's problem text when there is one, and a retry. */
+export function LoadFailed({ message, error, onRetry }: { message: string; error?: ApiError; onRetry(): void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/45 dark:bg-transparent dark:text-red-300"
+    >
+      <span>
+        {message} {error && isProblemError(error) ? problemMessage(error) : null}
+      </span>
+      <button type="button" onClick={onRetry} className="cursor-pointer font-semibold text-red-800 underline dark:text-red-300">
+        {t(APP_ID, 'load.retry')}
+      </button>
+    </div>
+  )
+}
+
+function localeDate(iso: string, options: Intl.DateTimeFormatOptions): string {
+  const date = calendarDate(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return formatLocaleDate(date, options) || iso
+}
+
 export function formatWhen(iso: string) {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
+  return localeDate(iso, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export function formatDate(iso: string) {
-  try {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(iso))
-  } catch {
-    return iso
-  }
+  return localeDate(iso, { dateStyle: 'medium' })
 }
 
 export function relativeTime(iso: string) {
-  const ms = Date.now() - new Date(iso).getTime()
+  const ms = Date.now() - calendarDate(iso).getTime()
   if (Number.isNaN(ms)) return iso
   const mins = Math.round(ms / 60_000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 1) return t(APP_ID, 'time.justNow')
+  if (mins < 60) return t(APP_ID, 'time.minutesAgo', { n: mins })
   const hours = Math.round(mins / 60)
-  if (hours < 48) return `${hours}h ago`
+  if (hours < 48) return t(APP_ID, 'time.hoursAgo', { n: hours })
   const days = Math.round(hours / 24)
-  if (days === 1) return 'Yesterday'
-  return `${days}d ago`
+  if (days === 1) return t(APP_ID, 'time.yesterday')
+  return t(APP_ID, 'time.daysAgo', { n: days })
 }
 
 export function deadlineCountdown(iso: string) {
-  const ms = new Date(iso).getTime() - Date.now()
+  const ms = calendarDate(iso).getTime() - Date.now()
   if (Number.isNaN(ms)) return iso
   if (ms < 0) {
     const days = Math.ceil(Math.abs(ms) / 86_400_000)
-    return `${days}d overdue`
+    return t(APP_ID, 'time.daysOverdue', { n: days })
   }
   const days = Math.floor(ms / 86_400_000)
   const hours = Math.floor((ms % 86_400_000) / 3_600_000)
-  if (days === 0 && hours === 0) return 'Due today'
-  if (days === 0) return `${hours}h remaining`
-  return `${days}d ${hours}h remaining`
+  if (days === 0 && hours === 0) return t(APP_ID, 'time.dueToday')
+  if (days === 0) return t(APP_ID, 'time.hoursRemaining', { n: hours })
+  return t(APP_ID, 'time.daysHoursRemaining', { days, hours })
+}
+
+export function daysRemaining(iso: string, now: number) {
+  const ms = calendarDate(iso).getTime() - now
+  if (Number.isNaN(ms)) return iso
+  return t(APP_ID, 'time.daysLeft', { n: Math.max(0, Math.ceil(ms / 86_400_000)) })
 }
 
 export function deadlineLabel(iso: string) {
   return deadlineCountdown(iso)
 }
 
+export function isOverdue(iso: string) {
+  return calendarDate(iso).getTime() < Date.now()
+}
+
 export function deadlineRiskClass(iso: string) {
-  const ms = new Date(iso).getTime() - Date.now()
+  const ms = calendarDate(iso).getTime() - Date.now()
   if (Number.isNaN(ms)) return 'text-aura-text'
   if (ms < 0) return 'text-red-600'
   if (ms < 7 * 86_400_000) return 'text-amber-700'

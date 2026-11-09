@@ -1,3 +1,5 @@
+import { storage } from '@bcbp-solutions-fzc-llc/frontend-sdk/storage'
+import { APP_ID } from '../i18n'
 import {
   type AppThemeId,
   type AuraThemeMode,
@@ -7,28 +9,37 @@ import {
 
 export type ThemeMode = AuraThemeMode
 
-const STORAGE_KEY = 'bcbp.themeMode'
-const APP_THEME_STORAGE_KEY = 'bcbp.appTheme'
+// Through the SDK's storage: namespaced per workspace and cleared on logout and workspace switch.
+// Before sign-in (standalone) the SDK stores nothing, so the theme resets on reload there.
+const THEME_MODE_KEY = 'themeMode'
+const APP_THEME_KEY = 'appTheme'
 
 export function readStoredAppTheme(): AppThemeId {
-  const storedApp = localStorage.getItem(APP_THEME_STORAGE_KEY)
-  if (storedApp) {
-    return storedApp
-  }
-  return readStoredThemeMode()
+  return storage(APP_ID).get<AppThemeId>(APP_THEME_KEY) ?? readStoredThemeMode()
 }
 
 export function readStoredThemeMode(): ThemeMode {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  return stored === 'dark' ? 'dark' : 'light'
+  return storage(APP_ID).get<ThemeMode>(THEME_MODE_KEY) === 'dark' ? 'dark' : 'light'
 }
 
-export function applyAppTheme(themeId: AppThemeId): void {
+/** Shows `themeId` on the page without storing it (on mount, when nothing changed). */
+export function showAppTheme(themeId: AppThemeId): void {
   document.documentElement.dataset.theme = themeId
-  localStorage.setItem(APP_THEME_STORAGE_KEY, themeId)
+}
+
+/** Stores the user's choice (the SDK ignores writes while nobody is signed in). */
+export function saveAppTheme(themeId: AppThemeId): void {
+  const store = storage(APP_ID)
+  store.set(APP_THEME_KEY, themeId)
   if (isAuraTheme(themeId)) {
-    localStorage.setItem(STORAGE_KEY, themeId)
+    store.set(THEME_MODE_KEY, themeId)
   }
+}
+
+/** Shows and stores `themeId`. */
+export function applyAppTheme(themeId: AppThemeId): void {
+  showAppTheme(themeId)
+  saveAppTheme(themeId)
 }
 
 export function applyThemeMode(mode: ThemeMode): void {
@@ -49,7 +60,7 @@ export const dashSurfaceClass = 'bg-aura-surface'
 
 export const dashBorderClass = 'border-aura-border'
 
-export const dashSidebarClass = 'bg-aura-surface border-r border-aura-border'
+export const dashSidebarClass = 'bg-aura-surface border-e border-aura-border'
 
 export const dashHeaderClass =
   'bg-aura-surface border-b border-aura-border shadow-dash'

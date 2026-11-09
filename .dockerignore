@@ -12,7 +12,6 @@ docker.local.env
 # Host install and build output (the image runs npm ci itself)
 node_modules
 dist
-dist-ssr
 coverage
 .coverage
 test
@@ -20,8 +19,6 @@ test
 # Dev-only tooling
 .vscode
 .idea
-.mf
-@mf-types
 keycloak
 scripts
 *.md

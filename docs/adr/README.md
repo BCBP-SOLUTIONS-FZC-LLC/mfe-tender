@@ -1,0 +1,10 @@
+# Architecture decisions
+
+Decisions for aligning `mfe-tender` with Frontend Architecture Constitution v1.0.
+
+| ADR | Title |
+|---|---|
+| [0001](0001-constitution-and-platform-sdk.md) | Constitution v1.0 is the target, and the platform SDK stays |
+| [0002](0002-server-and-client-state.md) | Server and client state stay on the platform SDK |
+| [0003](0003-localization-and-components.md) | Localization and components |
+| [0004](0004-incremental-structure-migration.md) | Move the tree only after the ports exist |
