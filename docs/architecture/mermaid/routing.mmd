@@ -1,0 +1,14 @@
+flowchart TD
+    start["App props\nuserLabel, onLogout"]
+    embedded{"Already inside\na router?"}
+    relative["Index: TenderListPage\nintake / :tenderId/*"]
+    browser["BrowserRouter"]
+    tenders["/t/:slug/tenders/* → same pages"]
+    root["/ and * → /t/demo/tenders"]
+
+    start --> embedded
+    embedded -->|yes| relative
+    embedded -->|no| browser
+    browser --> tenders
+    browser --> root
+    root --> tenders

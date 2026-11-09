@@ -1,0 +1,10 @@
+{
+  "latestErrorEvent": {
+    "code": "TYPE-001",
+    "message": "Failed to generate type declaration. Execute the below cmd to reproduce and fix the error. #TYPE-001\nargs: {\"cmd\":\"\\\"C:\\\\\\\\Program Files\\\\\\\\nodejs\\\\\\\\node.exe\\\" D:\\\\Projects\\\\bcbp\\\\micro-frontend\\\\bcbpsolutions\\\\mfe-tender\\\\node_modules\\\\typescript\\\\bin\\\\tsc --project D:\\\\Projects\\\\bcbp\\\\micro-frontend\\\\bcbpsolutions\\\\mfe-tender\\\\node_modules\\\\.federation\\\\tsconfig.67e7a958938a681196b64f64d1c2c984.json\"}\nView the docs to see how to solve: https://module-federation.io/guide/troubleshooting/type#type-001",
+    "args": {
+      "cmd": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" D:\\Projects\\bcbp\\micro-frontend\\bcbpsolutions\\mfe-tender\\node_modules\\typescript\\bin\\tsc --project D:\\Projects\\bcbp\\micro-frontend\\bcbpsolutions\\mfe-tender\\node_modules\\.federation\\tsconfig.67e7a958938a681196b64f64d1c2c984.json"
+    },
+    "timestamp": 1793607078930
+  }
+}
