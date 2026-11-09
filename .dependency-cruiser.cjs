@@ -1,142 +1,145 @@
-// Architecture lint for mfe-tender: the Frontend Architecture Constitution's layers, written the
-// way web-shell's .dependency-cruiser.cjs writes them (named components, an allow-list, npm only
-// where a component is allowed to use packages). `npm run arch-lint`; CI runs it in Validate / Quality.
+// Architecture lint: this remote's component map and the dependencies each component may have.
+// The counterpart of web-shell's .dependency-cruiser.cjs and the IAM services' .go-arch-lint.yml
+// (components → `in`, deps → `mayDependOn`), enforced by dependency-cruiser in "allowed" mode:
+// any dependency not declared below fails `npm run arch-lint`, including a file in no component.
 //
-// The folders are this remote's, including the compatibility facades (src/i18n.ts, src/metrics.ts,
-// src/data, src/types) and the UI that has not moved to a design-system package yet
-// (src/components, src/hooks, src/theme, src/lib, src/mocks).
+// The layers are the Frontend Architecture Constitution's: presentation → application → domain;
+// infrastructure implements domain contracts; app/ is the composition root. eslint.config.js
+// repeats the domain, application and infrastructure rules for editor feedback and adds the
+// browser globals a dependency graph cannot see.
 //
-// domain and application stay free of npm. presentation reaches infrastructure only through the
-// facades and the composition root (src/app), which is the one place that wires the fixture adapter.
+// Pages still call the SDK and the composition root directly (web-shell's pages do not). Those
+// edges are declared here, so a new one still has to be added on purpose. Tests are not part of
+// the runtime architecture.
 
-/** @type {Record<string, string>} */
-const COMPONENTS = {
-  domain: '^src/domain/',
-  application: '^src/application/',
-  infrastructure: '^src/infrastructure/',
-  mocks: '^src/mocks/',
-  types: '^src/types/',
-  data: '^src/data/',
-  facades: '^src/(i18n|metrics)\\.ts$',
-  lib: '^src/lib/',
-  components: '^src/components/',
-  theme: '^src/theme/',
-  hooks: '^src/hooks/',
-  presentation: '^src/presentation/',
-  app: '^src/app/',
-  entry: '^src/App\\.tsx$',
+/** The platform SDK's subpaths, as resolved in node_modules. */
+const sdk = (...subpaths) => `^node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/dist/(${subpaths.join('|')})/`
+const ANY_SDK = '^node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/'
+const REACT = '^node_modules/(react|react-dom)/'
+const ROUTER = '^node_modules/react-router(-dom)?/'
+
+/** Where each component lives: a directory, or one file. */
+const components = {
+  // Pure contracts and rules. No framework, no browser, nothing else in the remote.
+  domain: { in: ['src/domain/'] },
+  // Use cases. Their repository is injected by the composition root.
+  application: { in: ['src/application/'] },
+  // Fixture adapter, workspace storage, the catalog, and the metric contract.
+  infrastructure: { in: ['src/infrastructure/'] },
+  // Bundled samples. Only the fixture adapter reads them.
+  mocks: { in: ['src/mocks/'] },
+  // Re-export of the domain model, so callers do not import domain/ for a type.
+  types: { in: ['src/types/'] },
+  // Re-export of workspace storage.
+  data: { in: ['src/data/'] },
+  // Re-exports of the catalog and the metric contract (src/i18n.ts, src/metrics.ts).
+  facades: { in: ['src/i18n.ts', 'src/metrics.ts'] },
+  lib: { in: ['src/lib/'] },
+  // UI that stays here until platform-design-system exists.
+  ui: { in: ['src/components/'] },
+  theme: { in: ['src/theme/'] },
+  hooks: { in: ['src/hooks/'] },
+  pages: { in: ['src/presentation/'] },
+  layouts: { in: ['src/app/layouts/'] },
+  routes: { in: ['src/app/routes.tsx'] },
+  composition: { in: ['src/app/composition.ts'] },
+  bootstrap: { in: ['src/app/bootstrap/'] },
+  // Federation expose. The shell loads this file; it only re-exports the routes.
+  entry: { in: ['src/App.tsx'] },
 }
 
-/** Other components each one may import, besides itself. */
-const MAY_DEPEND_ON = {
-  domain: [],
-  application: ['domain'],
-  infrastructure: ['domain', 'mocks'],
-  mocks: ['types'],
-  types: ['domain'],
-  data: ['infrastructure'],
-  facades: ['infrastructure'],
-  lib: [],
-  components: ['facades', 'lib', 'types', 'theme'],
-  theme: ['facades'],
-  hooks: ['app', 'application', 'data', 'facades', 'types'],
-  presentation: ['app', 'application', 'components', 'hooks', 'facades', 'lib', 'types'],
-  app: ['presentation', 'components', 'hooks', 'theme', 'facades', 'infrastructure', 'domain', 'entry'],
-  entry: ['app'],
+/**
+ * What each component may depend on. A component may always use its own files.
+ * - mayDependOn: other components (values and types).
+ * - typeOnlyDependOn: components it may import types from, never values.
+ * - vendors: packages it may import (resolved paths); anyVendorDeps: any package.
+ * - typeOnlyVendors: packages it may import types from, never values.
+ */
+const deps = {
+  domain: { typeOnlyVendors: [ANY_SDK] },
+  // The SDK's error classes (/problem) are values a use case may test for (instanceof).
+  application: { mayDependOn: ['domain'], vendors: [sdk('problem')], typeOnlyVendors: [ANY_SDK] },
+  infrastructure: { mayDependOn: ['domain', 'mocks'], vendors: [ANY_SDK, REACT] },
+  mocks: { typeOnlyDependOn: ['types'] },
+  types: { typeOnlyDependOn: ['domain'] },
+  data: { mayDependOn: ['infrastructure'] },
+  facades: { mayDependOn: ['infrastructure'] },
+  lib: {},
+  ui: { mayDependOn: ['facades', 'lib', 'theme'], typeOnlyDependOn: ['types'], vendors: [REACT, sdk('i18n', 'problem', 'react')] },
+  theme: { mayDependOn: ['facades'], vendors: [sdk('storage'), '^node_modules/daisyui/'] },
+  hooks: {
+    mayDependOn: ['composition', 'application', 'data', 'facades'],
+    typeOnlyDependOn: ['types'],
+    vendors: [REACT, ROUTER, sdk('logging', 'problem', 'react', 'storage')],
+  },
+  // Pages take the repository and the use cases from the composition root. web-shell passes those
+  // in as props; this remote still imports them. The SDK hooks (useT, useStepUp) are the same gap.
+  pages: {
+    mayDependOn: ['composition', 'application', 'ui', 'hooks', 'facades', 'lib'],
+    typeOnlyDependOn: ['types', 'layouts'],
+    vendors: [REACT, ROUTER, sdk('react', 'i18n')],
+  },
+  layouts: { mayDependOn: ['hooks', 'ui', 'theme', 'facades'], vendors: [REACT, ROUTER, sdk('config', 'i18n', 'react')] },
+  routes: { mayDependOn: ['layouts', 'pages', 'facades'], vendors: [REACT, ROUTER, sdk('auth', 'config', 'react')] },
+  composition: { mayDependOn: ['infrastructure'], typeOnlyDependOn: ['domain'] },
+  // Standalone bootstrap wires React, the fonts and the SDK. The remote entry is empty.
+  bootstrap: { mayDependOn: ['entry', 'facades', 'theme'], anyVendorDeps: true },
+  entry: { mayDependOn: ['routes'] },
 }
 
-/** Components that may import npm packages (React, the platform SDK, daisyUI, fonts). */
-const VENDOR_ALLOWED = ['infrastructure', 'components', 'theme', 'hooks', 'presentation', 'app']
+// ---- generated rules -------------------------------------------------------------------------
 
-const allowed = [
-  ...Object.keys(COMPONENTS).map((name) => ({
-    comment: `${name} may use its own files.`,
-    from: { path: COMPONENTS[name] },
-    to: { path: COMPONENTS[name] },
-  })),
-  ...Object.entries(MAY_DEPEND_ON)
-    .filter(([, targets]) => targets.length > 0)
-    .map(([name, targets]) => ({
-      comment: `${name} may depend on ${targets.join(', ')}.`,
-      from: { path: COMPONENTS[name] },
-      to: { path: targets.map((target) => COMPONENTS[target]).join('|') },
-    })),
-  {
-    comment: `Only ${VENDOR_ALLOWED.join(', ')} may import packages. domain and application stay framework-free.`,
-    from: { path: VENDOR_ALLOWED.map((name) => COMPONENTS[name]).join('|') },
-    to: { dependencyTypes: ['npm', 'npm-dev', 'npm-peer', 'npm-optional', 'npm-no-pkg', 'npm-unknown', 'core'] },
-  },
-  {
-    comment: 'Styles and images are not a layer. The design-system package replaces src/components when it exists.',
-    from: { path: '^src/' },
-    to: { path: '\\.(css|png|jpe?g|gif|svg|webp|avif)$' },
-  },
-  {
-    comment: 'src/env.d.ts declares asset modules and ImportMeta for every component.',
-    from: { path: '^src/' },
-    to: { path: '^src/env\\.d\\.ts$' },
-  },
-]
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A path regex for a component's files. */
+const pathOf = (name) =>
+  `^(${components[name].in.map((p) => (p.endsWith('/') ? `${escape(p)}` : `${escape(p)}$`)).join('|')})`
+
+for (const name of Object.keys(deps)) if (!components[name]) throw new Error(`arch-lint: deps names unknown component "${name}"`)
+for (const name of Object.keys(components)) if (!deps[name]) throw new Error(`arch-lint: component "${name}" has no deps entry`)
+
+const allowed = Object.entries(deps).flatMap(([name, d]) => {
+  const from = { path: pathOf(name) }
+  return [
+    { from, to: { path: pathOf(name) } },
+    ...(d.mayDependOn ?? []).map((target) => {
+      if (!components[target]) throw new Error(`arch-lint: ${name} may depend on unknown component "${target}"`)
+      return { from, to: { path: pathOf(target) } }
+    }),
+    ...(d.typeOnlyDependOn ?? []).map((target) => {
+      if (!components[target]) throw new Error(`arch-lint: ${name} may depend on unknown component "${target}"`)
+      return { from, to: { path: pathOf(target), dependencyTypes: ['type-only'] } }
+    }),
+    ...(d.anyVendorDeps ? [{ from, to: { path: '^node_modules/' } }] : []),
+    ...(d.vendors ?? []).map((path) => ({ from, to: { path } })),
+    ...(d.typeOnlyVendors ?? []).map((path) => ({ from, to: { path, dependencyTypes: ['type-only'] } })),
+  ]
+})
+
+// Styles and images are not a component. The design-system package replaces src/components when it exists.
+allowed.push(
+  { from: { path: '^src/' }, to: { path: '\\.(css|png|jpe?g|gif|svg|webp|avif)$' } },
+  { from: { path: '^src/' }, to: { path: '^src/env\\.d\\.ts$' } },
+)
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   allowed,
   allowedSeverity: 'error',
   forbidden: [
-    {
-      name: 'presentation-no-infrastructure',
-      comment: 'Pages reach storage, metrics and the catalog through src/metrics.ts, src/i18n.ts and the composition root, not infrastructure/.',
-      severity: 'error',
-      from: { path: '^src/presentation/' },
-      to: { path: '^src/infrastructure/' },
-    },
-    {
-      name: 'no-telemetry-libraries',
-      comment: 'Metrics go through the platform SDK only, never OpenTelemetry, a Prometheus client or web-vitals directly.',
-      severity: 'error',
-      from: { path: '^src/' },
-      to: { path: 'node_modules/(@opentelemetry|prom-client|web-vitals)/' },
-    },
-    {
-      name: 'no-server-state-libraries',
-      comment: "Server state is the platform SDK's useApi: no TanStack Query, SWR, axios or ky.",
-      severity: 'error',
-      from: { path: '^src/' },
-      to: { path: 'node_modules/(@tanstack|swr|axios|ky)/' },
-    },
-    {
-      name: 'no-circular',
-      comment: 'No import cycles.',
-      severity: 'error',
-      from: { path: '^src/' },
-      to: { circular: true },
-    },
-    {
-      name: 'src-not-to-test',
-      comment: 'Production code never imports tests or their fixtures.',
-      severity: 'error',
-      from: { path: '^src/(?!tests/)' },
-      to: { path: '^src/tests/' },
-    },
-    {
-      name: 'no-unresolvable',
-      comment: 'Every import resolves.',
-      severity: 'error',
-      from: { path: '^src/' },
-      to: { couldNotResolve: true },
-    },
+    { name: 'no-circular', severity: 'error', comment: 'A cycle hides which side owns the dependency.', from: {}, to: { circular: true } },
+    { name: 'not-to-unresolvable', severity: 'error', comment: 'An import that resolves to nothing.', from: {}, to: { couldNotResolve: true } },
   ],
   options: {
-    exclude: { path: '^(src/tests|dist|coverage)/' },
     doNotFollow: { path: 'node_modules' },
+    // Type-only imports are dependencies too (and are told apart: `typeOnlyVendors`).
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },
     enhancedResolveOptions: {
       exportsFields: ['exports'],
-      conditionNames: ['import', 'require', 'node', 'default', 'types'],
-      mainFields: ['module', 'main', 'types', 'typings'],
-      extensions: ['.ts', '.tsx', '.js', '.mjs', '.json', '.d.ts', '.css'],
+      conditionNames: ['import', 'types', 'default'],
+      extensions: ['.ts', '.tsx', '.d.ts', '.js', '.json', '.css'],
     },
-    reporterOptions: { text: { highlightFocused: true } },
+    // Tests and ambient declarations are not a component.
+    exclude: { path: '^(src/tests|dist|coverage)/|^src/env\\.d\\.ts$' },
   },
 }
