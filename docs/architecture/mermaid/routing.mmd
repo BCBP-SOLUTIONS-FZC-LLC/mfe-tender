@@ -7,7 +7,7 @@ flowchart TD
     root["/ and unknown paths → /tenders"]
 
     start --> embedded
-    embedded -->|yes, the shell| relative
-    embedded -->|no, standalone| browser
+    embedded -->|"yes: a host sharing react-router-dom (none today)"| relative
+    embedded -->|"no: web-shell and standalone"| browser
     browser --> tenders
     browser --> root

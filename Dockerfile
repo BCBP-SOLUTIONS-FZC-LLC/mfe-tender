@@ -32,6 +32,12 @@ LABEL org.opencontainers.image.title="mfe-tender" \
       org.opencontainers.image.vendor="BCBP Solutions FZC LLC" \
       org.opencontainers.image.revision="${BUILD_VERSION}"
 
+# The pinned base lags Alpine security fixes, so upgrade its packages to keep the Trivy gate green
+# (as mfe-dashboard). Remove this step once nginxinc rebuilds often enough.
+USER 0
+# hadolint ignore=DL3017,DL3018
+RUN apk upgrade --no-cache
+
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf nginx/document-headers.conf /etc/nginx/
 # Root-owned and read-only to the nginx user (101): a compromised worker cannot rewrite what it serves.

@@ -212,7 +212,7 @@ Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment
 
 ## Routing
 
-`useInRouterContext()` is the branch. The shell already mounted `/t/:slug/tenders/*`, so the exposed routes are relative (`index`, `intake`, `:tenderId/*`). Opened alone, `BrowserRouter` uses the SDK's `slugFromPath` as its basename when the URL is under a workspace, and sends `/` and unknown paths to `/tenders`.
+`useInRouterContext()` is the branch, but `react-router-dom` is not shared, so under web-shell's router the remote's own copy reports no router. Inside web-shell (PR #67 mounts `/t/:slug/tenders/*`) and standalone alike, the remote mounts its own `BrowserRouter`; its basename is the SDK workspace prefix and slug (`workspaceBasename`, e.g. `/t/acme`) when the URL is under a workspace, and it sends `/` and unknown paths to `/tenders`. Relative routes (`index`, `intake`, `:tenderId/*`) under the host's router apply only to a host that shares this remote's `react-router-dom`: none today. The two routers share the URL but not navigation ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)).
 
 > Source: [`docs/architecture/mermaid/routing.mmd`](docs/architecture/mermaid/routing.mmd)
 
@@ -226,8 +226,8 @@ flowchart TD
     root["/ and unknown paths → /tenders"]
 
     start --> embedded
-    embedded -->|yes, the shell| relative
-    embedded -->|no, standalone| browser
+    embedded -->|"yes: a host sharing react-router-dom (none today)"| relative
+    embedded -->|"no: web-shell and standalone"| browser
     browser --> tenders
     browser --> root
 ```
@@ -479,7 +479,7 @@ Two different pages enforce a policy.
 | Piece | Where | Role |
 |---|---|---|
 | Builder | `node:26-bookworm`, digest-pinned | `npm ci` with the BuildKit secret `npm_token`, `npm run build`, delete `*.map` |
-| Runtime | `nginxinc/nginx-unprivileged:1.31-alpine`, digest-pinned | Serves `/usr/share/nginx/html` as uid 101; the files are root-owned, so nginx cannot rewrite them. `USER 101` because a named user fails Hadolint DL3066 |
+| Runtime | `nginxinc/nginx-unprivileged:1.31-alpine`, digest-pinned, then `apk upgrade --no-cache` (the pinned base lags Alpine fixes) | Serves `/usr/share/nginx/html` as uid 101; the files are root-owned, so nginx cannot rewrite them. `USER 101` because a named user fails Hadolint DL3066 |
 | Listen | 8080 | `GET /healthz` returns `ok` |
 | Document | `GET /` and app routes (no static-asset extension in the last segment) | `index.html`, `id="app"`, `Cache-Control: no-cache`, the document CSP |
 | Remote | `GET /remoteEntry.js` | `no-cache`, CORS `*`, CORP `cross-origin`, gzip. Hashed chunks next to it and `/assets/` are immutable, with CORS and CORP |
@@ -608,7 +608,7 @@ The accepted records are [docs/adr](docs/adr/README.md). The ones that shape thi
 
 5. **UI stays in `src/presentation/components` until `platform-design-system` exists** (ADR 0003).
 
-6. **Relative routes when already inside a router.** The shell mounted `/t/:slug/tenders/*`. Standalone sends `/` to `/tenders`, not to a hard-coded `/t/demo`.
+6. **Its own router under the workspace prefix.** `react-router-dom` is not shared, so inside web-shell the remote runs a `BrowserRouter` with the workspace basename; relative routes under the host's router are kept for a host that shares the router. Standalone sends `/` to `/tenders`, not to a hard-coded `/t/demo`.
 
 7. **The coverage gate is a script, not a Vitest threshold.** `coverage-gate.mjs` fails under 95% on all four metrics. `COVERAGE_THRESHOLD` overrides it locally.
 

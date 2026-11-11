@@ -67,7 +67,7 @@ There is no API server in this repository. The production process is nginx servi
 
 | How it is opened | Paths |
 |---|---|
-| Inside the shell | `useInRouterContext()` is true. Routes are relative under the shell's `/t/:slug/tenders/*` |
+| Inside the shell (web-shell PR #67 mounts `/t/:slug/tenders/*`) | `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: it runs its own `BrowserRouter` with the workspace basename (e.g. `/t/acme`) and routes `/tenders/*` under it. The two routers share the URL, not navigation ([LLD §15 item 13](./docs/lld/mfe-tender-lld.md#15-open-items)) |
 | Alone (`npm run dev`, or the image) | `BrowserRouter`. The basename is the SDK workspace slug when the URL is under `/t/<slug>/`. `/` and unknown paths redirect to `/tenders` |
 
 Each page calls `useRouteTemplate('/t/:slug/tenders/…')` so telemetry groups by template. Dashboard and User management are plain anchors. The shell handles them with a full page load. This router only knows `/tenders`. Opening Sections from Deliverables leaves this remote for Drafting.
@@ -479,7 +479,7 @@ docker run --rm -p 18080:8080 \
   mfe-tender:local
 ```
 
-Two stages, both digest-pinned: `node:26-bookworm` runs `npm ci` and `npm run build`, then deletes the source maps; `nginxinc/nginx-unprivileged:1.31-alpine` serves `/usr/share/nginx/html` as uid 101. The CI smoke job fails the image above 200 MB, requires `/healthz` and a document that contains `id="app"`, checks the container global, fails when the image contains a `.map` file, and then runs `npm run test-smoke`. Locally, after the `docker run` above: `SMOKE_BASE_URL=http://127.0.0.1:18080 npm run test-smoke`.
+Two stages, both digest-pinned: `node:26-bookworm` runs `npm ci` and `npm run build`, then deletes the source maps; `nginxinc/nginx-unprivileged:1.31-alpine` upgrades its Alpine packages (`apk upgrade`, so Trivy stays green) and serves `/usr/share/nginx/html` as uid 101. The CI smoke job fails the image above 200 MB, requires `/healthz` and a document that contains `id="app"`, checks the container global, fails when the image contains a `.map` file, and then runs `npm run test-smoke`. Locally, after the `docker run` above: `SMOKE_BASE_URL=http://127.0.0.1:18080 npm run test-smoke`.
 
 ### Minimum per-environment configuration
 

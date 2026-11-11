@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Can, useReadOnly } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 
 /**
- * Tender write gates, as the shell's role map grants them (web-shell src/platform/permissions.ts:
+ * Tender write gates, as the shell's role map grants them (web-shell src/domain/rules/permissions.ts:
  * update:tender, delete:tender). A read-only tenant (the SDK's useReadOnly) gets no writes. UI hints
  * only: the service authorises every call.
  */

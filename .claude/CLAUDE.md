@@ -12,7 +12,7 @@ React 19, React Router 7, Tailwind 4 + daisyUI 5, Rsbuild 2 (Rspack) with `@bcbp
 
 **Owns:** the tender screens (list, intake, workspace: overview, documents, key information, risk/bid, stages, deliverables, gaps, clarifications, decisions, submission, access, activity), the remote's chrome (sidebar, search, theme, user menu), the `tenders` catalogue, the domain rules and `TenderRepository` port, the Tier 3 counters `tender_management_tenders_*`, the nginx image.
 
-**Does NOT own:** sign-in, MFA, tokens, session, sign-out, workspace slug (SDK `/auth` in web-shell); roles and the role → permission map (web-shell `src/platform/permissions.ts`); authorisation (the APIs; UI checks are hints); a tenders API; the remote manifest, SRI and kill switch (web-shell + SDK `/mfe`); Tier 1 browser metrics and `/otel` export; hosting in an environment.
+**Does NOT own:** sign-in, MFA, tokens, session, sign-out, workspace slug (SDK `/auth` in web-shell); roles and the role → permission map (web-shell `src/domain/rules/permissions.ts`); authorisation (the APIs; UI checks are hints); a tenders API; the remote manifest, SRI and kill switch (web-shell + SDK `/mfe`); Tier 1 browser metrics and `/otel` export; hosting in an environment.
 
 ## Common Commands
 
