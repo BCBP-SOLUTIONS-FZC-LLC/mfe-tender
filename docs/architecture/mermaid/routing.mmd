@@ -1,14 +1,13 @@
 flowchart TD
-    start["App props\nuserLabel, onLogout"]
+    start["App props\nuserLabel?, onLogout?"]
     embedded{"Already inside\na router?"}
-    relative["Index: TenderListPage\nintake / :tenderId/*"]
-    browser["BrowserRouter"]
-    tenders["/t/:slug/tenders/* → same pages"]
-    root["/ and * → /t/demo/tenders"]
+    relative["Relative routes\nindex, intake, :tenderId/*"]
+    browser["BrowserRouter\nbasename from the workspace slug"]
+    tenders["/tenders/* → the same pages"]
+    root["/ and unknown paths → /tenders"]
 
     start --> embedded
-    embedded -->|yes| relative
-    embedded -->|no| browser
+    embedded -->|"yes: a host sharing react-router-dom (none today)"| relative
+    embedded -->|"no: web-shell and standalone"| browser
     browser --> tenders
     browser --> root
-    root --> tenders

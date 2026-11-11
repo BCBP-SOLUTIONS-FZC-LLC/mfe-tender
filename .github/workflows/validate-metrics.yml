@@ -1,0 +1,105 @@
+# Metrics gate — Enterprise Platform Observability Standard.
+# The remote's metric inventory (every instrument src/infrastructure/telemetry/metrics.ts registers, with the label sets the
+# SDK injects) must pass platform-gincommon's `metricslint check -strict`, the validator every
+# backend service runs: namespace classification, naming, required labels, _total / _seconds
+# suffixes, registry compliance and label vocabulary. The test that writes the inventory checks the
+# same rules in-repo (test/unit/metrics), so `npm test` catches a violation before this job does.
+#
+# metricslint is built from the gincommon commit the installed SDK's registry copy was generated
+# from (frontend-sdk contracts/sources.json), so both validate against the same registry.
+#
+# Called by ci.yml and release.yml. Token: PLATFORM_REPOS_TOKEN if set, else CI_REPO_READ_TOKEN,
+# with Contents:Read on platform-gincommon.
+name: Validate / Metrics
+
+"on":
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to check out (leave empty to use the caller ref)'
+        type: string
+        required: false
+        default: ''
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  metrics:
+    name: metricslint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          token: ${{ secrets.CI_REPO_READ_TOKEN || github.token }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+
+      # The SDK, preset and lint plugin come from GitHub Packages (.npmrc).
+      - name: Install dependencies
+        run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Before the gincommon checkout, so vitest never scans it.
+      - name: Render the metric inventory
+        env:
+          METRICS_INVENTORY_FILE: ${{ runner.temp }}/metrics-inventory.prom
+        run: |
+          npm run metrics:inventory
+          test -s "$METRICS_INVENTORY_FILE"
+
+      - name: Read the SDK's gincommon pin
+        id: pin
+        run: |
+          sha=$(jq -r '.platform["platform-gincommon"].sha' node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/contracts/sources.json)
+          test -n "$sha" && test "$sha" != null
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout platform-gincommon (pinned)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: BCBP-SOLUTIONS-FZC-LLC/platform-gincommon
+          ref: ${{ steps.pin.outputs.sha }}
+          path: .ci/platform-gincommon
+          persist-credentials: false
+          token: ${{ secrets.PLATFORM_REPOS_TOKEN || secrets.CI_REPO_READ_TOKEN }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: .ci/platform-gincommon/go.mod
+          cache: false
+
+      - name: Build metricslint
+        working-directory: .ci/platform-gincommon
+        run: go build -o "$RUNNER_TEMP/metricslint" ./cmd/metricslint
+
+      - name: metricslint check -strict
+        run: |
+          if ! "$RUNNER_TEMP/metricslint" check -strict < "$RUNNER_TEMP/metrics-inventory.prom"; then
+            echo "::error file=src/infrastructure/telemetry/metrics.ts,title=Observability standard::The metric inventory fails platform-gincommon's metricslint. Fix the definition in src/infrastructure/telemetry/metrics.ts; shared (platform_* or tender_management_*) names need a registry PR first."
+            exit 1
+          fi
+
+      - name: Upload the inventory
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: metrics-inventory-${{ github.sha }}
+          path: ${{ runner.temp }}/metrics-inventory.prom
+          if-no-files-found: ignore
+          retention-days: 30

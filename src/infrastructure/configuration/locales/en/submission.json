@@ -1,0 +1,22 @@
+{
+  "submission.title": "Submission Record",
+  "submission.subtitle": "Audit-sealed submission with artifact hashes and snapshot.",
+  "submission.auditSealed": "Audit-Sealed Panel",
+  "submission.id": "Submission ID",
+  "submission.submittedBy": "Submitted By",
+  "submission.time": "Submission Time",
+  "submission.channel": "Channel",
+  "submission.deliveredArtifacts": "Delivered Artifacts",
+  "submission.colArtifact": "Artifact",
+  "submission.colSha": "SHA-256",
+  "submission.colIntegrity": "Integrity",
+  "submission.verified": "SHA256 ✓",
+  "submission.pending": "Pending",
+  "submission.downloadStarted": "Download started for {name} (mock).",
+  "submission.download": "Download",
+  "submission.snapshot": "Snapshot Section",
+  "submission.openGaps": "Open gaps: {n}",
+  "submission.clarifications": "Clarifications: {n}",
+  "submission.finalState": "Final workflow state: {state}",
+  "submission.externalInputs": "External inputs"
+}

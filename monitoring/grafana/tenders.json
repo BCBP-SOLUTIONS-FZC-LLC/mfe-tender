@@ -1,0 +1,400 @@
+{
+  "title": "Tenders remote (tender_management_tenders_*)",
+  "uid": "mfe-tender",
+  "tags": [
+    "tender_management",
+    "tenders",
+    "frontend",
+    "tier3"
+  ],
+  "description": "mfe-tender's Tier 3 metrics (docs/observability.md): screen load availability and latency (the SLIs) and workflow usage. Browser health for every remote (remote load, HTTP client, errors, web vitals) is platform-reactcommon's platform-web dashboard, filtered by mfe=tenders.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\"}, environment)",
+          "refId": "environment"
+        },
+        "multi": true,
+        "includeAll": true,
+        "current": {},
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Runbooks",
+      "type": "link",
+      "url": "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#runbooks"
+    }
+  ],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Health: screen data loads (SLIs)",
+      "id": 1,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Load availability (selected range)",
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Share of screen data loads that finished without an API, network or timeout fault over the dashboard range. SLO 99.5% over 28 days (monitoring/slo/tenders.slo.yml).",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.99
+              },
+              {
+                "color": "green",
+                "value": 0.995
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - (sum(increase(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"error\"}[$__range])) / sum(increase(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__range])))",
+          "legendFormat": "availability",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Loads under 2 s (selected range)",
+      "id": 3,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Share of successful loads that finished within 2 s. SLO 95% over 28 days.",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tender_management_tenders_load_duration_seconds_bucket{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"success\",le=~\"2(\\\\.0)?\"}[$__range])) / sum(increase(tender_management_tenders_load_duration_seconds_count{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"success\"}[$__range]))",
+          "legendFormat": "under 2 s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Load error ratio by resource",
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Errors of finished loads per resource. The fast-burn alert fires above 7.2% over both 1h and 5m.",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resource) (rate(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"error\"}[$__rate_interval])) / sum by (resource) (rate(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "{{resource}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Loads per minute by resource and outcome",
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Consent-gated: counts what consenting users loaded, not all traffic.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resource, outcome) (rate(tender_management_tenders_loads_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{resource}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Load time p95 by resource (successful loads)",
+      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "95th percentile of tender_management_tenders_load_duration_seconds for successful loads.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, resource) (rate(tender_management_tenders_load_duration_seconds_bucket{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"success\"}[$__rate_interval])))",
+          "legendFormat": "{{resource}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Usage: tender workflow actions",
+      "id": 7,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Actions per minute by action and outcome",
+      "id": 8,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "success: completed; failure: refused by a business rule (e.g. a required reason left empty).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action, outcome) (rate(tender_management_tenders_actions_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{action}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "bargauge",
+      "title": "Refused share by action (selected range)",
+      "id": 9,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Share of attempts a business rule refused, per action. High values point at confusing forms, not at faults.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action) (increase(tender_management_tenders_actions_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"failure\"}[$__range])) / sum by (action) (increase(tender_management_tenders_actions_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__range]))",
+          "legendFormat": "{{action}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Approver actions held for MFA step-up",
+      "id": 10,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Actions held back because the login was older than the tenant MFA window.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action) (increase(tender_management_tenders_step_up_required_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "{{action}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    }
+  ]
+}

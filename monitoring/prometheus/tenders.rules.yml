@@ -1,0 +1,129 @@
+# mfe-tender — Prometheus recording and alert rules for the remote's Tier 3 metrics
+# (tender_management_tenders_*, src/infrastructure/telemetry/metrics.ts; docs/observability.md).
+#
+# Enterprise Platform Observability Standard. Every metric here is Tier 3 and owned by this remote; none
+# needs registry ratification. Platform-wide browser health (remote load, HTTP client, errors, web
+# vitals) is Tier 1 platform_web_* and lives in platform-reactcommon's monitoring/, split by mfe="tenders".
+#
+# Label note: every series carries {domain, service, environment} = {tender_management, tenders, <env>},
+# injected by the SDK. Aggregations keep those three so dashboards and SLO tooling join cleanly.
+#
+# Counter note: the browser exports delta temporality and the Collector's deltatocumulative makes each
+# series cumulative, so rate()/increase() apply. Browser metrics are consent-gated: alert on ratios with
+# a traffic guard, never on absolute volume.
+#
+# Checked by: npm run rules-check (promtool check rules + the unit tests in tenders.rules.test.yml) and
+# test/unit/monitoring (every metric, label and value used here is in the remote's metric contract).
+
+groups:
+  - name: tender_management_tenders.recording
+    interval: 30s
+    rules:
+      # ── Availability SLI: loads that ended in an error, of loads that finished ──
+      - record: tender_management_tenders:load_error_ratio:rate5m
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total{outcome="error"}[5m]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total[5m]))
+
+      - record: tender_management_tenders:load_error_ratio:rate30m
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total{outcome="error"}[30m]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total[30m]))
+
+      - record: tender_management_tenders:load_error_ratio:rate1h
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total{outcome="error"}[1h]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total[1h]))
+
+      - record: tender_management_tenders:load_error_ratio:rate6h
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total{outcome="error"}[6h]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_loads_total[6h]))
+
+      # Traffic guard for the burn-rate alerts: loads per second over the last hour.
+      - record: tender_management_tenders:loads:rate1h
+        expr: sum by (domain, service, environment) (rate(tender_management_tenders_loads_total[1h]))
+
+      # Per resource, for the dashboard and for finding which screen fails.
+      - record: tender_management_tenders:loads_by_resource:rate5m
+        expr: sum by (domain, service, environment, resource, outcome) (rate(tender_management_tenders_loads_total[5m]))
+
+      # ── Latency SLI: successful loads slower than 2 s (the le="2" bucket of the request_duration preset) ──
+      - record: tender_management_tenders:load_slow_ratio:rate1h
+        expr: |
+          1 - (
+            sum by (domain, service, environment) (rate(tender_management_tenders_load_duration_seconds_bucket{outcome="success",le=~"2(\\.0)?"}[1h]))
+              /
+            sum by (domain, service, environment) (rate(tender_management_tenders_load_duration_seconds_count{outcome="success"}[1h]))
+          )
+
+      - record: tender_management_tenders:load_duration_seconds:p95_15m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, domain, service, environment, resource) (rate(tender_management_tenders_load_duration_seconds_bucket{outcome="success"}[15m])))
+
+      # ── Product usage (no SLO, no paging) ──
+      - record: tender_management_tenders:actions:rate5m
+        expr: sum by (domain, service, environment, action, outcome) (rate(tender_management_tenders_actions_total[5m]))
+
+      - record: tender_management_tenders:action_failure_ratio:rate1h
+        expr: |
+          sum by (domain, service, environment, action) (rate(tender_management_tenders_actions_total{outcome="failure"}[1h]))
+            /
+          sum by (domain, service, environment, action) (rate(tender_management_tenders_actions_total[1h]))
+
+      - record: tender_management_tenders:step_up_required:increase1d
+        expr: sum by (domain, service, environment, action) (increase(tender_management_tenders_step_up_required_total[1d]))
+
+  - name: tender_management_tenders.alerts
+    rules:
+      # Availability SLO 99.5% over 28 days (error budget 0.5%). Multi-window burn rates (Google SRE
+      # workbook): 14.4× over 1h and 5m pages; 6× over 6h and 30m opens a ticket. The traffic guard
+      # (≥ 1 load a minute over the hour) keeps a quiet environment from paging on one failure.
+      - alert: TenderLoadErrorBudgetBurnFast
+        expr: |
+          tender_management_tenders:load_error_ratio:rate1h > (14.4 * 0.005)
+            and
+          tender_management_tenders:load_error_ratio:rate5m > (14.4 * 0.005)
+            and
+          tender_management_tenders:loads:rate1h > (1 / 60)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tender screens are failing to load fast enough to exhaust the monthly error budget"
+          description: "Over 7.2% of tender data loads in {{ $labels.environment }} failed in both the last hour and the last 5 minutes."
+          runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloaderrorbudgetburnfast"
+
+      - alert: TenderLoadErrorBudgetBurnSlow
+        expr: |
+          tender_management_tenders:load_error_ratio:rate6h > (6 * 0.005)
+            and
+          tender_management_tenders:load_error_ratio:rate30m > (6 * 0.005)
+            and
+          tender_management_tenders:loads:rate1h > (1 / 60)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tender screens are failing to load faster than the error budget allows"
+          description: "Over 3% of tender data loads in {{ $labels.environment }} failed in both the last 6 hours and the last 30 minutes."
+          runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloaderrorbudgetburnslow"
+
+      # Latency SLO: 95% of successful loads under 2 s. Warn when over 10% are slower for an hour.
+      - alert: TenderLoadsSlow
+        expr: |
+          tender_management_tenders:load_slow_ratio:rate1h > 0.10
+            and
+          tender_management_tenders:loads:rate1h > (1 / 60)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tender screens are loading slowly"
+          description: "Over 10% of successful tender data loads in {{ $labels.environment }} took longer than 2 s over the last hour."
+          runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloadsslow"

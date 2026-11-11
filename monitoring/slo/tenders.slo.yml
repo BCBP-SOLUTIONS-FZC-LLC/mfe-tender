@@ -1,0 +1,48 @@
+# mfe-tender SLOs, in Sloth's prometheus/v1 format (https://sloth.dev), over the remote's Tier 3 load
+# metrics. The burn-rate alerts that enforce them today are hand-written in
+# monitoring/prometheus/tenders.rules.yml (same objectives, same windows); generating rules from this
+# file with Sloth is equivalent and is the platform team's choice. test/unit/monitoring keeps the two in
+# step: objectives here = thresholds there, and every query names only this remote's metrics.
+#
+# Browser metrics are consent-gated: the SLIs are ratios of what consenting users saw, not counts of
+# all traffic. Thresholds are starting points while the screens run on fixtures; revisit them when a
+# tenders API is behind the loader.
+version: prometheus/v1
+service: tenders
+labels:
+  domain: tender_management
+  owner: tender-management
+slos:
+  - name: load-availability
+    objective: 99.5
+    description: Screen data loads (tender list, tender, intake, workspace registers) that finish without an API, network or timeout fault, over 28 days.
+    sli:
+      events:
+        error_query: sum by (environment) (rate(tender_management_tenders_loads_total{outcome="error"}[{{.window}}]))
+        total_query: sum by (environment) (rate(tender_management_tenders_loads_total[{{.window}}]))
+    alerting:
+      name: TenderLoadErrorBudgetBurn
+      page_alert:
+        labels:
+          severity: critical
+      ticket_alert:
+        labels:
+          severity: warning
+
+  - name: load-latency
+    objective: 95
+    description: Successful screen data loads that finish within 2 s (the le="2" bucket of the SDK's request_duration preset), over 28 days.
+    sli:
+      events:
+        error_query: |
+          sum by (environment) (rate(tender_management_tenders_load_duration_seconds_count{outcome="success"}[{{.window}}]))
+            -
+          sum by (environment) (rate(tender_management_tenders_load_duration_seconds_bucket{outcome="success",le=~"2(\\.0)?"}[{{.window}}]))
+        total_query: sum by (environment) (rate(tender_management_tenders_load_duration_seconds_count{outcome="success"}[{{.window}}]))
+    alerting:
+      name: TenderLoadsSlow
+      page_alert:
+        disable: true
+      ticket_alert:
+        labels:
+          severity: warning

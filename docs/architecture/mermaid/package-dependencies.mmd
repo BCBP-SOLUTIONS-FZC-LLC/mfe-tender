@@ -1,0 +1,44 @@
+graph LR
+    expose(["src/App.tsx"])
+    routes(["app/routes/index.tsx"])
+    layouts(["app/layouts"])
+    comp(["app/providers/composition.ts"])
+    stand(["app/bootstrap/standalone.ts"])
+    pages(["presentation/pages"])
+    features(["presentation/features"])
+    ui(["presentation/components"])
+    shared(["shared/hooks, shared/ui"])
+    kernel(["shared/constants, shared/utilities"])
+    appn(["application/"])
+    domain(["domain/"])
+    infra(["infrastructure/"])
+    sdk(["frontend-sdk subpaths"])
+
+    expose --> routes
+    routes --> layouts
+    routes --> pages
+    routes --> features
+    routes --> comp
+    routes --> sdk
+    layouts --> features
+    layouts --> ui
+    layouts --> shared
+    layouts --> sdk
+    pages --> appn
+    pages --> features
+    pages --> ui
+    pages --> shared
+    pages --> sdk
+    features --> appn
+    features -. types .-> domain
+    features --> sdk
+    ui --> shared
+    ui --> sdk
+    shared --> kernel
+    comp --> infra
+    comp -. types .-> domain
+    appn --> domain
+    infra --> domain
+    infra --> kernel
+    infra --> sdk
+    stand --> sdk

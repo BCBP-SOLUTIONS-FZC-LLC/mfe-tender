@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "@testing-library/jest-dom"],
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.config.ts", "vitest.smoke.config.ts", "playwright.config.ts", "rsbuild.config.ts", "config"],
+  "exclude": ["dist"]
+}

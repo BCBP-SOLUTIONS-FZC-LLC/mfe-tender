@@ -1,13 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App'
 
 function go(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter basename="/t/demo" initialEntries={[path]}>
       <Routes>
-        <Route path="/t/:slug/tenders/*" element={<App userLabel="Admin" />} />
+        <Route path="/tenders/*" element={<App userLabel="Admin" />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -18,28 +18,31 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     vi.useRealTimers()
   })
 
-  it('covers overview authorized actions', () => {
+  it('covers overview authorized actions', async () => {
     go('/t/demo/tenders/tnd-1001')
-    fireEvent.click(screen.getByRole('button', { name: 'Assign workflow' }))
-    expect(screen.getByText(/Workflow assignment/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Restrict tender' }))
-    expect(screen.getByText(/Restriction flow → see Restrictions/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign workflow' }))
+    expect(screen.getByText('Workflow assignment')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save workflow' }))
+    expect(screen.getByText(/Workflow assigned: Government Tender Review V5/)).toBeInTheDocument()
     fireEvent.change(screen.getByDisplayValue('Select…'), { target: { value: 'Awarded' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save outcome' }))
     expect(screen.getByText(/Outcome recorded: Awarded/)).toBeInTheDocument()
+    expect(screen.getByText('Awarded', { selector: 'strong' })).toBeInTheDocument()
     fireEvent.change(screen.getByPlaceholderText(/Withdrawal reason/), {
       target: { value: 'Client cancelled' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw tender' }))
     expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restrict tender' }))
+    expect(await screen.findByRole('heading', { name: 'Restriction & Access' })).toBeInTheDocument()
   })
 
-  it('covers key information corrections', () => {
+  it('covers key information corrections', async () => {
     go('/t/demo/tenders/tnd-1001/key-information')
-    fireEvent.change(screen.getByLabelText('Group'), {
+    fireEvent.change(await screen.findByLabelText('Group'), {
       target: { value: 'Correspondence' },
     })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Edit' }))[0]!)
     fireEvent.change(screen.getByPlaceholderText('Value'), { target: { value: 'Updated contact' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Mark N/A' })[0]!)
     expect(screen.getByText(/Marked kti-.*not applicable/)).toBeInTheDocument()
@@ -47,9 +50,9 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     expect(screen.getByText(/Re-extraction queued/)).toBeInTheDocument()
   })
 
-  it('covers stages overrides and deliverable abandon', () => {
+  it('covers stages overrides and deliverable abandon', async () => {
     go('/t/demo/tenders/tnd-1001/stages')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Manage' })[2]!)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Manage' }))[2]!)
     fireEvent.click(screen.getByRole('button', { name: 'Preview Steps' }))
     expect(screen.getByText(/Step preview/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start workflow' }))
@@ -64,7 +67,7 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     expect(screen.getByText(/Override applied/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Deliverables' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Open Sections' })[0]!)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Open Sections' }))[0]!)
     expect(screen.getByText(/mock deep link/)).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Request generation' })[0]!)
     expect(screen.getByText(/Automated generation requested/)).toBeInTheDocument()
@@ -76,9 +79,9 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     expect(screen.getByText(/abandoned/)).toBeInTheDocument()
   })
 
-  it('covers clarifications, decisions, access and submission download', () => {
+  it('covers clarifications, decisions, access and submission download', async () => {
     go('/t/demo/tenders/tnd-1001/clarifications')
-    fireEvent.change(screen.getByLabelText('Question'), {
+    fireEvent.change(await screen.findByLabelText('Question'), {
       target: { value: 'Confirm night works?' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Raise' }))
@@ -117,29 +120,32 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     expect(screen.getByText(/Revoked access/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Submission Record' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Download' })[0]!)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Download' }))[0]!)
     expect(screen.getByText(/Download started/)).toBeInTheDocument()
   })
 
-  it('covers list new enquiry and theme controls', () => {
+  it('covers list new enquiry and theme controls', async () => {
     go('/t/demo/tenders')
-    fireEvent.click(screen.getByRole('button', { name: /\+ Upload Enquiry/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /\+ Upload Enquiry/i }))
     expect(screen.getByText(/Enquiry upload dialog ready/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Choose theme' }))
-    expect(screen.getByRole('listbox', { name: 'Themes' })).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('option')[0]!)
+    expect(screen.getByRole('menu', { name: 'Themes' })).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('menuitemradio')[0]!)
   })
 
   it('covers quarantined replace and risk validation paths', async () => {
     go('/t/demo/tenders/tnd-1001/documents')
-    fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
-    expect(screen.getByText(/replaced and re-queued/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+    fireEvent.change(screen.getByLabelText('Choose the replacement file'), {
+      target: { files: [new File(['clean'], 'Clean-scan.pdf', { type: 'application/pdf' })] },
+    })
+    expect(await screen.findByText(/replaced and re-queued/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Risk & Bid' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit Decision' }))
     expect(screen.getByText(/explicitly choose/i)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'No-Bid' }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit Decision' }))
-    expect(screen.getByText(/Rationale and named decider/)).toBeInTheDocument()
+    expect(screen.getByText('A decision rationale is required.')).toBeInTheDocument()
   })
 })

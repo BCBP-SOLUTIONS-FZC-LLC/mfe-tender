@@ -1,0 +1,20 @@
+{
+  "ui.emptyTitle": "Nothing here yet",
+  "ui.permissionMessage": "You do not have permission to view or change this tender.",
+  "ui.accessRestricted": "Access restricted",
+  "ui.evidenceVerified": "🟢 Verified",
+  "ui.evidenceAiExtracted": "🟡 AI Extracted",
+  "ui.evidenceMissing": "🔴 Missing",
+  "ui.evidencePending": "🟡 Pending",
+  "ui.evidenceGrade": "Evidence {grade}",
+  "ui.updated": "Updated {time}",
+  "ui.restricted": "🔒 Restricted",
+  "ui.open": "Open",
+  "ui.current": "▲ Current",
+  "ui.gaps": "Gaps",
+  "ui.openCount": "{n} Open",
+  "ui.total": "{n} total",
+  "ui.clarifications": "Clarifications",
+  "ui.pendingCount": "{n} Pending",
+  "ui.stageProgressTitle": "{name}: {progress}%"
+}

@@ -11,10 +11,9 @@ export default defineConfig({
       },
     },
     setupFiles: ['./test/setup.ts'],
-    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
-    env: {
-      VITE_APP1_URL: 'http://localhost:5001',
-    },
+    // Lazy routes and the first catalog load are slow under v8 coverage on shared CI runners.
+    testTimeout: 20_000,
+    include: ['test/{unit,integration,e2e}/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],

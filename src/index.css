@@ -3,8 +3,8 @@
 @plugin "daisyui" {
   themes: all;
 }
-@import './theme/aura.css';
-@import './theme/daisyAuraBridge.css';
+@import './shared/ui/theme/aura.css';
+@import './shared/ui/theme/daisyAuraBridge.css';
 
 @layer base {
   *,

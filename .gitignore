@@ -9,7 +9,6 @@ lerna-debug.log*
 
 node_modules
 dist
-dist-ssr
 coverage
 .coverage
 *.local
@@ -26,3 +25,10 @@ docker.local.env
 *.njsproj
 *.sln
 *.sw?
+
+# Real-browser suite (Playwright)
+test-results/
+playwright-report/
+
+# Personal Claude Code overrides
+.claude/settings.local.json

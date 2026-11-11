@@ -1,0 +1,52 @@
+{
+  "user.default": "User",
+
+  "language.en": "English",
+
+  "nav.menu": "Menu",
+  "nav.dashboard": "Dashboard",
+  "nav.tenders": "Tenders",
+  "nav.allTenders": "All tenders",
+  "nav.intake": "Intake inbox",
+  "nav.userManagement": "User management",
+  "nav.logout": "Logout",
+
+  "header.hideSidebar": "Hide sidebar",
+  "header.showSidebar": "Show sidebar",
+  "header.searchTenders": "Search tenders…",
+  "header.searchUsers": "Search users by name or email…",
+  "header.searchTickets": "Search tickets, tenders, clients...",
+  "header.searchAria": "Search tenders",
+  "userMenu.profile": "User profile",
+  "userMenu.language": "Language",
+  "userMenu.themeMode": "Theme mode",
+  "userMenu.themeDark": "Dark",
+  "userMenu.themeLight": "Light",
+  "userMenu.noEmail": "No email on this session",
+  "userMenu.close": "Close",
+  "userMenu.logout": "Logout",
+  "shell.signedOut": "Sign in through the shell to change tenders. This page is signed out, so changes last only until you reload.",
+
+  "theme.choose": "Choose theme",
+  "theme.list": "Themes",
+  "theme.appThemes": "App themes",
+  "theme.daisy": "daisyUI",
+
+  "load.tendersFailed": "Tenders could not be loaded.",
+  "load.tenderFailed": "Tender could not be loaded.",
+  "load.retry": "Retry",
+
+  "mfa.banner": "MFA re-authentication required before this decision.",
+  "mfa.reauthenticate": "Re-authenticate",
+
+  "time.justNow": "just now",
+  "time.minutesAgo": "{n}m ago",
+  "time.hoursAgo": "{n}h ago",
+  "time.yesterday": "Yesterday",
+  "time.daysAgo": "{n}d ago",
+  "time.daysOverdue": "{n}d overdue",
+  "time.dueToday": "Due today",
+  "time.hoursRemaining": "{n}h remaining",
+  "time.daysHoursRemaining": "{days}d {hours}h remaining",
+  "time.daysLeft": "{n} Days Remaining"
+}

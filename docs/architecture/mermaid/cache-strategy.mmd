@@ -1,0 +1,13 @@
+flowchart TD
+    subgraph http["HTTP caching (nginx/default.conf)"]
+        h1["/assets/* and hashed chunks beside remoteEntry.js\npublic, max-age=31536000, immutable"]
+        h2["/, SPA routes, /config/runtime.json, /remoteEntry.js\nCache-Control: no-cache"]
+        h3["*.map → 404. The image also deletes maps before they are copied"]
+    end
+    subgraph browser["In the browser"]
+        b1["Theme and tender edits: SDK storage(tenders)\nignored until someone is signed in"]
+        b2["Form drafts: SDK session storage via useDraft\nrestored once after sign-in, step-up or reload"]
+        b3["Search text: React state only"]
+        b4["Catalogue: bundled JSON, registered before the first screen"]
+        b5["Tokens: none. This remote does not hold a session"]
+    end
