@@ -93,7 +93,7 @@ jobs:
         run: bash .github/scripts/docker-build-prep.sh
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4.7.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -184,7 +184,7 @@ jobs:
           cache-dir: /tmp/trivy-cache
 
       - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v4.39.1
+        uses: github/codeql-action/upload-sarif@v4.39.3
         continue-on-error: true
         with:
           sarif_file: trivy-results.sarif
@@ -257,7 +257,7 @@ jobs:
     # and Node 26 preinstalled, so nothing comes from apt. Bump the tag and digest with
     # @playwright/test (the check below fails when they drift).
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709361521eb27161606e6da6d2674e5e89fa16516cb37d6fdd91372273d
       options: --user 1001
     steps:
       - name: Checkout
@@ -347,7 +347,7 @@ jobs:
         run: bash .github/scripts/set-source-date-epoch.sh
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4.7.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -391,7 +391,7 @@ jobs:
             type=registry,ref=${{ env.IMAGE_NAME }}:buildcache,mode=max
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.3
 
       # Keyless signing via Sigstore OIDC.
       # Verifiable with: cosign verify --certificate-identity-regexp ACTOR \

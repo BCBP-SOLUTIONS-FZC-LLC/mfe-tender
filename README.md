@@ -211,8 +211,8 @@ Details: [ARCHITECTURE.md](./ARCHITECTURE.md) § Browser storage and § Cache st
 | `react-router-dom` | 7 | This remote's own router. Not shared with the shell |
 | `@opentelemetry/api` | `1.10.0` (exact) | Shared singleton. The SDK's telemetry runs on it |
 | Tailwind 4, daisyUI, `@fontsource-variable/*` | — | Local UI and self-hosted Geist and Inter |
-| `dependency-cruiser` | `18.7.0` (dev, exact) | `npm run arch-lint` |
-| `@playwright/test` | `1.64.1` (dev, exact) | `npm run test-browser` |
+| `dependency-cruiser` | `18.7.2` (dev, exact) | `npm run arch-lint` |
+| `@playwright/test` | `1.65.0` (dev, exact) | `npm run test-browser` |
 
 The three platform packages move together, and not ahead of the shell ([CONTRIBUTING.md](./CONTRIBUTING.md)).
 
