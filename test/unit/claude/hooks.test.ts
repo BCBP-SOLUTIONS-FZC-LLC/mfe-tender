@@ -111,6 +111,17 @@ describe('guard-release-tag.sh', () => {
     expect(r.stderr).toContain('not 9.9.9')
   })
 
+  it('finds the CHANGELOG section of the current version, however long the file (no SIGPIPE under pipefail)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
+    const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+    if (!changelog.includes(`## [${version}] - `)) return // between releases: nothing cut for this version yet
+    const r = bash('guard-release-tag.sh', `git tag -a v${version} -m v${version}`)
+    // It may still stop later (not on origin/main, CI), but never because the section is "missing".
+    expect(r.stderr).not.toContain('CHANGELOG.md has no')
+    expect(r.stderr).not.toContain('package.json version is')
+  })
+
   it.each([
     ['git tag -l'],
     ['git tag --list "v*"'],
@@ -183,8 +194,13 @@ describe('release-changelog.mjs', () => {
 
   it('accepts the real CHANGELOG.md (without writing it)', async () => {
     const { readFileSync } = await import('node:fs')
-    const out = releaseChangelog(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), '0.1.0', '2026-11-12')
+    const text = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+    // The next patch after the newest released section (0.1.0 before the first release): a fixed
+    // version would already be cut once that release exists, and the script rightly refuses it.
+    const latest = /^## \[(\d+)\.(\d+)\.(\d+)\]/m.exec(text)
+    const next = latest ? `${latest[1]}.${latest[2]}.${Number(latest[3]) + 1}` : '0.1.0'
+    const out = releaseChangelog(text, next, '2099-01-01')
     expect(out).toMatch(/## \[Unreleased\]\n\n### Known gaps\n/)
-    expect(out).toContain('## [0.1.0] - 2026-11-12\n')
+    expect(out).toContain(`## [${next}] - 2099-01-01\n`)
   })
 })

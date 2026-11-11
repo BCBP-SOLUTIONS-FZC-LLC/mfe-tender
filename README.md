@@ -6,7 +6,7 @@ The tenders remote for the BCBP micro-frontend platform. It renders tender disco
 **Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
 **Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. `react`, `react/jsx-runtime` and eight SDK subpaths come from the shell as strict singletons (never bundled); `react-router-dom` is not shared, so the remote runs its own router under the workspace basename. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
 **Design:** [ARCHITECTURE.md](./ARCHITECTURE.md) is the structure (layers, bootstrap, routing, storage, cache, the image). The [LLD](./docs/lld/mfe-tender-lld.md) is the detail: the runtime contract, SDK usage, domain rules, flows, failure handling and open items. The decisions are in [docs/adr](./docs/adr/README.md). The platform SDK stays the source of auth, i18n, storage, logging, metrics and `useApi`.
-**Status (2026-11-11):** Merged to `main` (PR #2, `a444a93`; CI green, image pushed and signed); nothing is tagged (`package.json` `0.0.0`); not deployed. Open: the dependency update [PR #8](https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/pull/8) (CI green), then the first tag ([VERSIONING § Before the first tag](./VERSIONING.md#before-the-first-tag)). Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Gates green: 442 tests, coverage 99.12% / 98.02% / 99.81% / 99.18%, browser suite and image smoke pass. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.6` and must not move ahead of the shell that loads it.
+**Status (2026-11-11):** First release `0.1.0` prepared (`package.json` `0.1.0`, CHANGELOG section cut); tagging pending: the `v0.1.0` tag is pushed after the release pull request merges ([VERSIONING § Maintainer release process](./VERSIONING.md#maintainer-release-process)). Not deployed to any environment yet. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Gates green: 448 tests, coverage 99.12% / 98.02% / 99.81% / 99.18%, browser suite and image smoke pass. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.6` and must not move ahead of the shell that loads it.
 
 ---
 
@@ -513,7 +513,7 @@ Do not put secrets in this file. It is served to every browser.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `BUILD_VERSION` | `package.json` `version` | Recorded on the build. `package.json` is `0.0.0` until the first tag |
+| `BUILD_VERSION` | `package.json` `version` | Recorded on the build. A release build uses the tag (`release.yml`) |
 | `NODE_AUTH_TOKEN` | — | `npm ci` only, and the image build secret `npm_token` |
 
 The image takes `BUILD_VERSION` and `SOURCE_DATE_EPOCH` as build args. Nothing environment-specific: each deployment mounts its own `/config/runtime.json` (`environment`, `auth.signInUrl`).
@@ -670,7 +670,7 @@ The image ships `public/config/runtime.json` with client `tender-web` and no `en
 The shell's own `/config/runtime.json` is what applies when this remote is mounted inside the shell. The shell's `/remotes/manifest.json` names this image's entry:
 
 ```json
-{ "tenders": { "entry": "https://<tenders-host>/remoteEntry.js", "version": "0.0.0", "ownerDomain": "tender_management", "integrity": "sha384-…" } }
+{ "tenders": { "entry": "https://<tenders-host>/remoteEntry.js", "version": "0.1.0", "ownerDomain": "tender_management", "integrity": "sha384-…" } }
 ```
 
 `integrity` is the value in this build's `remote-manifest-entry.json`. `ownerDomain` must be `tender_management` or the counters do not register. The file the image writes already records `tender_management`.
@@ -754,7 +754,7 @@ Setup, how to extend the remote, the test gate, and the pull request checklist a
 | [docs/runbook-release.md](./docs/runbook-release.md), [runbook-image-scan.md](./docs/runbook-image-scan.md), [runbook-coverage-gate.md](./docs/runbook-coverage-gate.md) | A tag that does not publish, a red image job, a red coverage job |
 | [test/browser/README.md](./test/browser/README.md), [test/smoke/README.md](./test/smoke/README.md) | The browser suite and the smoke suite |
 | [VERSIONING.md](./VERSIONING.md) | SemVer rules, image tags, Cosign verify, how to cut a release |
-| [CHANGELOG.md](./CHANGELOG.md) | What is true of the tree today. Nothing is tagged, so it is all under `[Unreleased]` |
+| [CHANGELOG.md](./CHANGELOG.md) | `0.1.0` (the first release), what has changed since under `[Unreleased]`, the known gaps |
 | [SECURITY.md](./.github/SECURITY.md) | How to report a vulnerability |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Local setup, extension rules, tests, and the pull request checklist |
 | [.github/pull_request_template.md](./.github/pull_request_template.md) | What a pull request needs, including `npm run test:ci` |
