@@ -7,7 +7,7 @@
 | Repository | `BCBP-SOLUTIONS-FZC-LLC/mfe-tender` (private) |
 | Deliverables | Container image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` and, from the first tag, the release `dist` tarball. `package.json` is private (`0.0.0`); nothing is published to npm |
 | Version | Nothing tagged yet (`0.0.0`); every change is under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). SemVer rules in [VERSIONING.md](../../VERSIONING.md) |
-| Host | `web-shell` (`app1`), which will mount this remote at `/t/<slug>/tenders/*` once it has that route (§15 item 2) |
+| Host | `web-shell`, which mounts this remote at `/t/<slug>/tenders/*` from its first release after `v0.3.0` (branch `feat/tenders-route`; §15 item 2) |
 | Platform SDK | `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` (peer `^1.0.0-alpha.6`, provided by the shell); `webpack-preset` and `eslint-plugin` `1.0.0-alpha.6` (§12) |
 | Runtime | React 19, React Router 7, Tailwind 4 + daisyUI 5; built with Rsbuild 2 (Rspack); served by nginx 1.31 on port 8080 |
 | Narrative | [ARCHITECTURE.md](../../ARCHITECTURE.md) (diagrams, failure domains, invariants, decisions) |
@@ -69,7 +69,7 @@ Drafting screens C9–C11 are a separate remote; Deliverables links away to it.
 |---|---|
 | Sign-in, MFA, tokens, session, sign-out, workspace slug and switch | Platform SDK `/auth` in web-shell (Keycloak) |
 | Which roles a user has; whether an action is allowed | IAM and the backend services; the gateway authorises every request |
-| Role → UI permission map | web-shell `src/platform/permissions.ts` |
+| Role → UI permission map | web-shell `src/domain/rules/permissions.ts` |
 | Permission checks, storage, formatting, messages, data loading, route templates, step-up | Platform SDK. This repo uses them and must not reimplement them (§5) |
 | A tenders API and durable writes | Not built yet (§15 item 1) |
 | The remote manifest (`/remotes/manifest.json`), SRI enforcement, kill switch, loading the container | web-shell and SDK `/mfe` (`loadRemote`) |
@@ -446,7 +446,7 @@ The preset's `SdkVersionPlugin` fails the build unless the installed SDK is the 
 
 ### 12.3 Image
 
-The builder is `node:26-bookworm` and the runtime is `nginxinc/nginx-unprivileged:1.31-alpine`; both are digest-pinned. The image runs as uid 101 on port 8080.
+The builder is `node:26-bookworm` and the runtime is `nginxinc/nginx-unprivileged:1.31-alpine`; both are digest-pinned. The runtime stage runs `apk upgrade --no-cache`, because the pinned base lags Alpine security fixes (as mfe-dashboard). The image runs as uid 101 on port 8080.
 - Source maps are deleted from the image.
 - The served files are root-owned, so the nginx user can read them but not rewrite them.
 - The only build args are `BUILD_VERSION` and `SOURCE_DATE_EPOCH`; nothing environment-specific.
@@ -519,7 +519,7 @@ The gate is 95% on statements, branches, functions and lines, plus every `src/do
 | # | Item | Owner |
 |---|---|---|
 | 1 | No tenders API: rows, registers and intake are fixtures, and edits live in SDK storage. When an API exists, an HTTP `TenderRepository` on the SDK's `createApiClient` replaces the fixture adapter in `app/providers/composition.ts`, and only there. Uploads need an upload API (today only the name and hash are kept) | mfe-tender, Tender Service |
-| 2 | web-shell has no `/t/:slug/tenders` route yet; the shell manifest needs the `tenders` entry with `ownerDomain: tender_management`, or the metrics stay silent | web-shell, platform deployment |
+| 2 | web-shell's `/t/:slug/tenders/*` route (`RemoteBoundary remote="tenders"`, no props) ships in its first release after `v0.3.0` (branch `feat/tenders-route`; web-shell LLD §15 #18). Each environment's shell manifest still needs the `tenders` entry with `ownerDomain: tender_management` (or the metrics stay silent) and, until CloudFront, an ingress route for `/remotes/tenders/` | platform deployment |
 | 3 | Nothing is tagged; `0.0.0`. The first tag needs a `## [X.Y.Z]` CHANGELOG section ([runbook-release](../runbook-release.md)) | mfe-tender |
 | 4 | Several controls only show a message: Upload Enquiry and bulk assignment on the list, Translate and Compare on documents, Preview Steps on stages, Request generation and Open Sections (a mock deep link to Drafting) on deliverables, and Download on submission. Parse status never advances after upload. They need the document, workflow, drafting and intake services | mfe-tender, product |
 | 5 | Every screen is in one chunk: no route-level lazy loading. It is within the bundle budget, but the remote could load each workspace tab on demand | mfe-tender |
