@@ -1,0 +1,39 @@
+sequenceDiagram
+    participant User
+    participant Page as Page (e.g. RiskBidPage)
+    participant Gate as UpdateOnly / DeleteOnly + useStepUp
+    participant Cmd as application/commands (recordBidDecision …)
+    participant Rule as domain/rules (planBidDecision …)
+    participant Repo as TenderRepository.savePatch / saveRows
+    participant Edits as tender-edits.ts
+    participant Store as SDK storage('tenders')
+    participant Subs as useTenderPatches subscribers (useSyncExternalStore)
+    participant Tel as TenderTelemetry
+
+    User->>Page: Submit (rendered only when the permission gate allows it)
+    Page->>Gate: approver action? stepUp.needed?
+    alt login older than the tenant's MFA window
+        Gate->>Tel: recordStepUpRequired(action)
+        Gate-->>User: banner / reauthenticate() — the action is not applied (see the step-up flow)
+    else fresh enough
+        Page->>Cmd: recordBidDecision(repo, id, { choice, rationale, actor: useActorName(), at: now })
+        Cmd->>Rule: planBidDecision(input) — pure: trims, decides, never reads the clock
+        alt refused ({ ok: false, failure })
+            Rule-->>Cmd: choice-required | rationale-required
+            Cmd-->>Page: the refusal (nothing saved)
+            Page->>Tel: recordAction('bid_decision', 'failure')
+            Page-->>User: the catalogue message for that failure
+        else accepted ({ ok: true, patch })
+            Rule-->>Cmd: decision + TenderPatch
+            Cmd->>Repo: savePatch(id, patch)
+            Repo->>Edits: patchTender(id, patch)
+            Edits->>Edits: patches = { ...patches, [id]: { ...patches[id], ...patch } } (a new object)
+            Edits->>Store: set('tender.patches', patches)
+            Note over Store: signed out (standalone): the SDK refuses the write —<br/>caught — the change lasts in memory until reload, and the banner says so
+            Edits->>Subs: notify()
+            Subs-->>Page: re-render with the new snapshot (the outlet's tender now carries the decision)
+            Page->>Tel: recordAction('bid_decision', 'success')
+            Page-->>User: confirmation
+        end
+    end
+    Note over Page,Store: A list edit (useEditableList setRows) follows the same path with saveRows('<tenderId>.<key>', rows) into tender.lists.

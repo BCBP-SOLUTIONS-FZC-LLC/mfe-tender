@@ -6,17 +6,18 @@
 |---|---|
 | Repository | `BCBP-SOLUTIONS-FZC-LLC/mfe-tender` (private) |
 | Deliverables | Container image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` and, from the first tag, the release `dist` tarball. `package.json` is private (`0.0.0`); nothing is published to npm |
-| Version | Nothing tagged yet (`0.0.0`); every change is under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). SemVer rules in [VERSIONING.md](../../VERSIONING.md) |
+| Version | Merged to `main` (PR #2, `a444a93`; `main`'s CI green, image pushed and signed); nothing tagged yet (`0.0.0`), every change under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). Pending: the dependency update [PR #8](https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/pull/8) (CI green). SemVer rules, the runtime contract and the first-tag checklist in [VERSIONING.md](../../VERSIONING.md) |
 | Host | `web-shell`, which mounts this remote at `/t/<slug>/tenders/*` from [web-shell `v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0) (2026-11-11, SDK `1.0.0-alpha.6`), its first release with the route (PR #67): `RemoteBoundary remote="tenders"`, no props, `ownerDomain: tender_management`. web-shell `v0.3.0` has no tenders route (`/tenders` redirects to the dashboard). §15 item 2 |
 | Platform SDK | `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` (peer `^1.0.0-alpha.6`, provided by the shell); `webpack-preset` and `eslint-plugin` `1.0.0-alpha.6` (§12) |
 | Runtime | React 19, React Router 7, Tailwind 4 + daisyUI 5; built with Rsbuild 2 (Rspack); served by nginx 1.31 on port 8080 |
-| Narrative | [ARCHITECTURE.md](../../ARCHITECTURE.md) (diagrams, failure domains, invariants, decisions) |
+| Narrative | [ARCHITECTURE.md](../../ARCHITECTURE.md): 14 diagrams, the remote load, read, write, step-up and telemetry flows, authorization, concurrency, failure domains, invariants, review-driven decisions. [README.md](../../README.md): the screens and actions catalogue, integration, running inside web-shell locally. [CONTRIBUTING.md](../../CONTRIBUTING.md): how to add a rule, an action, a step-up action, a dependency update |
 | Sibling | [mfe-dashboard's LLD](../../../mfe-dashboard/docs/lld/mfe-dashboard-lld.md), whose structure this document follows |
 
 ### Revision history
 
 | Version | Date | Change |
 |---|---|---|
+| 1.4 | 2026-11-11 | Dependency update (PR #8): `@playwright/test` 1.65.0 with its CI container, `dependency-cruiser` 18.7.2, the `node` builder digest, four Actions (§12.2, §12.5). Documentation to iam-org-membership's depth: the Narrative row points at the new ARCHITECTURE flows, the README catalogue and CONTRIBUTING; §7 links each flow's diagram. §15 #9 adds the unchecked `package.json` version; new #14 (macOS WebKit flake under Playwright 1.65) |
 | 1.3 | 2026-11-11 | web-shell `v0.4.0` released, its first release with the tenders route: Host line, §15 #2 (now deployment and mfe-tender's first release) and #8 name the release instead of PR #67 |
 | 1.2 | 2026-11-11 | web-shell PR #67 merged into its `main` as `9b62254`, unreleased (Host line, §15 #2 and #8) |
 | 1.1 | 2026-11-11 | web-shell PR #67 adds the `/t/<slug>/tenders/*` route (Host line, §15 #2; role map path §2.2). §4.4 and §7.1 corrected: `react-router-dom` is not shared, so inside web-shell the remote runs its own `BrowserRouter` (it never uses the host's router). New open item 13 (navigation between the two routers); §15 #7 and #8 cross-reference web-shell LLD §15 #18. Runtime image `apk upgrade` (§12.3) |
@@ -285,6 +286,8 @@ Patches are overlaid on the rows (`useTenderPatches()` = `useSyncExternalStore(r
 
 ## 7. Key Flows
 
+Each flow below has a sequence diagram in ARCHITECTURE.md: [remote load](../../ARCHITECTURE.md#remote-load-flow-inside-web-shell), [basename](../../ARCHITECTURE.md#workspace-basename-resolution), [read](../../ARCHITECTURE.md#read-flow), [write](../../ARCHITECTURE.md#write-flow), [step-up](../../ARCHITECTURE.md#step-up-flow), [telemetry](../../ARCHITECTURE.md#telemetry-event-flow).
+
 ### 7.1 Mount inside web-shell
 
 1. The shell resolves `tenders` from its manifest. `loadRemote` injects `remoteEntry.js` (with SRI), calls `init(shareScope)` and `get('./App')`, and renders `App` inside `RemoteBoundary` at `/t/:slug/tenders/*`.
@@ -487,7 +490,9 @@ The SPA rows are the platform's rule (platform-reactcommon `examples/cloudfront/
 
 Details: [docs/pipeline/README.md](../pipeline/README.md), [docs/runbook-release.md](../runbook-release.md). The workflows are mfe-dashboard's plus this repo's additions (metrics job, bundle budget, monitoring checks, source maps, three-engine browser job).
 
-There is no deploy job. To deploy, copy the `tenders` object from `remote-manifest-entry.json` into the environment's manifest, with `entry` made absolute and `ownerDomain: tender_management`, alongside a web-shell on the same platform packages.
+There is no deploy job. To deploy, copy the `tenders` object from `remote-manifest-entry.json` into the environment's manifest, with `entry` made absolute and `ownerDomain: tender_management`, alongside a web-shell on the same platform packages. The full operator procedure is [VERSIONING.md § Deploy alongside web-shell](../../VERSIONING.md#deploy-alongside-web-shell); a maintainer prepares a release with `/release X.Y.Z`.
+
+**Dependencies.** Dependabot opens one pull request per npm, Docker or Actions update and ignores the three platform packages (they move by hand, together, at web-shell's version). Pending updates are combined into one `chore/` pull request (PR #8 replaced #3–#7). `@playwright/test` moves with the browser job's container (`mcr.microsoft.com/playwright:v<version>-noble@sha256:…`), `typescript` stays within `typescript-eslint`'s range (`<6.1.0`), and a base-image digest bump is built and scanned for `linux/amd64` ([CONTRIBUTING § Updating other dependencies](../../CONTRIBUTING.md#updating-other-dependencies)).
 
 ## 13. Security
 
@@ -529,8 +534,9 @@ The gate is 95% on statements, branches, functions and lines, plus every `src/do
 | 6 | Only an English catalogue. Layout is logical (RTL-ready), but the shell must set `<html dir>`, and directional icons need a check | mfe-tender, web-shell |
 | 7 | The remote ships its own Tailwind and daisyUI CSS and sets `data-theme` on `<html>`. Theme and CSS ownership when embedded need a decision with web-shell (as mfe-dashboard item 8; web-shell LLD §15 #18). `platform-design-system` does not exist yet ([ADR 0003](../adr/0003-localization-and-components.md)) | web-shell, mfe-tender, platform |
 | 8 | No test loads the real `remoteEntry.js` inside the real web-shell in a browser: web-shell `v0.4.0`'s e2e for the tenders route stubs the tenders entry, and its `npm run test-contract` serves only the dashboard; `remote-entry.test.tsx` here builds the share scope itself (web-shell LLD §15 #18) | web-shell, mfe-tender |
-| 9 | `validate-metrics` needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN`; Dependabot needs `PACKAGES_READ_TOKEN`; make `Browser tests` a required check | repository admins |
+| 9 | `validate-metrics` needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN`; Dependabot needs `PACKAGES_READ_TOKEN`; make `Browser tests` a required check. `release.yml` does not compare `package.json` `version` with the tag (the maintainer does, or `/release`) | repository admins, mfe-tender |
 | 10 | Markdown-only pull requests get no required checks (`ci.yml` ignores `**.md`) and need an override | repository admins |
 | 11 | The SLOs and burn alerts in `monitoring/` were set while the screens run on fixtures; revisit them when an API is behind the loader, and give them an owner in the platform's Prometheus/Grafana | mfe-tender, platform observability |
 | 12 | Each deployment's standalone `runtime.json` must set `environment` and `auth.signInUrl` (deploy check: `SMOKE_MODE=live`) | platform deployment |
 | 13 | Two routers, one URL. Inside web-shell the remote runs its own `BrowserRouter` (§4.4), which does not hear the shell's router: when web-shell changes the URL into `/tenders/…` while tenders is mounted (for example the SDK's `navigate('tenders', …)` through web-shell's registered navigator), the remote does not re-render. A link from the remote to a non-`/tenders` path hits its `*` → `/tenders` redirect instead of leaving. Options: `react-router-dom` as a shared singleton in the preset (then the remote uses the host's router through its relative-routes branch), or tenders navigating only through the SDK's `/nav` `navigate` and listening for `popstate` | mfe-tender, platform-reactcommon, web-shell |
+| 14 | macOS WebKit under Playwright 1.65 occasionally fails a click with `<html> intercepts pointer events` (about 1 run in 30 locally); the Linux Playwright container CI uses passes (60/60 over two repeats). Reproduce in that container before chasing a WebKit failure (CONTRIBUTING § Browser-suite note); re-check on the next Playwright release | mfe-tender |

@@ -32,14 +32,14 @@ mfe-tender/
 │   ├── e2e/                       app flows and workspace actions (happy-dom)
 │   ├── smoke/                     the image or a deployment (SMOKE_BASE_URL; vitest.smoke.config.ts)
 │   └── browser/                   Playwright, Chromium/Firefox/WebKit, document policy (playwright.config.ts)
-├── README.md, ARCHITECTURE.md      overview, routes, integration; layers, diagrams, invariants
-├── VERSIONING.md, CONTRIBUTING.md runtime contract and releases; extending each layer, component map, PR checklist
+├── README.md, ARCHITECTURE.md      screens and actions catalogue, integration, running inside web-shell; layers, 14 diagrams, the runtime flows, authorization, concurrency, invariants
+├── VERSIONING.md, CONTRIBUTING.md runtime contract, first-tag checklist, deploy alongside web-shell; how to add a rule, an action, a step-up action, a dependency update, a diagram; component map, PR checklist
 ├── CHANGELOG.md                   per-PR changes, known gaps
 ├── monitoring/                    prometheus/tenders.rules.yml (+ .rules.test.yml), slo/tenders.slo.yml, grafana/tenders.json
 ├── docs/
 │   ├── lld/mfe-tender-lld.md      low-level design (contract, SDK, rules, flows, failures, release, open items)
 │   ├── adr/                       0001–0006
-│   ├── architecture/mermaid/      8 diagram sources (embedded in ARCHITECTURE.md)
+│   ├── architecture/mermaid/      14 diagram sources (embedded in ARCHITECTURE.md)
 │   ├── pipeline/                  CI and release map, mermaid/ (ci-flow, release-flow)
 │   ├── observability.md           metric inventory and rules
 │   └── runbook-*.md               coverage gate, image scan, release

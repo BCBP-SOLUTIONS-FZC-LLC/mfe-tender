@@ -1,6 +1,6 @@
 # Request Flows
 
-The flows a change most often touches, in order. Diagrams: [`ARCHITECTURE.md`](../ARCHITECTURE.md) (bootstrap, routing, data model, observability). There is no tenders API yet: "load" below is the fixture adapter behind the SDK's `useApi`.
+The flows a change most often touches, in order. Diagrams in [`ARCHITECTURE.md`](../ARCHITECTURE.md): bootstrap, [remote load](../ARCHITECTURE.md#remote-load-flow-inside-web-shell), routing and [basename](../ARCHITECTURE.md#workspace-basename-resolution), [read](../ARCHITECTURE.md#read-flow), [write](../ARCHITECTURE.md#write-flow), [step-up](../ARCHITECTURE.md#step-up-flow), [telemetry](../ARCHITECTURE.md#telemetry-event-flow), data model, observability. There is no tenders API yet: "load" below is the fixture adapter behind the SDK's `useApi`.
 
 ## Embedded Mount (inside web-shell)
 

@@ -34,9 +34,9 @@ Port 5003 may already be taken on this machine by another process; preview on an
 | `Validate / Quality` | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check`, `npm run typecheck`, workflow hygiene (HTML entities, CRLF), digest-pinned `FROM`, `.dockerignore`, `npm audit` (production) |
 | `Validate / Metrics` | gincommon's `metricslint check -strict` on the inventory (needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN`) |
 | `Build image (cache)` | Hadolint, then a cached build |
-| `Trivy CVE scan` | CRITICAL / HIGH / UNKNOWN unfixed fail; SARIF and CycloneDX SBOM |
+| `Trivy CVE scan` | CRITICAL / HIGH / UNKNOWN with a fix fail; SARIF and CycloneDX SBOM. Alpine findings: the runtime stage's `apk upgrade` covers the pinned base's lag; reproduce on `linux/amd64` (`/ci-triage`) |
 | `Smoke tests` | `test/smoke` against the image: SPA rule, root-absolute scripts, manifest integrity, the SDK-validated runtime file, document headers |
-| `Browser tests` | `test/browser` in Chromium, Firefox and WebKit; gates the image push |
+| `Browser tests` | `test/browser` in Chromium, Firefox and WebKit with axe, inside `mcr.microsoft.com/playwright:<v>-noble` (digest-pinned; a step fails if the image lacks this `@playwright/test`'s browsers); gates the image push |
 | `PR summary` | One comment with the results |
 | `changelog` (`changelog-check.yml`) | `CHANGELOG.md` touched when `src/`, deps, Dockerfile, `nginx/`, `rsbuild.config.ts`, `config/**`, `public/config/**` or `index.html` changed |
 
@@ -50,6 +50,7 @@ Port 5003 may already be taken on this machine by another process; preview on an
 
 ## Release
 
+0. Preconditions: `main`'s CI green on the commit to tag, and VERSIONING § Before the first tag. The user runs `/release X.Y.Z` (it is user-invoked only); it does step 1 and a dry run of `release.yml`'s verify scripts. Never write the literal `## [X.Y.Z]` heading text anywhere else in `CHANGELOG.md`: `release-changelog.mjs` refuses a version whose heading already appears.
 1. On a branch: move `[Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD`, set `package.json` `version` (`npm version X.Y.Z --no-git-tag-version`), update VERSIONING's table, README Status and `CLAUDE.md` Status. PR, merge.
 2. Tag the merge commit: `git tag -a vX.Y.Z -m vX.Y.Z <sha>` and push the tag (ask first). Watch `gh run list --workflow release.yml`.
 
@@ -57,7 +58,14 @@ Port 5003 may already be taken on this machine by another process; preview on an
 
 ## Dependabot
 
-`.github/dependabot.yml`: npm, Docker and Actions updates. It ignores `@bcbp-solutions-fzc-llc/*`: upgrade those by hand (below).
+`.github/dependabot.yml`: npm, Docker and Actions updates, one PR each (it reads GitHub Packages through the Dependabot secret `PACKAGES_READ_TOKEN`). It ignores `@bcbp-solutions-fzc-llc/*`: upgrade those by hand (below).
+
+When several are open, combine them (as PR #8 replaced #3–#7):
+
+1. Branch `chore/dependency-updates` from `main`. Apply each Dependabot diff (`gh pr diff <n>`), then `npm outdated`: `npm update <names>` for in-range updates, `npm install --save-exact <name>@<v>` for exact pins (`@playwright/test`, `dependency-cruiser`). Not the platform packages.
+2. `@playwright/test` and the browser job's container (`.github/workflows/ci.yml`, `mcr.microsoft.com/playwright:v<v>-noble@sha256:…`) move together: `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<v>-noble` gives the digest; the job fails when they drift. `typescript` stays within `typescript-eslint`'s peer range (`npm view typescript-eslint peerDependencies`; today `<6.1.0`).
+3. Gate: lint, arch-lint, metrics-check, typecheck, `test:ci`, build, budget; the browser suite in the Playwright container (`docker run … mcr.microsoft.com/playwright:v<v>-noble npx --no-install playwright test`; macOS WebKit can flake, LLD §15 #14); the image as `linux/amd64` with Hadolint, Trivy (`--platform linux/amd64`) and `smoke-tests.sh`.
+4. Update every doc quoting an old version (`grep`), a CHANGELOG entry, open the PR, close the Dependabot PRs with "Superseded by #<n>".
 
 ## Upgrading the Platform Packages
 

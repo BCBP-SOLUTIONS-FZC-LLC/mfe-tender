@@ -2,7 +2,7 @@
 
 This repository is a **deployed micro-frontend remote**, not an npm library other apps install — `package.json` is `"private": true` and its `name` (`mfe-tender`) is only an identifier, not something another package can `npm install`. What gets versioned here is the **container image** (`ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`) and the **static bundle** attached to the GitHub Release, plus the runtime contract web-shell and operators depend on. Versions are published with **Git tags** and described in [CHANGELOG.md](./CHANGELOG.md).
 
-This document follows the same SemVer / image-tag / maintainer-process layout as [web-shell's VERSIONING.md](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/blob/main/VERSIONING.md). There is no Helm chart in this repo, so publishing a tag does not roll a cluster.
+This document follows the same SemVer / image-tag / maintainer-process layout as [web-shell's VERSIONING.md](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/blob/main/VERSIONING.md) and iam-org-membership's. There is no Helm chart in this repo, so publishing a tag does not roll a cluster: § [Deploy alongside web-shell](#deploy-alongside-web-shell) is the operator's procedure instead.
 
 ## Semantic versioning (SemVer)
 
@@ -10,9 +10,9 @@ We use [SemVer 2.0.0](https://semver.org/): `MAJOR.MINOR.PATCH` (e.g. `v1.2.3`).
 
 | Bump | When you change | Examples |
 |------|-----------------|----------|
-| **MAJOR** | Breaking change in the runtime contract (§ below) | Renaming the remote (`tenders`) or the container global (`__platform_mfe_tenders`), removing `./App` or making `userLabel` / `onLogout` required, moving to an SDK version the current shell cannot load, removing `/t/:slug/tenders` or the standalone redirect to `/tenders`, removing `/healthz`, `/` or `/remoteEntry.js`, changing the image listen port |
-| **MINOR** | New backward-compatible capability | A new optional prop on `./App`, a new route that does not remove an existing one, a new optional key the page reads from `/config/runtime.json`, an SDK pin the shell that loads this remote already satisfies |
-| **PATCH** | Backward-compatible fix | A screen, theme or navigation bug fix, a visual fix that does not change the federation contract, a dependency bump with no observable behavior change, a documentation-only correction |
+| **MAJOR** | Breaking change in the runtime contract (§ below) | Renaming the remote (`tenders`) or the container global (`__platform_mfe_tenders`), removing `./App` or making `userLabel` / `onLogout` required, moving to an SDK version the current shell cannot load, removing `/t/:slug/tenders` or a workspace tab path, removing `/healthz`, `/` or `/remoteEntry.js`, changing the image listen port, renaming a metric or removing a label value dashboards and alerts key on, requiring a permission web-shell's role map does not grant, changing the shape of a stored key (`tender.patches`, `tender.lists`) so a user's saved edits no longer load |
+| **MINOR** | New backward-compatible capability | A new optional prop on `./App`, a new screen or tab that does not remove an existing one, a new optional key the page reads from `/config/runtime.json`, an SDK pin the shell that loads this remote already satisfies, a new metric or a new value in a closed label set (a new action), a new optional field in a stored patch, a new approver action behind step-up |
+| **PATCH** | Backward-compatible fix | A screen, theme or navigation bug fix (e.g. a decision that was counted but not saved), a visual or accessibility fix that does not change the federation contract, a dependency bump with no observable behavior change (including the image's `apk upgrade` picking up Alpine fixes), a documentation-only correction |
 
 ### What counts as the runtime contract
 
@@ -20,21 +20,26 @@ This remote has no package for another app to import from npm. Its public contra
 
 | In scope (SemVer applies) | Out of scope (may change without MAJOR) |
 |---------------------------|------------------------------------------|
-| Remote name `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, file `remoteEntry.js` | Internal file layout under `src/`, component names, CSS class names |
-| Optional props `userLabel` (string) and `onLogout` (function). Without `onLogout`, logout uses `auth.signInUrl`, else the page root | Fixture rows in `src/infrastructure/api/tender-fixtures.ts`. They are sample data, not an API |
-| Shared strict singletons from `@bcbp-solutions-fzc-llc/webpack-preset`: `react`, `react-dom`, `@opentelemetry/api`, and the SDK subpaths. This remote takes them from the shell | `react-router-dom`. It is bundled here and is not shared. Patch-level upgrades inside the preset's ranges |
-| Routes under `/t/:slug/tenders/*` when the shell has already mounted a router, and the standalone rule that `/` and unknown paths go to `/tenders` | Catalogue wording, theme class names, and which fixture a screen shows |
-| The SDK pin (`@bcbp-solutions-fzc-llc/frontend-sdk`, `webpack-preset`, `eslint-plugin`, one exact version). A remote does not load in a shell whose share scope is older than that pin | Moving the three packages together to a version the shell already provides |
+| Remote name `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, file `remoteEntry.js` | Internal file layout under `src/`, component names, CSS class names, the arch-lint component map |
+| Optional props `userLabel` (string) and `onLogout` (function). Without `onLogout`, logout uses the SDK's sign-out, then `auth.signInUrl`, else the page root | Fixture rows in `src/infrastructure/api/tender-fixtures.ts`. They are sample data, not an API |
+| Share keys consumed from the shell as strict singletons (`import: false`, no fallback): `react`, `react/jsx-runtime` (`^19.0.0`) and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage` (`^1.0.0-alpha.6`) | `react-router-dom`. It is bundled here and is not shared. Patch-level upgrades inside the preset's ranges |
+| The SDK pin (`@bcbp-solutions-fzc-llc/frontend-sdk`, `webpack-preset`, `eslint-plugin`, one exact version, web-shell's). A remote does not load in a shell whose share scope is older than that pin | Moving the three packages together to a version the shell already provides |
+| Routes: `/t/:slug/tenders` (C1), `…/intake` (C2), `…/:tenderId` and its tabs `documents`, `key-information`, `risk`, `stages`, `deliverables`, `gaps`, `clarifications`, `decisions`, `submission`, `access`, `activity`, served by the remote's own `BrowserRouter` under the workspace basename; standalone `/` and unknown paths go to `/tenders` | Catalogue wording, theme class names, which fixture a screen shows, and the order of tabs |
+| Permissions the UI checks: `read:tender`, `update:tender`, `delete:tender` (never role names), and step-up (`useStepUp`) on the bid decision and every access change | Which controls sit behind which gate, as long as no new permission is required |
+| Browser storage keys in `storage('tenders')`: `tender.patches` (`{ [tenderId]: TenderPatch }`), `tender.lists` (`intake.packages`, `<tenderId>.<list>`), `appTheme`, `themeMode`; session `draft.…` | Adding an optional field to a patch or a row; the in-memory cache and when it re-reads storage |
+| Metric names and labels (`docs/observability.md`): `tender_management_tenders_loads_total{resource,outcome}`, `…_load_duration_seconds{resource,outcome}`, `…_actions_total{action,outcome}`, `…_step_up_required_total{action}`, and their closed value sets in `src/domain/events/tender-events.ts`. The rules, SLOs and dashboard in `monitoring/` key off them | Histogram buckets (the SDK's `request_duration`), log message wording, the dashboard's layout |
 | `/config/runtime.json` for the standalone page (the SDK schema), including its `environment` and `auth.signInUrl`. Build arg `BUILD_VERSION` | The default `public/config/runtime.json` the image ships. Each standalone deployment mounts its own. Inside the shell, the shell's file is the one that applies |
-| `remote-manifest-entry.json`: `tenders.entry`, `version`, `integrity` (sha384 of `remoteEntry.js`) | `ownerDomain` in that file. This build writes `tender_management`. The shell's manifest sets `tender_management` so the counters register |
-| Image listen port **8080**, `GET /healthz` (plain `ok`), `GET /` (document with `id="app"`), `GET /remoteEntry.js` (no-cache, CORS), hashed files under `/assets/` (immutable) | nginx comments, and cache headers on files other than the ones named here |
-| `package.json` `version` once a tag exists — it must match the Git tag without the `v` | The npm package name `mfe-tender`. It is not published |
+| `remote-manifest-entry.json`: `tenders.entry`, `version`, `integrity` (sha384 of `remoteEntry.js`), `ownerDomain` `tender_management` | Formatting of that file |
+| Image listen port **8080**, uid **101**, `GET /healthz` (plain `ok`), `GET /` (document with `id="app"`), `GET /remoteEntry.js` (no-cache, CORS, CORP), hashed files and `/assets/` (immutable, CORS, CORP), the SPA rule (dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` and missing static files are 404; app routes get `index.html`), the document CSP | nginx comments; cache headers on files not named here; the Alpine package set inside the runtime image |
+| `package.json` `version` once a tag exists — it must match the Git tag without the `v` (`release.yml` does not check it: the maintainer does) | The npm package name `mfe-tender`. It is not published |
 
-`/config/runtime.json` and every `PUBLIC_*` value are served to the browser. They are public. Do not put secrets in them.
+Business-rule failure codes (`already-decided`, `expiry-invalid` …) are internal: a page turns each into catalogue text. They are not part of the contract, but a new refusal of something users could do before is a behaviour change worth a MINOR note in the CHANGELOG.
+
+`/config/runtime.json` and `remote-manifest-entry.json` are served to the browser. They are public. Do not put secrets in them.
 
 ### Guarantees
 
-- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. Nothing is tagged. `package.json` `version` is `0.0.0`. The table above still says what would be more disruptive than what within `v0.x`. A host should not assume `v0.x` compatibility across a MINOR bump the way it could once `v1.0.0` ships.
+- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. Nothing is tagged. `package.json` `version` is `0.0.0`; `main` carries the full remote (PR #2) and its images are published from `ci.yml`. The table above still says what would be more disruptive than what within `v0.x`. A host should not assume `v0.x` compatibility across a MINOR bump the way it could once `v1.0.0` ships.
 - **MAJOR (once `v1` ships):** breaking changes to the runtime contract ship as `v2.0.0` with migration notes in the CHANGELOG.
 - **MINOR:** safe to roll the image forward without changing the shell's import of `tenders` `./App`, unless you opt into a new capability. The shell still has to serve a manifest entry whose `integrity` matches the new `remoteEntry.js`.
 - **PATCH:** drop-in image replacement, with that same manifest update. Upgrade recommended for security fixes. Every image is CVE-scanned (see below).
@@ -43,9 +48,22 @@ This remote has no package for another app to import from npm. Its public contra
 
 | Version | Status | Image tag | Notes |
 |---------|--------|-----------|-------|
-| *(none)* | **Unreleased** | — | [CHANGELOG.md](CHANGELOG.md) is entirely under `[Unreleased]`. `package.json` `version` is `0.0.0`. SDK `@bcbp-solutions-fzc-llc/*` `1.0.0-alpha.6`. No support window: nothing is tagged, and pre-1.0 would not promise compatibility across a minor bump |
+| `main` | **Unreleased** | `main`, `sha-<short>` (Cosign-signed by `ci.yml`) | [CHANGELOG.md](CHANGELOG.md) is entirely under `[Unreleased]`. `package.json` `version` is `0.0.0`. Platform packages `1.0.0-alpha.6`. Host: web-shell `v0.4.0` or later. Not deployed to any environment |
+| `< v0.1.0` | — | — | No tagged Git releases |
 
-Once a `v1.0.0` ships, this section will name the current tag, its rollback, and how long a superseded major line receives security-only fixes.
+No support window has started: nothing tagged is running in an environment. Once a `v1.0.0` ships, this section will name the current tag, its rollback, and how long a superseded major line receives security-only fixes (the platform convention: security fixes only, for a period the platform team sets).
+
+### Before the first tag
+
+Nothing in the code blocks `v0.1.0`: `main`'s CI on `a444a93` passed every job, including the signed image push. What a first release still needs, outside the tag itself:
+
+| Item | Why | Owner |
+|---|---|---|
+| `main`'s CI green on the commit being tagged | `release.yml` re-runs the same gates at the tag | mfe-tender |
+| The `## [0.1.0] - <date>` CHANGELOG section and `package.json` `0.1.0` | `verify-changelog-entry.sh` fails without the section; nothing copies the version | mfe-tender (`/release 0.1.0`) |
+| Repository secrets: `CI_REPO_READ_TOKEN` or `PLATFORM_REPOS_TOKEN` | `validate-metrics` checks out platform-gincommon for `metricslint` | Repository admins |
+| A host to deploy with: web-shell `v0.4.0` or later | Earlier shells have no tenders route | web-shell (released) |
+| Per-environment manifest entry and `/remotes/tenders/` ingress | Without them the shell cannot load the remote; without `ownerDomain` the metrics stay silent | Platform deployment (LLD §15 item 2) |
 
 ## Consume a release
 
@@ -82,7 +100,7 @@ cosign verify \
 
 The container listens on port **8080** as uid **101**. `GET /healthz` returns `ok`.
 
-Copy `remote-manifest-entry.json` from the release into the shell's manifest. Make `entry` absolute, keep `integrity`, and set `ownerDomain` to `tender_management`. The file this build writes already records `tender_management`; keep it.
+Copy `remote-manifest-entry.json` from the release into the shell's manifest. Make `entry` absolute, keep `integrity`, and set `ownerDomain` to `tender_management`. The file this build writes already records `tender_management`; keep it. The full procedure is [Deploy alongside web-shell](#deploy-alongside-web-shell).
 
 ### Image tag scheme
 
@@ -122,6 +140,19 @@ The GitHub Release attaches:
 
 Use the image for deployment. The tarball is for hosts that serve the files themselves. `GET /healthz` is added by this repo's nginx config and is not inside the tarball. Source maps are the workflow artifact `sourcemaps-<tag>` (`sourcemaps_mfe-tender_<tag>.tar.gz`, 90 days). They are not on the Release, and the image deletes them.
 
+### Deploy alongside web-shell
+
+There is no Helm chart and no deploy job: an operator rolls the image and the shell's manifest together. In order:
+
+1. **Pick the release.** Pin the image by its version tag or digest (`ghcr.io/bcbp-solutions-fzc-llc/mfe-tender:0.1.0`), and verify its signature (above).
+2. **Check the pairing.** The environment's web-shell is `v0.4.0` or later and on the same platform packages (`1.0.0-alpha.6`). On an SDK upgrade, the shell deploys first.
+3. **Serve the remote same-origin.** Run the image behind the shell's origin under `/remotes/tenders/` (ingress until CloudFront), because the shell's CSP is `script-src 'self'`. `GET /healthz` is the probe.
+4. **Update the manifest.** Put the release's `remote-manifest-entry.json` `tenders` object into `/remotes/manifest.json`, with `entry` made absolute (`https://<shell-host>/remotes/tenders/remoteEntry.js`), its `integrity`, and `ownerDomain: tender_management`. The manifest and the image change together: an `integrity` that does not match the served `remoteEntry.js` is refused.
+5. **Check it.** Run the smoke suite against the image's own origin (its service URL, not the shell's `/remotes/tenders/` path: the suite keeps only the origin of `SMOKE_BASE_URL`): `SMOKE_BASE_URL=https://<image-host> SMOKE_MODE=live ENVIRONMENT=<target> npm run test-smoke`. Then open `/t/<slug>/tenders` in the shell and confirm a tender loads.
+6. **Roll back** by restoring the previous image and its own manifest entry together (each `integrity` belongs to one build). `remoteEntry.js` and the document are `no-cache`, so the change takes effect on the next load.
+
+A standalone deployment (the image's own `/`) also mounts its `/config/runtime.json` naming its `environment` and `auth.signInUrl`.
+
 ## Maintainer release process
 
 `.github/workflows/release.yml` implements validate → build (CHANGELOG gate) → docker (CVE scan, SBOM, sign) → publish. `ci.yml`'s push to `main` (image to GHCR, Cosign, branch and SHA tags) keeps running independently of tagging.
@@ -130,11 +161,11 @@ There is no cluster deploy gate. Publishing a tag does not deploy the remote. An
 
 When cutting a tagged release:
 
-1. **Merge** all changes for the release to `main`.
+1. **Merge** all changes for the release to `main`, and confirm `main`'s CI run on that commit is green (every job: Test, Quality, Metrics, image, Trivy, Smoke, Browser). Check [Before the first tag](#before-the-first-tag).
 
 2. **Update `CHANGELOG.md`:** move the `[Unreleased]` sections into a new `## [X.Y.Z] - YYYY-MM-DD` section, including `### Known gaps` and `### Current architecture notes` when `[Unreleased]` would otherwise be empty. `release.yml`'s `build` job runs `.github/scripts/verify-changelog-entry.sh`, which fails the release if `## [X.Y.Z]` is missing. Cut the section before tagging.
 
-3. **Bump `package.json` `version`** to `X.Y.Z` (no `v` prefix). Nothing copies the Git tag into `package.json` automatically.
+3. **Bump `package.json` `version`** to `X.Y.Z` (no `v` prefix). Nothing copies the Git tag into `package.json`, and `release.yml` does not compare them. The `/release X.Y.Z` Claude Code skill (run by a maintainer) does steps 2–3 and 5 on a release branch, dry-runs `release.yml`'s own verify scripts, and opens the release PR; the tag is still yours to push.
 
 4. **Check each standalone deployment's `/config/runtime.json`** names its `environment` and `auth.signInUrl` (`SMOKE_MODE=live` with `ENVIRONMENT` set fails one that does not). Nothing environment-specific is in the image.
 
@@ -149,7 +180,9 @@ When cutting a tagged release:
    npm run build         # tsc and the production bundle
    ```
 
-   `npm run test:ci` runs `.github/scripts/coverage-gate.mjs`. The threshold is **95%** for statements, branches, functions, and lines. It is not lowered for this repo.
+   `npm run test:ci` runs `.github/scripts/coverage-gate.mjs`. The threshold is **95%** for statements, branches, functions, and lines, plus every `src/domain/` file above 95%. It is not lowered for this repo.
+
+   The browser suite and the image checks run in CI on the same commit; to reproduce them locally, run them the way CI does: `npm run test-browser` inside `mcr.microsoft.com/playwright:<version>-noble`, and the image built and scanned with `--platform linux/amd64` (an arm64 build on a Mac can still show an Alpine fix its mirror has not published).
 
 6. **Create and push an annotated tag.** This triggers `release.yml`:
 
@@ -166,7 +199,7 @@ When cutting a tagged release:
    - `docker` — builds the `linux/amd64` image and pushes it **by digest only**. The image's `BUILD_VERSION` build arg is the Git tag, including the `v`. The job fails the release on unfixed CRITICAL or HIGH CVEs, writes a CycloneDX SBOM and SLSA provenance, signs with Cosign, verifies the signature, and only then adds the semver tags and `latest` (`.github/scripts/tag-signed-image.sh` checks every tag resolves to the signed digest). A failure before that leaves an untagged digest: no version tag or `latest` moves.
    - `publish` — creates the GitHub Release from the CHANGELOG section and attaches the tarball, the manifest entry, checksums, the SBOM and the provenance. It runs only after `build` and `docker` succeed. A tag that contains `-` is marked a pre-release.
 
-8. **Notify the shell's operators** when the SDK pin, the expose, the props, or the routes changed. They update `/remotes/manifest.json`: absolute `entry`, the new `integrity`, `ownerDomain: tender_management`. On an SDK upgrade the shell deploys first.
+8. **Notify** web-shell's operators (every release: the manifest's `integrity` changes) and, when they changed, the owners of what the contract names: the platform observability team for a metric or label value (`monitoring/` rules and dashboard), IAM and web-shell for a new permission, operators for an nginx path. They update `/remotes/manifest.json`: absolute `entry`, the new `integrity`, `ownerDomain: tender_management`. On an SDK upgrade the shell deploys first.
 
 ### Pre-release tags (optional)
 
@@ -179,17 +212,22 @@ Both match the `v[0-9]*.[0-9]*.[0-9]*-*` tag trigger and produce a signed, scann
 
 ## Compatibility matrix
 
-| mfe-tender | Node | React | Platform SDK | Shell |
-|------------|------|-------|--------------|-------|
-| Unreleased (`main`) | 26 (image builder `node:26-bookworm`, CI `node-version: 26`) | `^19.3.0` in this repo. When the shell loads the remote, React comes from the shell's share scope | `@bcbp-solutions-fzc-llc/*` `1.0.0-alpha.6`, all three on one version | A web-shell whose shared SDK satisfies `^1.0.0-alpha.6` and is not older than this pin. Container `__platform_mfe_tenders`, expose `./App`. web-shell `v0.4.0` (SDK `1.0.0-alpha.6`) is the first release that mounts `/t/:slug/tenders/*`; `v0.3.0` and earlier have no tenders route |
+| mfe-tender | Node | React / Router | Platform packages | Build and tooling | Host (web-shell) |
+|---|---|---|---|---|---|
+| Unreleased (`main`) | 26 (`.nvmrc`, image builder `node:26-bookworm`, CI `node-version: 26`); `engines` `>=22` | React `^19.3.0` (from the shell's share scope when embedded); `react-router-dom` `^7.18.4`, bundled | `@bcbp-solutions-fzc-llc/frontend-sdk`, `webpack-preset`, `eslint-plugin` `1.0.0-alpha.6` exact; SDK peer `^1.0.0-alpha.6` | Rsbuild 2, TypeScript `~6.0.2` (`typescript-eslint` supports `<6.1.0`), Playwright 1.64 (CI browser image pinned by digest to the same version), runtime `nginxinc/nginx-unprivileged:1.31-alpine` + `apk upgrade` | `v0.4.0` or later (SDK `1.0.0-alpha.6`) — the first release that mounts `/t/:slug/tenders/*`; `v0.3.0` and earlier have no tenders route |
 
-Keycloak is not a dependency of this image. Sign-in stays in the shell. The standalone page reads `auth.signInUrl` from `/config/runtime.json` when a deployment sets it, and otherwise reloads its root. The runtime process is nginx and the static files.
+None of these packages is re-exported: a host depends on the federation contract, not on any npm package here. Keycloak is not a dependency of this image; sign-in stays in the shell. The standalone page reads `auth.signInUrl` from `/config/runtime.json` when a deployment sets it, and otherwise reloads its root. The runtime process is nginx and the static files.
 
 ## Related files
 
 | File | Purpose |
 |------|---------|
 | [CHANGELOG.md](./CHANGELOG.md) | What is true of the tree. Nothing is tagged, so it is all under `[Unreleased]` |
+| [docs/lld/mfe-tender-lld.md](./docs/lld/mfe-tender-lld.md) | The runtime contract in full (§4), SDK usage, rules, failure handling (§11), release (§12.5), open items (§15) |
+| [docs/observability.md](./docs/observability.md), [monitoring/](./monitoring) | The metric contract (names, labels, closed values) and the rules, SLOs and dashboard that key off it |
+| [docs/runbook-image-scan.md](./docs/runbook-image-scan.md) | A red Hadolint, digest-pin, Trivy or smoke job |
+| [.claude/skills/release/SKILL.md](./.claude/skills/release/SKILL.md) | `/release X.Y.Z`: the release branch, CHANGELOG section, version bump and PR, then the tag steps |
+| [test/smoke/README.md](./test/smoke/README.md) | The deploy check (`SMOKE_MODE=live`) |
 | [README.md](./README.md) | What the remote is, and how to run it |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Layers, bootstrap, routing, storage, the image, the threat notes |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | How to extend the remote, and the pull request checklist |

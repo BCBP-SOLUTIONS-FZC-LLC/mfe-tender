@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant Page as Page / hook
+    participant Port as TenderTelemetry (domain/events)
+    participant Adapter as tenderTelemetry (infrastructure/telemetry/metrics.ts)
+    participant Meter as SDK getServiceMeter({ mfe: 'tenders' })
+    participant Shell as web-shell telemetry (started by the shell)
+    participant OTel as /otel (OTLP)
+
+    Page->>Port: recordAction(action, outcome) / recordStepUpRequired(action) / loadStarted(resource)
+    Note over Port: closed vocabularies: TENDER_ACTIONS (18), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (4), LOAD_OUTCOMES
+    Port->>Adapter: the injected adapter (TenderServicesProvider)
+    Adapter->>Meter: look the instrument up per data point (never at module scope)
+    alt the shell manifest lists tenders with ownerDomain tender_management
+        Meter-->>Adapter: counter / histogram with domain, service, environment added by the SDK
+        Adapter->>Meter: add(1, labels) / record(seconds, labels)
+        Meter->>Shell: the page's MeterProvider
+        Shell->>OTel: export on the shell's schedule
+    else standalone, or no owning domain
+        Meter-->>Adapter: throws (no owner)
+        Adapter->>Adapter: drop the point, log warn "tender metrics disabled" once per cause
+    end

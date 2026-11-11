@@ -4,9 +4,9 @@ The tenders remote for the BCBP micro-frontend platform. It renders tender disco
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`
 **Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
-**Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. React, React DOM, the OTel API and the SDK come from the shell as strict singletons. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
+**Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. `react`, `react/jsx-runtime` and eight SDK subpaths come from the shell as strict singletons (never bundled); `react-router-dom` is not shared, so the remote runs its own router under the workspace basename. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
 **Design:** [ARCHITECTURE.md](./ARCHITECTURE.md) is the structure (layers, bootstrap, routing, storage, cache, the image). The [LLD](./docs/lld/mfe-tender-lld.md) is the detail: the runtime contract, SDK usage, domain rules, flows, failure handling and open items. The decisions are in [docs/adr](./docs/adr/README.md). The platform SDK stays the source of auth, i18n, storage, logging, metrics and `useApi`.
-**Status (2026-11-11):** Nothing is tagged. `package.json` `version` is `0.0.0`. Not deployed. The shell does not mount `/tenders` until that route exists there. Gates green: 442 tests, coverage 99.12% / 98.02% / 99.81% / 99.18%, browser suite and image smoke pass. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.6` and must not move ahead of the shell that loads it.
+**Status (2026-11-11):** Merged to `main` (PR #2, `a444a93`; CI green, image pushed and signed); nothing is tagged (`package.json` `0.0.0`); not deployed. Open: the dependency update [PR #8](https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/pull/8) (CI green), then the first tag ([VERSIONING § Before the first tag](./VERSIONING.md#before-the-first-tag)). Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Gates green: 442 tests, coverage 99.12% / 98.02% / 99.81% / 99.18%, browser suite and image smoke pass. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.6` and must not move ahead of the shell that loads it.
 
 ---
 
@@ -19,8 +19,16 @@ The tenders remote for the BCBP micro-frontend platform. It renders tender disco
 | Tier 3 metrics `tender_management_tenders_*` | Tier 1 browser metrics and the `/otel` export (the SDK, started by the shell) |
 | `GET /healthz`, `remoteEntry.js`, and the standalone document | Cluster rollout, and the shell's `/remotes/manifest.json`. A tag publishes an image. It does not deploy |
 | Optional `userLabel` and `onLogout` on `./App` | The shell value (`useCurrentUser`, `useSignOut`). Logout without `onLogout` goes to `auth.signInUrl` from `/config/runtime.json`, else the page root |
+| The `tenders` catalogue: every word on the screens (`locales/en.json`, `locales/en/<screen>.json`) | Other locales and `<html dir>` (web-shell sets the page locale; only English exists today) |
+| The UI permission gates (`UpdateOnly`, `DeleteOnly`, `useStepUp`), keyed by permission | Roles and the role → permission map (IAM and web-shell `src/domain/rules/permissions.ts`); authorisation (the APIs) |
+| Its own router under the workspace basename (`workspaceBasename`) | The shell's router and the `/t/<slug>` prefix. The two routers share the URL, not navigation (LLD §15 item 13) |
+| The nginx image's SPA rule, CSP and cache headers for the standalone page and the remote's assets | Hosting in an environment: the `/remotes/tenders/` ingress or CloudFront path, the shell's CSP |
+| — | The Drafting screens C9–C11 (another remote; Deliverables links away) |
+| — | Uploading file bytes (no upload API: only the name and SHA-256 are kept) |
 
 Inside the shell, this remote does not call `initializeCore`. Opened alone, `src/app/bootstrap/main.tsx` starts a standalone page so the same screens can be opened without the shell. That page is anonymous.
+
+**Every decision is a domain rule.** A page never decides an outcome itself: it calls a pure `plan*` function in `src/domain/rules/tender-rules.ts`, which takes "today" and "now" as inputs, returns `{ ok, patch }` or `{ ok: false, failure }`, and is tested both ways. The page shows the catalogue message for a refusal and counts it; an acceptance is saved through the `TenderRepository` port and counted. When a tenders API exists, only the repository adapter in `src/app/providers/composition.ts` changes.
 
 ---
 
@@ -39,6 +47,40 @@ This is enforced structurally, not by convention:
 - **One wiring point.** `src/app/providers/composition.ts` exports the fixture repository and the metrics adapter; `app/routes/index.tsx` hands them to presentation through `TenderServicesProvider`. An HTTP adapter replaces the repository export when a tenders API exists.
 
 Local development runs the standalone page at `http://localhost:5003`.
+
+---
+
+## Screens and actions overview
+
+**14 screens** under `/t/:slug/tenders` (C1, C2 and the 12 workspace tabs C3–C8, C12–C17), and **18 recorded actions** (`TENDER_ACTIONS` in `src/domain/events/tender-events.ts`, each counted as `tender_management_tenders_actions_total{action,outcome}`). Source of truth: `src/app/routes/index.tsx` for the screens, the pages under `src/presentation/pages/` for what each can change. Every write renders only behind a permission gate; the gates are UI hints and the APIs decide.
+
+**Gates:** `UpdateOnly` = `update:tender` and not a read-only tenant; `DeleteOnly` = `UpdateOnly` plus `delete:tender`; **step-up** = a login newer than the tenant's MFA window (`useStepUp`), else the action is held and counted in `step_up_required_total{action}`.
+
+### List and intake
+
+| # | Path | Purpose | Writes (action → rule) | Gate |
+|---|---|---|---|---|
+| C1 | `/t/:slug/tenders` | Tender list: search, saved views, filters drawer, paging, selection | — (Upload Enquiry and bulk assignment show a message only) | `UpdateOnly` for those buttons |
+| C2 | `…/intake` | Intake inbox: classify, accept or reject a received package | `intake_accept` → `planIntakeAcceptance` (`already-decided`, `fields-required`), `intake_reject` → `planIntakeRejection` (`already-decided`, `reason-required`) | `UpdateOnly` |
+
+### Tender workspace (`…/:tenderId/<tab>`)
+
+| # | Tab | Purpose | Writes (action → rule) | Gate |
+|---|---|---|---|---|
+| C3 | Overview (index) | Status, lifecycle rail, tasks, evidence; owner, workflow, outcome, withdrawal | `tender_withdraw` → `planWithdrawal`; owner, workflow and outcome through `reassignOwner`, `assignWorkflow`, `recordOutcome` (not counted) | `UpdateOnly`; withdraw `DeleteOnly` |
+| C4 | `documents` | Repository by role, parsing status, quarantine replacement | `document_upload` → `planDocumentUpload`, `document_replace` → `planDocumentReplacement` (`not-quarantined`); a real file, SHA-256 in the browser | `UpdateOnly` |
+| C5 | `key-information` | Key tender information with sources; correct, mark not applicable, re-extract | `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract` (not counted) | `UpdateOnly` |
+| C6 | `risk` | Advisory recommendation, risk matrix, evidence; the bid decision | `bid_decision` → `recordBidDecision` / `planBidDecision` (`choice-required`, `rationale-required`); decider = the signed-in approver | `UpdateOnly` + **step-up** |
+| C7 | `stages` | Stage progress, workflow binding, assignee overrides | `stage_workflow_start` → `planWorkflowStart` (`stage-closed`), `stage_override` → `planStageOverride` | `UpdateOnly` |
+| C8 | `deliverables` | Deliverables per stage, evidence quality; Sections in Drafting | `deliverable_abandon` → `planDeliverableAbandon` | Abandon `DeleteOnly` |
+| C12 | `gaps` | Gaps with severity and links; resolve | `gap_resolve` → `planGapResolution` (`note-required`) | `UpdateOnly` |
+| C13 | `clarifications` | Raise, record the client's response, accept, follow up | `clarification_draft` → `planClarification`, `clarification_respond` → `planClarificationResponse`, `clarification_accept` → `planClarificationAcceptance` (`response-required`), `clarification_follow_up` → `planClarificationFollowUp` | `UpdateOnly` |
+| C14 | `decisions` | Decision timeline with filters; record a decision (`recordedBy` = the signed-in user) | `decision_record` → `planDecision` (`fields-required`) | `UpdateOnly` |
+| C15 | `submission` | Submission record and artifact integrity (read-only) | — | — |
+| C16 | `access` | Restriction and access grants | `access_restrict` → `restrictTender` / `planRestriction`, `access_grant` → `planAccessGrant` / `planGrantExpiry` (`expiry-invalid`; default expiry today + 90 days), `access_revoke` | `UpdateOnly` + **step-up**; revoke `DeleteOnly` + **step-up** |
+| C17 | `activity` | Activity feed (read-only) | — | — |
+
+Each screen also counts its loads in `loads_total{resource,outcome}` (`tender_list`, `tender_detail`, `intake`, `workspace_register`). Rules, failures and flows in detail: [LLD §6.3 and §7](./docs/lld/mfe-tender-lld.md#63-rules-domainrulestender-rulests); sequence diagrams: [ARCHITECTURE.md § Write flow](./ARCHITECTURE.md#write-flow).
 
 ---
 
@@ -218,17 +260,52 @@ The three platform packages move together, and not ahead of the shell ([CONTRIBU
 
 ---
 
-## Loaded by the shell
+## Integrating with the shell and other services
 
-The host checklist, including the manifest, is [ARCHITECTURE.md](./ARCHITECTURE.md) § Host checklist.
+### 1. Prerequisites
 
-1. Build this remote with the preset (`role: 'remote'`, name `tenders`, expose `./App`). Copy `remote-manifest-entry.json` into the environment's `/remotes/manifest.json` with an absolute `entry`, the `integrity` from that file, and `ownerDomain: tender_management`.
-2. Mount it at `/t/:slug/tenders/*`. Pass `userLabel` and `onLogout` when the shell owns them.
-3. Share React, `@opentelemetry/api` and the SDK from the same preset version this remote was built with.
-4. The remote reads the user with `useCurrentUser()`, permissions with `Can` and `useReadOnly`, step-up with `useStepUp`, text with `useT('tenders')`, and storage with `storage('tenders')`. It does not run its own Keycloak client.
-5. A failed load stays in the shell's `RemoteBoundary`. The rest of the shell keeps running.
+The host is web-shell `v0.4.0` or later on platform packages `1.0.0-alpha.6` (the same version as this remote). Its share scope provides `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage`; this remote bundles none of them and has no fallback. A Vite host, or a shell on another SDK version, does not load it. The full checklist: [ARCHITECTURE.md § Host conformance checklist](./ARCHITECTURE.md#host-conformance-checklist).
 
-The shell's contract suite stays in web-shell. This repository does not boot the shell.
+### 2. web-shell — the host
+
+| Direction | What | Notes |
+|---|---|---|
+| shell → remote | `RemoteBoundary remote="tenders" module="./App"` at `/t/:slug/tenders/*`, no props | `useRouteTemplate('/t/:slug/tenders')` on the shell side; each page registers its own template |
+| shell → remote | `/remotes/manifest.json` entry `tenders`: absolute `entry`, `integrity`, `ownerDomain: tender_management` | Copy it from this release's `remote-manifest-entry.json`; the shell's `remotes.allowedOrigins` must include its origin |
+| shell → remote | SDK state: user, permissions, read-only, step-up, locale, runtime config | Read through the SDK's hooks; the remote never runs a Keycloak client or reads tokens |
+| remote → shell | `onLogout` default: the SDK's `useSignOut()` (global sign-out) | Standalone fallback: `auth.signInUrl`, else the page root |
+| remote ↔ shell | The URL | Two routers, one URL: the shell's `navigate()` into `/tenders/…` does not re-render the remote (LLD §15 item 13). Dashboard and User management are full-page anchors |
+
+### 3. IAM and web-shell's role map — permissions
+
+This remote checks permissions only (`read:tender`, `update:tender`, `delete:tender`), never role names. web-shell `src/domain/rules/permissions.ts` maps IAM roles to them: `member` → read; `tender_admin`, `tenant_admin`, `tenant_owner` → read, update, delete (provisional until the Tender Service confirms them). A read-only tenant (`useReadOnly()`, from IAM's subscription state) sees no write controls. Step-up uses the session's `mfaFreshnessSeconds`.
+
+### 4. The platform SDK
+
+Everything the SDK provides is used from it, through public subpaths only: data loading (`useApi`), errors (`isProblemError`, `problemMessage`, `MFEErrorBoundary`), messages and formatting (`useT`, `formatDate`, `formatNumber`), storage (`storage('tenders')`), metrics (`getServiceMeter`), route templates, permissions and step-up. The map, with the few helpers of our own and why: [LLD §5](./docs/lld/mfe-tender-lld.md#5-platform-sdk-usage). If the SDK lacks something, the ask goes to platform-reactcommon; it is not built here.
+
+### 5. Drafting remote — C9–C11
+
+Not loaded by this remote. Deliverables (C8) shows "Open Sections" as a mock deep link today; when Drafting is live, the link is a full-page navigation to its route in the shell.
+
+### 6. Tender Service — when an API exists
+
+There is no tenders API yet. `src/infrastructure/api/fixture-tender-repository.ts` implements the `TenderRepository` port over `tender-fixtures.ts` and SDK storage. An HTTP adapter on the SDK's `createApiClient` replaces it in `src/app/providers/composition.ts` and nowhere else: the rules, use cases and pages do not change. Uploads also need an upload API (today only the file's name and SHA-256 are kept). Open item: [LLD §15 item 1](./docs/lld/mfe-tender-lld.md#15-open-items).
+
+### 7. Telemetry — the observability backend
+
+The shell exports this remote's metrics and render errors to `/otel`. The shell's manifest must give `tenders` `ownerDomain: tender_management`, or `getServiceMeter` refuses and every point is dropped (logged once as `tender metrics disabled`). Recording rules, SLO alerts and the Grafana dashboard are in `monitoring/` for the platform's Prometheus and Grafana.
+
+### 8. Handling errors
+
+| Error | Where it surfaces |
+|---|---|
+| A rule refuses an action | The page's catalogue message; `actions_total{outcome="failure"}` |
+| A load fails with an SDK `ApiError` | `LoadFailed` with the problem message and Retry; logged once; `loads_total{outcome="error"}` |
+| Anything else thrown in a page | The page's `MFEErrorBoundary` (the sidebar keeps working) |
+| The remote cannot load | The shell's `RemoteBoundary`; the rest of the shell keeps working |
+
+Full table: [LLD §11](./docs/lld/mfe-tender-lld.md#11-failure-handling).
 
 ---
 
@@ -311,6 +388,70 @@ With `npm run dev`:
 npx vitest run test/e2e/app-flows.test.tsx
 npx vitest run test/unit/domain/tender-rules.test.ts
 ```
+
+---
+
+## Running inside web-shell locally
+
+The standalone page (`npm run dev`) is anonymous: no permissions, no stored edits, no metrics. To see the remote as users will, signed in with permissions, step-up and storage, run it inside a local web-shell.
+
+### How the pieces fit
+
+```
+browser ── http://localhost:5001/t/bcbp/tenders ──▶ web-shell dev server (signed in through local Keycloak :8080)
+                                                     │  /remotes/manifest.json = config/remotes.local.json
+                                                     ▼
+                         tenders entry  http://localhost:5003/remoteEntry.js  ◀── this repo's npm run dev
+```
+
+### Step 1 — Start web-shell (v0.4.0 or later)
+
+```bash
+cd ../web-shell
+export NODE_AUTH_TOKEN=$(gh auth token)
+npm ci
+npm run keycloak:setup   # local Keycloak on :8080, seeds a user and prints its email
+npm run dev              # http://localhost:5001
+```
+
+web-shell's dev server stubs the platform APIs: any sign-in email resolves to realm `tenant-bcbp`, the workspace slug is `bcbp`, and the roles are `member` and `tenant_owner` (so update and delete are granted). `POST /otel/*` answers 204 and drops the data.
+
+### Step 2 — Start this remote
+
+```bash
+npm run dev              # http://localhost:5003, serves remoteEntry.js with CORS *, no HMR
+```
+
+### Step 3 — Sign in and open the tenders route
+
+Open http://localhost:5001, sign in with the seeded user, then go to http://localhost:5001/t/bcbp/tenders. Open a tender (`tnd-1001`) and try a write: record a bid decision on Risk & Bid, add a grant on Access, upload a file on Documents.
+
+### Step 4 — Inspect what the remote did
+
+| What | Where |
+|---|---|
+| Stored edits | DevTools → Application → Local storage → the SDK's keys for `tenders` (`tender.patches`, `tender.lists`) |
+| Unsent drafts across a redirect | DevTools → Session storage (`draft.…`) |
+| Metric points | DevTools → Network → the shell's requests to `/otel/…` (the stub answers 204 and drops them; the payloads carry `tender_management_tenders_*`) |
+| Logs | The console: the SDK logger writes `warn` and `error` while logging is off |
+
+### Step 5 — Try the other paths
+
+| Path | How |
+|---|---|
+| Read-only user | Restart web-shell with `DEV_ROLES=member npm run dev`: no write controls render |
+| Remote down | Stop this dev server: `/t/bcbp/tenders` shows the shell's boundary error, the rest of the shell keeps running |
+| Another tab | Record a bid decision in one tab, then switch to a second tab already open on that tender's Risk & Bid: the decision shows once the tab is visible (patches are re-read on `visibilitychange`; an edited list is read when its screen mounts) |
+
+### Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| `/t/bcbp/tenders` shows the boundary error | This dev server is not running, or not on port 5003 | `npm run dev` here (`strictPort`; free the port) |
+| `Shared module … doesn't exist in shared scope` | web-shell and this remote are on different platform package versions | Both on `1.0.0-alpha.6` (`npm ci` in both) |
+| No write controls although signed in | `DEV_ROLES` without `tender_admin`, `tenant_admin` or `tenant_owner`, or a read-only tenant | Restart web-shell without `DEV_ROLES`, or with one of those roles |
+| A navigation from the shell into `/tenders/…` does not change the page | The two routers do not share navigation (LLD §15 item 13) | Reload; tracked as an open item |
+| Edits gone after reload | Opened standalone (`:5003`), where the SDK refuses anonymous writes | Use the shell at `:5001` |
 
 ---
 
@@ -421,21 +562,51 @@ The shell starts telemetry for the page. This remote adds four Tier 3 metrics: s
 
 `npm run metrics-check` creates them against the SDK and checks the inventory. `validate-metrics.yml` runs gincommon's `metricslint check -strict`. `monitoring/` holds the Prometheus rules (`npm run rules-check`), the SLOs and the Grafana dashboard (`npm run dashboards-check`); `test/unit/monitoring` keeps them on the metric contract.
 
-Render errors go through `MFEErrorBoundary` (`mfe="tenders"`). Export to `/otel` is the shell's. This remote does not call `initializeTracing`.
+### Alerts and dashboards
+
+`monitoring/` holds what the platform's Prometheus and Grafana load; `npm run rules-check` and `npm run dashboards-check` run promtool over it in CI, and `test/unit/monitoring` keeps it on the metric contract.
+
+| Asset | File | What |
+|---|---|---|
+| SLOs | `monitoring/slo/tenders.slo.yml` (Sloth) | 99.5% of loads succeed; 95% of successful loads under 2 s; 28 days |
+| Recording rules and alerts | `monitoring/prometheus/tenders.rules.yml` (+ `tenders.rules.test.yml`) | SLI rules over 5m–6h windows; `TenderLoadErrorBudgetBurnFast`, `TenderLoadErrorBudgetBurnSlow`, `TenderLoadsSlow`, each with a traffic guard |
+| Dashboard | `monitoring/grafana/tenders.json` (uid `mfe-tender`) | Loads, latency, actions, step-up, by resource and action |
+| Runbooks | [docs/observability.md § Runbooks](./docs/observability.md#runbooks) | One per alert, plus "the metrics gate is red" and "production shows no tender metrics" |
+
+### Tracing and logs
+
+Tracing and log export are the shell's (`/otel`); this remote does not call `initializeTracing`. Pages name themselves by route template (`useRouteTemplate`), so a span never carries a workspace slug or tender id. Logs go through the SDK's `getLogger({ mfe: 'tenders' })`: `warn` `tender data failed to load` (with the error, once per failure), `warn` `tender metrics disabled` (once per cause), and the standalone page's runtime-config warning. Render errors go through `MFEErrorBoundary` (`mfe="tenders"`). No token, credential or personal field is logged.
 
 ---
 
 ## Deployment
 
-A tag publishes a signed image. Nothing in this repository deploys it.
+A tag publishes a signed image and a GitHub Release. Nothing in this repository deploys it.
+
+### Container image
+
+`ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`: nginx on 8080 as uid 101, serving root-owned files. A push to `main` publishes `main` and `sha-<short>` tags (Cosign-signed); a Git tag `vX.Y.Z` publishes `X.Y.Z`, `X.Y`, `X` and `latest` after Trivy, the SBOM, provenance and the signature pass. Tags, Cosign verify and how to cut a release: [VERSIONING.md](./VERSIONING.md), [docs/runbook-release.md](./docs/runbook-release.md).
+
+### Pairing with web-shell
+
+| Rule | Why |
+|---|---|
+| Deploy with web-shell `v0.4.0` or later | Earlier shells have no tenders route (`/tenders` redirects to the dashboard) |
+| Same platform packages (`1.0.0-alpha.6`) | The container global and the shared ranges come from that version; on an upgrade the shell deploys first and this remote never runs ahead of it |
+| The manifest entry from the same release | `integrity` must match the `remoteEntry.js` served; `ownerDomain: tender_management` or the metrics stay silent |
+| Same-origin in production | The shell's CSP is `script-src 'self'`: serve the remote under `/remotes/tenders/` (ingress until CloudFront) |
+
+### Per environment
 
 | Concern | Where |
 |---|---|
-| Image | `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`, nginx on 8080 as uid 101. Tags, Cosign and how to cut a release: [VERSIONING.md](./VERSIONING.md) |
-| Per environment | A mounted `/config/runtime.json` for the standalone page, and the shell's `/remotes/manifest.json` with `tenders` (`ownerDomain: tender_management`, absolute entry, integrity) |
-| Pairs | This remote's SDK pin must not be newer than the shell that loads it. The shell deploys first on an SDK upgrade |
+| Shell manifest | `/remotes/manifest.json` with `tenders` (absolute entry, integrity, `ownerDomain: tender_management`) |
+| Standalone page | A mounted `/config/runtime.json` naming its `environment` and `auth.signInUrl` |
 | Deploy check | `SMOKE_BASE_URL=https://<host> SMOKE_MODE=live ENVIRONMENT=<target> npm run test-smoke` |
-| Rollback | Redeploy the previous image. `index.html`, `runtime.json` and `remoteEntry.js` are `no-cache`, so it takes effect on the next load |
+
+### Rollback
+
+Redeploy the previous image and restore the previous manifest entry (its `integrity` belongs to that build). `index.html`, `runtime.json` and `remoteEntry.js` are `no-cache`, so it takes effect on the next load; hashed chunks are immutable and stay valid for any build that references them.
 
 ---
 
@@ -559,6 +730,10 @@ This repository does not run a Keycloak client and does not call the Keycloak Ad
 | Loading other remotes | This remote does not |
 | Cluster deploy, Helm | An operator rolls the image and the shell manifest |
 | `platform-design-system` | `src/presentation/components/` stays until that package exists |
+| Roles and the role → permission map | IAM and web-shell `src/domain/rules/permissions.ts` |
+| Uploading file bytes, parsing, translation | Not built: no upload or document API (only the name and SHA-256 are kept) |
+| Tracing and log export, Tier 1 browser metrics | The SDK, started by the shell |
+| Theme and CSS ownership when embedded | Open with web-shell (LLD §15 item 7) |
 
 ---
 
@@ -583,6 +758,12 @@ Setup, how to extend the remote, the test gate, and the pull request checklist a
 | [SECURITY.md](./.github/SECURITY.md) | How to report a vulnerability |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | Local setup, extension rules, tests, and the pull request checklist |
 | [.github/pull_request_template.md](./.github/pull_request_template.md) | What a pull request needs, including `npm run test:ci` |
+| [.claude/CLAUDE.md](./.claude/CLAUDE.md) | Top-level guidance for Claude Code in this repo: the critical rules |
+| [.claude/architecture.md](./.claude/architecture.md) | Directory map, layers and components, the SDK map, build, access |
+| [.claude/api-reference.md](./.claude/api-reference.md) | `./App`, routes, the `TenderRepository` port, rules, use cases, hooks, test fixtures |
+| [.claude/request-flows.md](./.claude/request-flows.md) | Embedded mount, standalone, read, command, intake, bid decision, documents, step-up, logout, metrics |
+| [.claude/wire-contracts.md](./.claude/wire-contracts.md) | Container and share scope, storage keys, runtime config, metrics, nginx paths, headers |
+| [.claude/operations.md](./.claude/operations.md) | Commands, CI jobs, release steps, the image, platform upgrades, Claude Code settings |
 
 ---
 
