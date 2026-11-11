@@ -1,0 +1,31 @@
+sequenceDiagram
+    participant User as Approver
+    participant Page as RiskBidPage / AccessPage
+    participant Draft as useDraft (session storage)
+    participant SDK as SDK useStepUp
+    participant Tel as TenderTelemetry
+    participant IdP as Identity provider (via the shell's SDK /auth)
+
+    User->>Page: bid decision, or restrict / grant / change expiry / revoke
+    Page->>SDK: stepUp.needed? (authTime older than the tenant's mfaFreshnessSeconds)
+    alt fresh login
+        SDK-->>Page: false
+        Page->>Page: run the command (write flow)
+    else stale login
+        SDK-->>Page: true
+        Page->>Tel: recordStepUpRequired(bid_decision | access_restrict | access_grant | access_revoke)
+        Note over Page: the action is held — nothing saved, no actions_total point
+        alt access change
+            Page-->>User: access.stepUpRequired
+            Page->>SDK: stepUp.reauthenticate()
+        else bid decision
+            Page-->>User: mfa.banner with Re-authenticate
+            User->>Page: Re-authenticate
+            Page->>SDK: stepUp.reauthenticate()
+        end
+        SDK->>Draft: useBeforeAuthRedirect — write unsent text (rationale, reason) to session storage
+        SDK->>IdP: redirect with prompt=login, max_age
+        IdP-->>SDK: back to the same page, fresh authTime
+        SDK->>Draft: restore once, then remove
+        User->>Page: submit again — now through the write flow
+    end

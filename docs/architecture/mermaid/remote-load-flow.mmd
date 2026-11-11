@@ -1,0 +1,29 @@
+sequenceDiagram
+    %% Inside web-shell v0.4.0+: /t/<slug>/tenders/* (the shell's route), the remote's own router below it.
+    participant Browser
+    participant Shell as web-shell (BrowserRouter, RemoteBoundary)
+    participant SDK as SDK /mfe loadRemote
+    participant Entry as remoteEntry.js (tenders)
+    participant App as ./App (src/App.tsx)
+    participant Router as the remote's BrowserRouter
+    participant Layout as AppShellLayout + MFEErrorBoundary
+    participant Page as a page (C1–C17)
+
+    Browser->>Shell: GET /t/acme/tenders/tnd-1001/documents (signed in, workspace acme)
+    Shell->>SDK: RemoteBoundary remote="tenders" module="./App" (no props)
+    Note over SDK: manifest entry tenders: absolute entry, integrity sha384, ownerDomain tender_management.<br/>Kill switch, allowedOrigins, loadTimeoutMs and retries come from the shell's runtime config
+    SDK->>Entry: <script src=entry integrity=sha384-… crossorigin=anonymous>
+    Entry-->>SDK: var __platform_mfe_tenders (synchronous container)
+    SDK->>Entry: init(shareScope): react, react/jsx-runtime, SDK auth/config/i18n/logging/metrics/problem/react/storage
+    Note over Entry: strict singletons, import:false — no fallback copy — a missing key or an out-of-range version rejects get()
+    SDK->>Entry: get('./App')
+    Entry-->>SDK: module (lazy chunks and CSS pinned by sha384 inside remoteEntry.js)
+    Note over App: importing ./App registers the tenders catalogue (registerNamespace) and the CSS
+    SDK-->>Shell: App
+    Shell->>App: render <App /> inside RemoteBoundary
+    App->>App: useInRouterContext() is false (react-router-dom is not shared)
+    App->>Router: BrowserRouter basename = workspaceBasename(pathname) = /t/acme
+    Router->>Layout: /tenders/* → TenderServicesProvider (fixture repository, metrics telemetry)
+    Layout->>Page: :tenderId/documents → TenderWorkspaceLayout → DocumentsPage
+    Page->>Page: useRouteTemplate('/t/:slug/tenders/:tenderId/documents')
+    Note over Shell,Page: No initializeCore, no runtime.json load, no telemetry start, no sign-in here — the shell did them.<br/>A failed load or a thrown render stays inside RemoteBoundary — a page error stays inside the layout's MFEErrorBoundary.

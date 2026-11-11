@@ -16,6 +16,10 @@ Nothing is tagged yet. `package.json` `version` is `0.0.0`. Image tags, the SemV
 
 Drafting screens C9–C11 are another remote. This one links away; it does not render them.
 
+**Does not own:** sign-in, MFA, tokens, session, sign-out and the workspace slug (web-shell and the SDK's `/auth`); roles and the role → permission map (web-shell `src/domain/rules/permissions.ts`); authorisation (the APIs; every check here is a UI hint); a tenders API, an upload API and durable writes (not built: the fixture adapter stands in); the remote manifest, SRI enforcement and the kill switch (web-shell and the SDK's `/mfe`); Tier 1 browser metrics and the `/otel` export (the SDK, started by the shell); hosting in an environment (platform deployment).
+
+**Status (2026-11-11):** PR #2 merged into `main` (`a444a93`; CI green, image pushed and signed); the dependency update PR #8 is open (CI green); nothing tagged (`0.0.0`). Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release with `/t/<slug>/tenders/*`. Gates: 442 tests, coverage 99.12 / 98.02 / 99.81 / 99.18, browser suite in three engines, image smoke and Trivy green. Open items: [LLD §15](docs/lld/mfe-tender-lld.md#15-open-items).
+
 Only `BUILD_VERSION` is compiled into the standalone bundle (build once, deploy everywhere). Everything the page needs from an environment, including its `environment` and `auth.signInUrl`, is `/config/runtime.json`. Inside the shell, the shell has already loaded that file and this remote does not.
 
 ---
@@ -180,7 +184,7 @@ These rules are enforced twice. `eslint.config.js` gives editor feedback and cov
 
 The shell and the standalone page start this remote differently.
 
-**Inside web-shell.** The shell's manifest names `tenders`. The SDK's `loadRemote` reads `remoteEntry.js`, which defines `var __platform_mfe_tenders`, and renders the expose `./App`. React, `@opentelemetry/api` and the SDK come from the shell as strict singletons. This remote does not call `initializeCore`. The preset shares them; Rsbuild's own Module Federation option stays unset.
+**Inside web-shell.** The shell's manifest names `tenders`. The SDK's `loadRemote` reads `remoteEntry.js`, which defines `var __platform_mfe_tenders`, and renders the expose `./App`. The remote consumes `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react` and `storage` from the shell's share scope as strict singletons (`import: false`); `react-router-dom` is not shared. This remote does not call `initializeCore`. The whole sequence is the [remote load flow](#remote-load-flow-inside-web-shell) below. The preset shares them; Rsbuild's own Module Federation option stays unset.
 
 **Standalone** (`src/app/bootstrap/main.tsx`), when this repository is the page. There is no shell, so this file sets the page identity itself and still renders if the config is missing.
 
@@ -200,13 +204,64 @@ sequenceDiagram
     Stand->>SDK: initializeCore (portal / mfe-tender, the file's environment, else local in dev / prod in a build)
     Stand->>SDK: setRuntimeConfig
     alt config missing or invalid
-        Stand->>SDK: warn (the SDK logger writes it to the console); logout returns to the page root
+        Stand->>SDK: warn (the SDK logger writes it to the console) — logout returns to the page root
     end
     Stand->>App: MFEErrorBoundary + App
     Note over Browser,App: Inside web-shell this file never runs. The shell loads remoteEntry.js and renders ./App.
 ```
 
 Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment` from `/config/runtime.json` when the file names one (SDK `1.0.0-alpha.6`), else `local` on the dev server and `prod` in a build. The file is loaded before the identity is set, because the SDK refuses a config whose environment differs from the identity. That identity is not the metric owner. Metrics register only when the shell's manifest lists `tenders` with `ownerDomain: tender_management` ([docs/observability.md](docs/observability.md)).
+
+---
+
+## Remote load flow (inside web-shell)
+
+What happens between the shell's route and a tender page, on web-shell `v0.4.0` or later. The shell owns the manifest, the integrity check, the kill switch and the boundary; this remote owns everything from `./App` down. Nothing in this sequence starts the SDK, loads `runtime.json` or signs anyone in: inside the shell those already happened.
+
+> Source: [`docs/architecture/mermaid/remote-load-flow.mmd`](docs/architecture/mermaid/remote-load-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    %% Inside web-shell v0.4.0+: /t/<slug>/tenders/* (the shell's route), the remote's own router below it.
+    participant Browser
+    participant Shell as web-shell (BrowserRouter, RemoteBoundary)
+    participant SDK as SDK /mfe loadRemote
+    participant Entry as remoteEntry.js (tenders)
+    participant App as ./App (src/App.tsx)
+    participant Router as the remote's BrowserRouter
+    participant Layout as AppShellLayout + MFEErrorBoundary
+    participant Page as a page (C1–C17)
+
+    Browser->>Shell: GET /t/acme/tenders/tnd-1001/documents (signed in, workspace acme)
+    Shell->>SDK: RemoteBoundary remote="tenders" module="./App" (no props)
+    Note over SDK: manifest entry tenders: absolute entry, integrity sha384, ownerDomain tender_management.<br/>Kill switch, allowedOrigins, loadTimeoutMs and retries come from the shell's runtime config
+    SDK->>Entry: <script src=entry integrity=sha384-… crossorigin=anonymous>
+    Entry-->>SDK: var __platform_mfe_tenders (synchronous container)
+    SDK->>Entry: init(shareScope): react, react/jsx-runtime, SDK auth/config/i18n/logging/metrics/problem/react/storage
+    Note over Entry: strict singletons, import:false — no fallback copy — a missing key or an out-of-range version rejects get()
+    SDK->>Entry: get('./App')
+    Entry-->>SDK: module (lazy chunks and CSS pinned by sha384 inside remoteEntry.js)
+    Note over App: importing ./App registers the tenders catalogue (registerNamespace) and the CSS
+    SDK-->>Shell: App
+    Shell->>App: render <App /> inside RemoteBoundary
+    App->>App: useInRouterContext() is false (react-router-dom is not shared)
+    App->>Router: BrowserRouter basename = workspaceBasename(pathname) = /t/acme
+    Router->>Layout: /tenders/* → TenderServicesProvider (fixture repository, metrics telemetry)
+    Layout->>Page: :tenderId/documents → TenderWorkspaceLayout → DocumentsPage
+    Page->>Page: useRouteTemplate('/t/:slug/tenders/:tenderId/documents')
+    Note over Shell,Page: No initializeCore, no runtime.json load, no telemetry start, no sign-in here — the shell did them.<br/>A failed load or a thrown render stays inside RemoteBoundary — a page error stays inside the layout's MFEErrorBoundary.
+```
+
+| Step | Owner | Fails how |
+|---|---|---|
+| Resolve `tenders` in `/remotes/manifest.json`, check the kill switch and `allowedOrigins` | web-shell, SDK `/mfe` | The shell's `RemoteBoundary` error; the rest of the shell keeps running |
+| Load `remoteEntry.js` with `integrity` | SDK `/mfe` | A swapped or stale entry is refused (sha384 mismatch) |
+| `init(shareScope)` and `get('./App')` | The preset's container | A missing shared key or an SDK outside `^1.0.0-alpha.6` / React outside `^19.0.0` rejects `get()`; nothing is bundled to fall back on |
+| Lazy chunks and CSS | The remote's public path | Each is pinned by sha384 inside `remoteEntry.js`; a swapped chunk is refused |
+| Own `BrowserRouter` under the workspace basename | `app/routes/index.tsx` | The two routers share the URL, not navigation ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)) |
+| Page render | `AppShellLayout`'s `MFEErrorBoundary` (`resetKeys` = path) | Only the page is replaced; the sidebar still navigates |
+
+`test/integration/remote-entry.test.tsx` builds the real `remoteEntry.js` and runs steps 2–4 through a shell-style share scope; web-shell's own e2e stubs the tenders entry, so the two have not yet run together in a browser (LLD §15 item 8).
 
 ---
 
@@ -235,6 +290,41 @@ flowchart TD
 The remote does not share `react-router-dom` with the shell, so it keeps its own router under the workspace prefix. Sidebar and workspace links are built with the SDK's route helpers, not by splitting `/t/`.
 
 Cross-app links (Dashboard, User management) are plain anchors, so the shell handles them with a full page load. This router only knows `/tenders`.
+
+---
+
+## Workspace basename resolution
+
+The remote works out its router basename the way the shell does (`bootstrap.tsx`), because it cannot read the shell's router. `workspaceBasename(pathname)` (`app/routes/index.tsx`) composes the SDK's `slugFromPath` with `tryGetConfig().auth.workspacePathPrefix`. It is the only place a URL is split into a workspace; pages build links relative to the basename and never parse `/t/`.
+
+> Source: [`docs/architecture/mermaid/basename-resolution.mmd`](docs/architecture/mermaid/basename-resolution.mmd)
+
+```mermaid
+flowchart TD
+    start["App mounts\nno router context of its own copy"]
+    cfg{"tryGetConfig()?.auth\n(the shell's or the standalone runtime config)"}
+    slug{"slugFromPath(pathname, auth)\nURL under workspacePathPrefix?"}
+    based["BrowserRouter basename\nworkspacePathPrefix + slug\ne.g. /t/acme"]
+    bare["BrowserRouter, no basename"]
+    routes["/tenders/* → TenderRoutes\n* → Navigate /tenders"]
+
+    start --> cfg
+    cfg -->|"config with auth"| slug
+    cfg -->|"none (standalone without runtime.json)"| bare
+    slug -->|"yes: inside web-shell, or standalone under /t/<slug>/"| based
+    slug -->|"no: standalone at /tenders"| bare
+    based --> routes
+    bare --> routes
+```
+
+| Situation | Config | Basename | `/tenders/x` resolves to |
+|---|---|---|---|
+| Inside web-shell at `/t/acme/tenders/…` | The shell's (`workspacePathPrefix` `/t/`) | `/t/acme` | `/t/acme/tenders/x` |
+| Standalone at `/tenders` (dev, the image's `/`) | `runtime.json`, or none | none | `/tenders/x` |
+| Standalone opened under `/t/acme/` | `runtime.json` | `/t/acme` | `/t/acme/tenders/x` |
+| Any unknown path | — | as above | redirected to `/tenders` (`*` route) |
+
+`useRouteTemplate('/t/:slug/tenders/…')` names every page by template, so telemetry never carries a workspace slug.
 
 ---
 
@@ -269,7 +359,7 @@ Tokens are never written here. The SDK holds them in memory when the shell has s
 | Key | Store | Written by | Purpose |
 |---|---|---|---|
 | `appTheme`, `themeMode` | SDK `storage('tenders')` | `src/shared/ui/theme/themeMode.ts` | Theme id, and `light` or `dark` for Aura themes. Writes are ignored until someone is signed in, so standalone resets on reload |
-| `tender.lists`, `tender.patches` | SDK `storage('tenders')` | `infrastructure/storage/tender-edits.ts` | Intake decisions, workspace lists, workflow, owner, outcome, withdrawal, restriction. A fixture seeds a list only when nothing is stored |
+| `tender.lists`, `tender.patches` | SDK `storage('tenders')` | `infrastructure/storage/tender-edits.ts` | Intake decisions, workspace lists, workflow, owner, outcome, withdrawal, restriction, the bid decision. A fixture seeds a list only when nothing is stored. Read again whenever the tab becomes visible |
 | Draft fields | SDK session storage, via `useDraft` | `src/shared/hooks/useDraft.ts` | Free text kept across an SDK sign-in, step-up or reload redirect, then restored once |
 | Search text | React state | `AppShellLayout` | Not stored |
 
@@ -329,6 +419,172 @@ classDiagram
 | Runtime config | `/config/runtime.json`, validated by the SDK. The image ships no `environment` | Each deployment. Standalone reads it; the shell already has |
 | Remote entry | `remote-manifest-entry.json`: `tenders.entry`, `version`, `integrity` | This build. The shell's manifest copies it and makes `entry` absolute |
 | Catalogue | `en.json` and `en/<screen>.json`, keys prefixed by screen | `infrastructure/configuration`. `APP_ID` is `shared/constants/app.ts` |
+
+---
+
+## Read flow
+
+Every screen reads through one path: a hook in `presentation/features/tender/useTenderData.ts` runs a query use case through the SDK's `useApi`, against the `TenderRepository` the composition root injected. There is no API yet, so the repository is the fixture adapter over `tender-fixtures.ts` and SDK storage; an HTTP adapter will replace it in `app/providers/composition.ts` alone.
+
+> Source: [`docs/architecture/mermaid/read-flow.mmd`](docs/architecture/mermaid/read-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    participant Page as Page (e.g. RiskBidPage)
+    participant Hook as useTenderData hook (useFixture)
+    participant Tel as TenderTelemetry (useTenderTelemetry)
+    participant Api as SDK useApi
+    participant UC as application/queries (listRisks, getTender …)
+    participant Repo as TenderRepository (fixture adapter)
+    participant Edits as tender-edits.ts (in-memory copy)
+    participant Store as SDK storage('tenders')
+    participant Fix as tender-fixtures.ts
+
+    Page->>Hook: useReadFixture(() => listRisks(repo)) / useTenderDetail(id) / useEditableList(key, load)
+    Hook->>Tel: loadStarted(resource) — tender_list | tender_detail | intake | workspace_register
+    Hook->>Api: useApi(async () => load(), deps)
+    Note over Api: a superseded load (deps changed, unmount) is aborted
+    Api->>UC: run the query
+    UC->>Repo: risks() / getTender(id) / readRows(key)
+    alt an edited list is stored for the workspace (readRows)
+        Repo->>Edits: readList('<tenderId>.<key>')
+        Edits->>Store: get('tender.lists') once, again when the tab becomes visible
+        Store-->>Edits: lists
+        Edits-->>Repo: stored rows win over the fixture
+    else nothing stored
+        Repo->>Fix: sample rows
+        Fix-->>Repo: rows
+    end
+    Repo-->>UC: rows
+    UC-->>Api: copies (a page edit never reaches a fixture row)
+    alt success
+        Api-->>Hook: data
+        Hook->>Tel: finish('success') — loads_total, load_duration_seconds
+        Hook-->>Page: rows (detail: { ...tender, ...patches[id] } via useTenderPatches)
+    else ApiError (problem, timeout, network)
+        Api-->>Hook: error
+        Hook->>Tel: finish('error')
+        Hook-->>Page: failed + error + reload → LoadFailed (problemMessage, Retry) — logged once as warn
+    else any other throw (a bug)
+        Api-->>Page: rethrown → the page's MFEErrorBoundary (resetKeys = path)
+    end
+```
+
+| Hook | Returns | Used by |
+|---|---|---|
+| `useTenderList()`, `useTenderDetail(id)`, `useIntakePackages()` | `{ data, loading, failed, error, reload }` | C1, the workspace layout, C2 |
+| `useReadFixture(load)` | The data, or `undefined` until it settles | Read-only registers (risks, submission, activity) |
+| `useEditableList(key, load)` | `[rows, setRows]`; `setRows` saves to `tender.lists` as `<tenderId>.<key>` | Editable registers (documents, clarifications, stages, decisions, gaps, grants …) |
+
+Every load counts once in `loads_total{resource,outcome}` and `load_duration_seconds` (the availability and latency SLIs, [docs/observability.md](docs/observability.md)).
+
+---
+
+## Write flow
+
+A change runs a pure `plan*` rule first. The rule decides; the page never does. A refusal saves nothing and counts `failure`; an acceptance saves the rule's patch (or list) through the repository, which writes SDK storage and notifies every subscriber, so the change shows on every screen at once. The example is the bid decision (C6).
+
+> Source: [`docs/architecture/mermaid/write-flow.mmd`](docs/architecture/mermaid/write-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Page as Page (e.g. RiskBidPage)
+    participant Gate as UpdateOnly / DeleteOnly + useStepUp
+    participant Cmd as application/commands (recordBidDecision …)
+    participant Rule as domain/rules (planBidDecision …)
+    participant Repo as TenderRepository.savePatch / saveRows
+    participant Edits as tender-edits.ts
+    participant Store as SDK storage('tenders')
+    participant Subs as useTenderPatches subscribers (useSyncExternalStore)
+    participant Tel as TenderTelemetry
+
+    User->>Page: Submit (rendered only when the permission gate allows it)
+    Page->>Gate: approver action? stepUp.needed?
+    alt login older than the tenant's MFA window
+        Gate->>Tel: recordStepUpRequired(action)
+        Gate-->>User: banner / reauthenticate() — the action is not applied (see the step-up flow)
+    else fresh enough
+        Page->>Cmd: recordBidDecision(repo, id, { choice, rationale, actor: useActorName(), at: now })
+        Cmd->>Rule: planBidDecision(input) — pure: trims, decides, never reads the clock
+        alt refused ({ ok: false, failure })
+            Rule-->>Cmd: choice-required | rationale-required
+            Cmd-->>Page: the refusal (nothing saved)
+            Page->>Tel: recordAction('bid_decision', 'failure')
+            Page-->>User: the catalogue message for that failure
+        else accepted ({ ok: true, patch })
+            Rule-->>Cmd: decision + TenderPatch
+            Cmd->>Repo: savePatch(id, patch)
+            Repo->>Edits: patchTender(id, patch)
+            Edits->>Edits: patches = { ...patches, [id]: { ...patches[id], ...patch } } (a new object)
+            Edits->>Store: set('tender.patches', patches)
+            Note over Store: signed out (standalone): the SDK refuses the write —<br/>caught — the change lasts in memory until reload, and the banner says so
+            Edits->>Subs: notify()
+            Subs-->>Page: re-render with the new snapshot (the outlet's tender now carries the decision)
+            Page->>Tel: recordAction('bid_decision', 'success')
+            Page-->>User: confirmation
+        end
+    end
+    Note over Page,Store: A list edit (useEditableList setRows) follows the same path with saveRows('<tenderId>.<key>', rows) into tender.lists.
+```
+
+| Guarantee | How |
+|---|---|
+| No outcome without a rule | Every check (`already-decided`, `expiry-invalid`, `stage-closed`, `not-quarantined`, the `*-required` failures) is a `plan*` function in `domain/rules/tender-rules.ts`, tested both ways (`test/unit/domain/rule-paths.test.ts`) |
+| No clock inside a rule | "Today" and "now" are inputs (`todayCalendarDate()`, `new Date().toISOString()` at the call site) |
+| Audit fields are the signed-in user | `useActorName()`: bid decider, grantor, restrictor, a decision's `recordedBy` |
+| One snapshot per write | `tender-edits.ts` replaces the patches object on each write, so `useSyncExternalStore` sees the change and an unchanged read returns the same object |
+| Signed-out writes do not fail | The SDK refuses the write; the adapter catches it; the change lasts until reload and the banner says so |
+| Every outcome is counted | `actions_total{action,outcome}` (18 actions) |
+
+---
+
+## Step-up flow
+
+The bid decision (C6) and every access change on C16 (restrict, grant, change expiry, revoke) are approver actions: the login must be newer than the tenant's MFA window. The SDK's `useStepUp()` decides; the shell's SDK owns the redirect. The action is held, counted in `step_up_required_total`, and never applied on a stale login.
+
+> Source: [`docs/architecture/mermaid/step-up-flow.mmd`](docs/architecture/mermaid/step-up-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    participant User as Approver
+    participant Page as RiskBidPage / AccessPage
+    participant Draft as useDraft (session storage)
+    participant SDK as SDK useStepUp
+    participant Tel as TenderTelemetry
+    participant IdP as Identity provider (via the shell's SDK /auth)
+
+    User->>Page: bid decision, or restrict / grant / change expiry / revoke
+    Page->>SDK: stepUp.needed? (authTime older than the tenant's mfaFreshnessSeconds)
+    alt fresh login
+        SDK-->>Page: false
+        Page->>Page: run the command (write flow)
+    else stale login
+        SDK-->>Page: true
+        Page->>Tel: recordStepUpRequired(bid_decision | access_restrict | access_grant | access_revoke)
+        Note over Page: the action is held — nothing saved, no actions_total point
+        alt access change
+            Page-->>User: access.stepUpRequired
+            Page->>SDK: stepUp.reauthenticate()
+        else bid decision
+            Page-->>User: mfa.banner with Re-authenticate
+            User->>Page: Re-authenticate
+            Page->>SDK: stepUp.reauthenticate()
+        end
+        SDK->>Draft: useBeforeAuthRedirect — write unsent text (rationale, reason) to session storage
+        SDK->>IdP: redirect with prompt=login, max_age
+        IdP-->>SDK: back to the same page, fresh authTime
+        SDK->>Draft: restore once, then remove
+        User->>Page: submit again — now through the write flow
+    end
+```
+
+| Action | `STEP_UP_ACTIONS` value | How re-authentication starts |
+|---|---|---|
+| Bid decision | `bid_decision` | A banner with Re-authenticate |
+| Restrict the tender | `access_restrict` | At once, with `access.stepUpRequired` |
+| Add a grant, change a grant's expiry | `access_grant` | At once |
+| Revoke a grant | `access_revoke` | At once |
 
 ---
 
@@ -402,6 +658,63 @@ The constitution's `TelemetryProvider` is the shell's bootstrap: tracing, `Platf
 
 ---
 
+## Telemetry event flow
+
+Tender actions are domain events (`domain/events/tender-events.ts`); presentation records them through the `TenderTelemetry` port, and `infrastructure/telemetry/metrics.ts` turns each one into a Tier 3 data point. The SDK owns the meter and the shell owns export.
+
+> Source: [`docs/architecture/mermaid/telemetry-flow.mmd`](docs/architecture/mermaid/telemetry-flow.mmd)
+
+```mermaid
+sequenceDiagram
+    participant Page as Page / hook
+    participant Port as TenderTelemetry (domain/events)
+    participant Adapter as tenderTelemetry (infrastructure/telemetry/metrics.ts)
+    participant Meter as SDK getServiceMeter({ mfe: 'tenders' })
+    participant Shell as web-shell telemetry (started by the shell)
+    participant OTel as /otel (OTLP)
+
+    Page->>Port: recordAction(action, outcome) / recordStepUpRequired(action) / loadStarted(resource)
+    Note over Port: closed vocabularies: TENDER_ACTIONS (18), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (4), LOAD_OUTCOMES
+    Port->>Adapter: the injected adapter (TenderServicesProvider)
+    Adapter->>Meter: look the instrument up per data point (never at module scope)
+    alt the shell manifest lists tenders with ownerDomain tender_management
+        Meter-->>Adapter: counter / histogram with domain, service, environment added by the SDK
+        Adapter->>Meter: add(1, labels) / record(seconds, labels)
+        Meter->>Shell: the page's MeterProvider
+        Shell->>OTel: export on the shell's schedule
+    else standalone, or no owning domain
+        Meter-->>Adapter: throws (no owner)
+        Adapter->>Adapter: drop the point, log warn "tender metrics disabled" once per cause
+    end
+```
+
+| Rule | Where it holds |
+|---|---|
+| Closed label values only | Each value is a TypeScript union from `tender-events.ts`; `test/unit/metrics`, `npm run metrics-check`, `metricslint` |
+| No identifier in a label | No user, tenant, tender, document, request or session id; route templates, not paths |
+| Instruments per data point | A test's or a standalone page's new SDK runtime never receives a previous runtime's instrument |
+| No owner, no metrics | Standalone, or a manifest without `ownerDomain: tender_management`: points are dropped and `tender metrics disabled` is logged once per cause |
+
+---
+
+## Authorization and gating
+
+Every check in this remote is a UI hint; the APIs decide. Gates come from the SDK, keyed by permission, never by role name (roles and the role → permission map are IAM's and web-shell's `src/domain/rules/permissions.ts`).
+
+| Layer | Mechanism | Effect |
+|---|---|---|
+| Read | `read:tender` (web-shell grants it to `member`, `tender_admin`, `tenant_admin`, `tenant_owner`) | Every screen |
+| Update | `UpdateOnly` = SDK `Can action="update" resource="tender"` and not `useReadOnly()` (web-shell grants `update:tender` and `delete:tender` to `tender_admin`, `tenant_admin`, `tenant_owner`) | Edits, intake accept/reject, owner, outcome, workflow, uploads, the clarification response field |
+| Delete | `DeleteOnly` (always nested in `UpdateOnly`) = `update:tender` and `delete:tender`, not read-only | Revoke a grant, withdraw a tender, abandon a deliverable |
+| Approver freshness | `useStepUp()` | Bid decision; restrict, grant, expiry, revoke ([step-up flow](#step-up-flow)) |
+| Read-only tenant | `useReadOnly()` (a lapsed or suspended subscription) | No write renders, whatever the permissions |
+| Standalone | No shell: the SDK answers deny-all | No write renders; the signed-out banner shows |
+| Storage isolation | `storage('tenders')` is namespaced per workspace by the SDK and cleared on sign-out and workspace switch | One workspace never reads another's edits |
+
+`test/unit/authz/tender-access.test.tsx` and the page tests run each gate with `startPlatform({ permissions })`; `dependency-rules.test.ts` fails a role-name literal in `src/`.
+
+---
+
 ## Content Security Policy
 
 Two different pages enforce a policy.
@@ -420,13 +733,22 @@ Two different pages enforce a policy.
 
 ## Concurrency
 
+The browser is single-threaded, so the races here are between loads, tabs, redirects and React's own double-invocation, not between threads.
+
 | Race | Guard |
 |---|---|
-| `/config/runtime.json` is slow or missing on the standalone page | `loadRuntimeConfig` times out at 5 seconds. `startStandalone` never rejects, so `App` still mounts |
-| React StrictMode runs effects twice | Stores seed from SDK storage only when nothing is stored. A seed must not write |
-| Sign-in, step-up or a reload redirect drops in-progress text | `useDraft` writes session storage before the redirect and restores once |
-| Another tab signs out, switches workspace or saves edits | The SDK clears or writes `storage('tenders')`. `tender-edits.ts` keeps an in-memory copy for `useSyncExternalStore` and reads storage again whenever this tab becomes visible (`visibilitychange`) |
-| A file is still being hashed when the Documents page goes away | The result is dropped: nothing is saved or counted |
+| A load is superseded (the tender id, a filter or the page changes) | The SDK's `useApi` aborts the earlier load; only the current key's result is applied |
+| React StrictMode runs effects and initialisers twice | Stores seed from SDK storage only when nothing is stored; a seed never writes and never calls `Date.now()` during render |
+| Two screens show the same tender while one edits it | One in-memory patches object behind `useSyncExternalStore`: each write replaces it and notifies every subscriber in the same tick |
+| Another tab saves edits, signs out or switches workspace | The SDK clears or writes `storage('tenders')`; `tender-edits.ts` reads storage again whenever this tab becomes visible (`visibilitychange`) and notifies subscribers |
+| A workspace switch in this tab | The SDK clears storage, then redirects to the identity provider: a full page load drops the in-memory copy |
+| A file is still being hashed when the Documents page goes away | An `alive` flag drops the result: nothing saved, nothing counted |
+| A second upload starts while one is being hashed | Upload and Replace are disabled while hashing |
+| Sign-in, step-up or reload redirect drops in-progress text | `useDraft` writes session storage just before the SDK redirect (`useBeforeAuthRedirect`) and restores it once |
+| `/config/runtime.json` is slow or missing on the standalone page | `loadRuntimeConfig` times out at 5 seconds; `startStandalone` never rejects, so `App` still mounts |
+| The shell's router changes the URL while tenders is mounted | Not guarded: the remote's own router does not hear it ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)) |
+
+**Idempotency of edits.** A patch merges field by field (`{ ...patches[id], ...patch }`), so replaying the same accepted change leaves the same state. Intake accept and reject refuse a package that is no longer `Pending` (`already-decided`), so a double click cannot decide it twice.
 
 ---
 
@@ -520,29 +842,42 @@ Vitest 5, happy-dom at `http://localhost:5003/`, Testing Library. `vitest.config
 
 | Layer | Path | What it locks |
 |---|---|---|
-| Unit | `test/unit/` | Domain rules, the catalogue, theme, standalone config, metrics, architecture lint, the SDK dependency rules |
+| Unit | `test/unit/<area>/` | Every `plan*` rule both ways (`domain/rule-paths.test.ts`), use cases, the fixture adapter and the cache re-read, pages and their gates (`tender/`, incl. step-up and every stored code), keyboard behaviour, the catalogue, theme, standalone config, metrics, monitoring, architecture lint, the SDK dependency rules, diagrams |
 | Metrics-check | `test/unit/metrics/metrics-check.test.ts` | `.github/scripts/metrics-check.mjs`: the SDK's verdict, literal meter names, and the inventory scan. `npm test` runs it |
-| End to end | `test/e2e/` | List, intake, workspace navigation and the standalone redirect, with `<App />` in `MemoryRouter` or alone |
-| Browser | `test/browser/`, CI `browser` | The production standalone build in Chromium, Firefox and WebKit: the list, the signed-out banner, a nested reload whose scripts stay root-absolute, an unknown path returning to `/tenders` |
-| Smoke | `test/smoke/`, `.github/scripts/smoke-tests.sh` | Image at most 200 MB, `/healthz`, the container global, no `.map` in the image, then the suite: SPA rule, root-absolute scripts, manifest integrity, runtime config validated by the SDK, document security headers |
+| Monitoring | `test/unit/monitoring/` | Rules, SLOs and the dashboard use only this remote's metrics, labels and values; alerts have runbooks; SLO objectives equal the thresholds. promtool is `npm run rules-check` / `dashboards-check` |
+| Integration | `test/integration/` | The built `remoteEntry.js` loaded through a shell-style share scope: container global, shared keys, no bundled SDK, CSS integrity, asset public path, nothing environment-specific compiled in |
+| End to end | `test/e2e/` | List, intake, workspace navigation, file upload, the saved bid decision and the standalone redirect, with `<App />` in `MemoryRouter` or alone |
+| Browser | `test/browser/`, CI `browser` (Playwright container, digest-pinned) | The production standalone build in Chromium, Firefox and WebKit: the list, the signed-out banner, a workspace journey and a nested reload whose scripts stay root-absolute, an unknown path returning to `/tenders`, no CSP violation, axe WCAG 2.1 AA in light and dark |
+| Smoke | `test/smoke/`, `.github/scripts/smoke-tests.sh` | Image at most 200 MB, `/healthz`, the container global, no `.map` in the image, then the suite: the SPA rule (routes, 404 paths, dotted routes), root-absolute scripts, CORS and CORP, manifest integrity, runtime config validated by the SDK, document security headers |
 
 `npm run test:ci` is the gate: coverage, then `coverage-gate.mjs` at 95%. Include is `src/**/*.{ts,tsx}`; every `src/domain/` file must also stay above 95%. All tests live in `test/`, outside that include. Smoke uses `vitest.smoke.config.ts` and `SMOKE_BASE_URL`. The browser suite is Playwright (`npm run build`, then `npm run test-browser`). CI also fails a build over its gzip budget (`npm run budget`).
 
-The host's contract, this remote mounted inside web-shell, stays in web-shell's browser suite. This repository does not boot the shell.
+The host's contract, this remote mounted inside web-shell, belongs to web-shell, whose e2e stubs the tenders entry; the two have not yet run together in a browser ([LLD §15 item 8](docs/lld/mfe-tender-lld.md#15-open-items)). Run them together by hand: [README § Running inside web-shell locally](README.md#running-inside-web-shell-locally). Reproduce a WebKit failure in CI's Playwright container, not macOS WebKit (LLD §15 item 14).
 
 ---
 
-## Host checklist
+## Host conformance checklist
 
-Use this before pointing a shell manifest at this image.
+Verify these before a shell manifest points at this image. web-shell `v0.4.0` meets the build, share and mount items; the manifest and hosting items are per environment (LLD §15 item 2).
 
-- [ ] Build with `pluginPlatform({ role: 'remote', name: 'tenders', exposes: { './App': './src/App.tsx' } })`. A Vite remote does not load.
-- [ ] Copy `remote-manifest-entry.json` into the environment's `/remotes/manifest.json` with an absolute `entry`, and set `ownerDomain` to `tender_management` so the counters register. The file this build writes already records `tender_management`.
-- [ ] Serve `remoteEntry.js` and its chunks with CORS and the integrity from that file. Cache the entry `no-cache` and the hashed chunks as immutable.
-- [ ] Share React, `@opentelemetry/api` and the SDK as singletons from the same `@bcbp-solutions-fzc-llc/webpack-preset` version this remote was built with.
-- [ ] Mount this remote at `/t/:slug/tenders/*`. It does not register that prefix itself when it is already inside a router.
-- [ ] Pass `userLabel` and `onLogout` when the shell owns them. Without `onLogout`, logout navigates to `auth.signInUrl` from `/config/runtime.json`, else the page root.
-- [ ] Keep `GET /healthz` if the orchestrator probes the image. The release tarball does not include that location.
+**Build and share**
+- [ ] The host is built with `@bcbp-solutions-fzc-llc/webpack-preset` `pluginPlatform({ role: 'shell' })` at `1.0.0-alpha.6`, the same version as this remote. A Vite host does not load it.
+- [ ] The share scope provides `react`, `react/jsx-runtime` (`^19.0.0`) and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage` (`^1.0.0-alpha.6`) as singletons. The remote bundles none of them.
+- [ ] `react-router-dom` is not expected in the share scope: the remote brings its own router.
+
+**Manifest and hosting**
+- [ ] `/remotes/manifest.json` has `tenders` copied from this release's `remote-manifest-entry.json`: an absolute `entry`, its `integrity`, and `ownerDomain: tender_management` (else the counters do not register).
+- [ ] The entry's origin is in the shell's `remotes.allowedOrigins`; in production it is the shell's own origin under `/remotes/tenders/`, because the shell's CSP is `script-src 'self'`.
+- [ ] `remoteEntry.js` is served `no-cache` with CORS; hashed chunks and `/assets/` immutable with CORS and CORP `cross-origin`; a missing file is 404, never `index.html`.
+
+**Mount**
+- [ ] `/t/:slug/tenders/*` renders `RemoteBoundary remote="tenders" module="./App"`. No props are required; `userLabel` and `onLogout` are optional (defaults: the SDK user and the SDK's sign-out).
+- [ ] The shell's runtime config has `auth.workspacePathPrefix`, so the remote's `workspaceBasename` matches the shell's.
+- [ ] The role map grants `read:tender` to readers and `update:tender` / `delete:tender` to tender editors, and the session context carries `mfaFreshnessSeconds` for step-up.
+
+**Observability**
+- [ ] The shell starts telemetry and exports `/otel`; this remote never does.
+- [ ] Alert on `TenderLoadErrorBudgetBurnFast` / `Slow` and `TenderLoadsSlow` (`monitoring/prometheus/tenders.rules.yml`).
 
 ---
 
@@ -623,6 +958,22 @@ The accepted records are [docs/adr](docs/adr/README.md). The ones that shape thi
 12. **Business rules are pure `plan*` functions in the domain.** Pages never decide an outcome themselves: each check (intake already decided, a past expiry, a closed stage, an unquarantined document) is a rule that takes "today" or "now" as input and is tested both ways (`test/unit/domain/rule-paths.test.ts`).
 
 13. **nginx follows the platform's SPA rule, as mfe-dashboard.** Only an app route gets `index.html`; pass-through prefixes, dotfiles and missing static files are 404. The pipeline (`.github/`) is mfe-dashboard's plus this repo's additions.
+
+---
+
+## Review-driven decisions (2026-11-11)
+
+A production-readiness review on 2026-11-11 checked the code against itself, against web-shell, and against mfe-dashboard. These are the gaps it found and how each was closed; each fix has a test that fails without it.
+
+1. **The bid decision was never saved.** `planBidDecision` returned no patch and nothing called `savePatch`, yet `bid_decision{outcome="success"}` was counted and a confirmation shown; a missing advisory showed an invented "BID" at "83%", and the decider was a free-text name. The rule now returns the tender patch, the new command `recordBidDecision` saves it, the decider is `useActorName()`, and a missing advisory is `—`. Covered by `rule-paths.test.ts`, `use-cases.test.ts` and an e2e test that leaves the tab and finds the decision still there.
+2. **Access changes skipped step-up.** Only the restriction checked `useStepUp()`; a grant, an expiry change and a revoke did not, although the docs said they did. All four now hold on a stale login, and `STEP_UP_ACTIONS` gained `access_grant` and `access_revoke` (a metric label change, listed in `docs/observability.md`). Grant expiry defaults to 90 days from today and a past date is refused.
+3. **Intake lost the classification on a revisit.** After any stored decision, Accept saved blank classification and regime, and a rejected package could still be accepted. The page now starts from the selected package's own values, and the rules refuse a package that is not `Pending`.
+4. **Business rules lived in pages.** Clarification response, acceptance and follow-up, stage workflow start and document replacement were decided inline. Each is now a `plan*` rule with its own action label.
+5. **Fake uploads counted as real.** A timer added a made-up `New-upload.pdf` and Replace renamed a quarantined file without a new one, both counting success. Upload and Replace now take a real file and record its name and SHA-256 (Web Crypto); the bytes go nowhere until an upload API exists.
+6. **Dates and codes.** A clarification's issue date was the UTC day (`toISOString()`), wrong east of UTC near midnight; it is now the local day. Raw dates and stored English codes shown as labels now go through `formatDate` and catalogue keys.
+7. **The docs said the remote used the shell's router.** `react-router-dom` is not shared, so inside web-shell the remote runs its own `BrowserRouter`. Found when web-shell added the route (its PR #67); README, this file, the LLD and `routing.mmd` were corrected, and the navigation gap became LLD §15 item 13.
+8. **nginx served HTML for API and dotfile paths.** Any unknown path, `/api/…` and `/.env` included, got `index.html` with 200. nginx now follows the platform's SPA rule as mfe-dashboard does, and `test/smoke` checks each 404 path.
+9. **The image failed Trivy on its first full CI run.** The pinned `nginx-unprivileged` base lagged 13 fixed Alpine CVEs (one CRITICAL). The runtime stage now runs `apk upgrade --no-cache`, as mfe-dashboard's does; the linux/amd64 image scans clean. An arm64 build on a Mac can still show a fix its mirror has not published, so reproduce on `--platform linux/amd64` (`.claude/skills/ci-triage/known-causes.md`).
 
 ---
 

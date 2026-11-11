@@ -11,7 +11,7 @@ sequenceDiagram
     Stand->>SDK: initializeCore (portal / mfe-tender, the file's environment, else local in dev / prod in a build)
     Stand->>SDK: setRuntimeConfig
     alt config missing or invalid
-        Stand->>SDK: warn (the SDK logger writes it to the console); logout returns to the page root
+        Stand->>SDK: warn (the SDK logger writes it to the console) — logout returns to the page root
     end
     Stand->>App: MFEErrorBoundary + App
     Note over Browser,App: Inside web-shell this file never runs. The shell loads remoteEntry.js and renders ./App.

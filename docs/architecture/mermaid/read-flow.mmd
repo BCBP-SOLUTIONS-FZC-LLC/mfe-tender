@@ -1,0 +1,39 @@
+sequenceDiagram
+    participant Page as Page (e.g. RiskBidPage)
+    participant Hook as useTenderData hook (useFixture)
+    participant Tel as TenderTelemetry (useTenderTelemetry)
+    participant Api as SDK useApi
+    participant UC as application/queries (listRisks, getTender …)
+    participant Repo as TenderRepository (fixture adapter)
+    participant Edits as tender-edits.ts (in-memory copy)
+    participant Store as SDK storage('tenders')
+    participant Fix as tender-fixtures.ts
+
+    Page->>Hook: useReadFixture(() => listRisks(repo)) / useTenderDetail(id) / useEditableList(key, load)
+    Hook->>Tel: loadStarted(resource) — tender_list | tender_detail | intake | workspace_register
+    Hook->>Api: useApi(async () => load(), deps)
+    Note over Api: a superseded load (deps changed, unmount) is aborted
+    Api->>UC: run the query
+    UC->>Repo: risks() / getTender(id) / readRows(key)
+    alt an edited list is stored for the workspace (readRows)
+        Repo->>Edits: readList('<tenderId>.<key>')
+        Edits->>Store: get('tender.lists') once, again when the tab becomes visible
+        Store-->>Edits: lists
+        Edits-->>Repo: stored rows win over the fixture
+    else nothing stored
+        Repo->>Fix: sample rows
+        Fix-->>Repo: rows
+    end
+    Repo-->>UC: rows
+    UC-->>Api: copies (a page edit never reaches a fixture row)
+    alt success
+        Api-->>Hook: data
+        Hook->>Tel: finish('success') — loads_total, load_duration_seconds
+        Hook-->>Page: rows (detail: { ...tender, ...patches[id] } via useTenderPatches)
+    else ApiError (problem, timeout, network)
+        Api-->>Hook: error
+        Hook->>Tel: finish('error')
+        Hook-->>Page: failed + error + reload → LoadFailed (problemMessage, Retry) — logged once as warn
+    else any other throw (a bug)
+        Api-->>Page: rethrown → the page's MFEErrorBoundary (resetKeys = path)
+    end

@@ -2,7 +2,7 @@
 
 This is the tenders remote for the BCBP micro-frontend platform. This guide covers development setup, how to extend the remote, test requirements, and the pull request process for `mfe-tender`.
 
-Product behavior is described in [README.md](./README.md). Module layout, routing and the image are described in [ARCHITECTURE.md](./ARCHITECTURE.md). Image tags and releases are described in [VERSIONING.md](./VERSIONING.md).
+Product behavior is described in [README.md](./README.md). Module layout, the runtime flows and the image are described in [ARCHITECTURE.md](./ARCHITECTURE.md); the contract, every rule and the open items in the [LLD](./docs/lld/mfe-tender-lld.md). Image tags and releases are described in [VERSIONING.md](./VERSIONING.md). Claude Code guidance, reviewers and skills are in [`.claude/`](./.claude/CLAUDE.md).
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ npm run metrics-check     # the metrics against the SDK
 npm run rules-check       # promtool: monitoring rules and alert unit tests (Docker)
 npm run dashboards-check  # promtool: the dashboard's PromQL (Docker)
 npm run typecheck         # tsc over src/ and the test configs
-npm run test:ci           # unit and e2e, then the 95% coverage gate
+npm run test:ci           # unit, integration and e2e, then the 95% coverage gate
 npm run test-unit         # test/unit
 npm run test-integration  # test/integration (the built remote)
 npm run test-e2e          # test/e2e
@@ -38,7 +38,7 @@ npm run build             # tsc and the production bundle
 
 `npm test` runs the same Vitest suite without the coverage gate. The suite uses happy-dom and does not need Docker. Docker is required for building the image and for `npm run test-smoke` against it.
 
-Open `http://localhost:5003`. `/` and unknown paths go to `/tenders`. The dev server serves `config/runtime.local.json` as `/config/runtime.json` (`environment: local`, `auth.signInUrl` the local web-shell), so logout without an `onLogout` prop goes to `http://localhost:5001`; a page with no `auth.signInUrl` reloads its root. The shell is a separate repository on port **5001**. This remote does not start it, and the shell does not mount `/tenders` until that route exists there.
+Open `http://localhost:5003`. `/` and unknown paths go to `/tenders`. The dev server serves `config/runtime.local.json` as `/config/runtime.json` (`environment: local`, `auth.signInUrl` the local web-shell), so logout without an `onLogout` prop goes to `http://localhost:5001`; a page with no `auth.signInUrl` reloads its root. The shell is a separate repository on port **5001**; web-shell `v0.4.0` and later mount this remote at `/t/<slug>/tenders/*`. To run the two together, signed in, follow [README.md § Running inside web-shell locally](./README.md#running-inside-web-shell-locally).
 
 Local ports: this remote **5003**, the shell **5001**. Playwright binds an ephemeral port on `127.0.0.1` (`test/browser/server.ts`). The production image listens on **8080**. Map it to another host port (`docker run -p 18080:8080`).
 
@@ -50,49 +50,51 @@ Local ports: this remote **5003**, the shell **5001**. Playwright binds an ephem
 
 ```
 src/
-  App.tsx                 ← Federation expose ./App; re-exports app/routes/index.tsx
-  app/
-    bootstrap/main.tsx    ← Standalone entry: theme, startStandalone, render
-    bootstrap/standalone.ts ← initializeCore and /config/runtime.json (never rejects)
-    bootstrap/remote.ts   ← Empty Rsbuild entry. The shell loads remoteEntry.js, not this file
-    routes.tsx            ← Embedded relative routes, or a standalone BrowserRouter
-    layouts/              ← App shell and the tender workspace
-    composition.ts        ← The only wiring of the repository and telemetry adapters
+  App.tsx                     ← Federation expose ./App; re-exports app/routes/index.tsx
+  app/                        ← Composition root
+    bootstrap/main.tsx        ← Standalone entry: theme, startStandalone, render
+    bootstrap/standalone.ts   ← /config/runtime.json, then initializeCore, then setRuntimeConfig (never rejects)
+    bootstrap/remote.ts       ← Empty Rsbuild entry. The shell loads remoteEntry.js, not this file
+    routes/index.tsx          ← Routes, workspaceBasename, the remote's own BrowserRouter, TenderServicesProvider
+    providers/composition.ts  ← The only wiring of the repository and telemetry adapters
+    layouts/                  ← AppShellLayout (chrome, MFEErrorBoundary per page), TenderWorkspaceLayout
   presentation/
-    pages/                ← C1–C8 and C12–C17
-    features/tender/      ← TenderServicesProvider (services.tsx), useTenderData, useTenderAccess
-    components/           ← UI until platform-design-system exists
+    pages/                    ← C1, C2; tender/<Screen>Page.tsx for C3–C8, C12–C17
+    features/tender/          ← services.tsx (TenderServicesProvider), useTenderData, useTenderAccess (UpdateOnly, DeleteOnly)
+    components/               ← ui.tsx and the chrome until platform-design-system exists
   application/
-    commands/, queries/   ← Tender commands and queries. The repository is an argument
-    use-cases/tender.ts   ← What presentation imports
+    commands/tender-commands.ts ← Rule, then savePatch (recordBidDecision, restrictTender …); re-exports plan*
+    queries/tender-queries.ts ← list*/get*; return copies. The repository is an argument
+    use-cases/tender.ts       ← The barrel presentation imports
   domain/
-    entities/tender.ts    ← TenderDetail and the row types
-    value-objects/        ← TenderPatch
-    repositories/         ← TenderRepository
-    events/               ← Tender actions and TenderTelemetry
-    rules/                ← Pure decisions
+    entities/tender.ts        ← TenderDetail, the row types, BidChoice
+    value-objects/            ← TenderPatch
+    repositories/             ← TenderRepository (the port)
+    events/tender-events.ts   ← TENDER_ACTIONS, STEP_UP_ACTIONS, LOAD_*, TenderTelemetry (the port)
+    rules/tender-rules.ts     ← Pure plan* decisions
   infrastructure/
-    tender/fixture-repository.ts ← Reads api/tender-fixtures.ts, writes SDK storage
+    api/fixture-tender-repository.ts ← The TenderRepository adapter over the fixtures and SDK storage
     api/tender-fixtures.ts    ← Sample rows
-    storage/tender-edits.ts      ← Workspace edits
-    configuration/        ← The English catalogues
-    telemetry/metrics.ts  ← The Tier 3 metrics (loads, load time, actions, step-up) and the TenderTelemetry adapter
+    storage/tender-edits.ts   ← tender.patches / tender.lists; re-read when the tab is shown
+    telemetry/metrics.ts      ← The four Tier 3 instruments and the TenderTelemetry adapter
+    configuration/            ← messages.ts, locales/en.json, locales/en/<screen>.json
   shared/
-    constants/app.ts      ← APP_ID
-    utilities/            ← Dates and other pure helpers
-    hooks/                ← useDraft, useActorName
-    ui/theme/             ← SDK storage keys appTheme and themeMode
-  tests/                  ← Vitest unit and e2e (outside the architecture graph)
-rsbuild.config.ts         ← Remote and standalone environments, platform plugin
-config/                   ← runtime.local.json (the dev server's runtime config), remote-manifest-entry.mjs
-public/config/runtime.json ← Runtime config the image ships (client tender-web, no environment)
-nginx/                    ← default.conf, document headers, security headers
-Dockerfile                ← Node 26 builder, nginx-unprivileged runtime, uid 101
-.githooks/pre-commit      ← Local commit gate; install with npm run hooks:install
-test/smoke/               ← GET-only checks against the image or a deployment
-test/browser/             ← Playwright: the standalone build in Chromium, Firefox, WebKit
-docs/                     ← Pipeline, ADRs, observability, architecture diagrams
-.github/workflows/        ← ci, test, quality, metrics, changelog, release
+    constants/app.ts          ← APP_ID = 'tenders'
+    utilities/                ← dates.ts (calendarDate, todayCalendarDate, addCalendarDays), files.ts (sha256Hex)
+    hooks/                    ← useActor (useActorName, newId), useDraft, useDismiss
+    ui/theme/                 ← Theme helpers and CSS (SDK storage keys appTheme, themeMode)
+  assets/images/              ← Logos, imported
+test/                         ← setup.ts, fixtures/, unit/<area>/, integration/, e2e/, smoke/, browser/ (test/README.md)
+monitoring/                   ← Prometheus rules + alert tests, Sloth SLOs, Grafana dashboard
+rsbuild.config.ts             ← Remote and standalone environments, platform plugin
+config/                       ← runtime.local.json (the dev server's runtime config), remote-manifest-entry.mjs
+public/config/runtime.json    ← Runtime config the image ships (client tender-web, no environment)
+nginx/                        ← default.conf (the SPA rule), document headers, security headers
+Dockerfile                    ← Node 26 builder; nginx-unprivileged runtime with apk upgrade, uid 101, root-owned files
+.githooks/pre-commit          ← Local commit gate; install with npm run hooks:install
+docs/                         ← lld/, adr/, architecture/ (mermaid), pipeline/, observability.md, runbooks
+.claude/                      ← Claude Code guidance, reviewers, skills (/new-workspace-page, /release, /ci-triage …)
+.github/                      ← Workflows (ci, test, quality, metrics, changelog, release), scripts, PR template
 ```
 
 `src/` imports the SDK through public subpaths only. `npm run build` typechecks `src/` (`tsconfig.json`; tests live in `test/`) and then `tsconfig.test.json`. `npm run typecheck` is `tsconfig.test.json` only.
@@ -101,19 +103,48 @@ docs/                     ← Pipeline, ADRs, observability, architecture diagra
 
 ### Adding a route
 
+For a new workspace tab, run the `/new-workspace-page <key> <path> "<Title>"` Claude Code skill: it adds the route, nav tab, catalogue file, page, query use case, repository method, tests and CHANGELOG entry in one go. By hand:
+
 1. Add the page under `src/presentation/pages/`. A workspace screen goes in `pages/tender/`.
-2. Register it in `TenderRoutes` inside `src/app/routes/index.tsx`. Those routes are relative. Inside the shell they sit under `/t/:slug/tenders/*`. Standalone, the same tree is mounted at `/tenders/*`, and `/` and unknown paths redirect to `/tenders`.
+2. Register it in `TenderRoutes` inside `src/app/routes/index.tsx`. The remote runs its own `BrowserRouter` (`react-router-dom` is not shared): inside web-shell its basename is the workspace (`/t/acme`), standalone it has none, and the tree is mounted at `/tenders/*` either way; `/` and unknown paths redirect to `/tenders`. A workspace tab also needs its link in `TenderWorkspaceLayout`.
 3. Call `useRouteTemplate('/t/:slug/tenders/…')` in the page so telemetry groups by template.
 4. Add a case in `test/e2e/app-flows.test.tsx` that visits the path, embedded and, when the path is public, standalone.
 5. A new public path is a contract change. Update the routes table in `README.md` and, if a host depends on it, the runtime-contract table in `VERSIONING.md`.
 
 Drafting C9–C11 is another remote. Link away. Do not add those screens here.
 
-### Adding a domain contract, error or rule
+### Adding a business rule
 
-1. Put it in the matching `src/domain/` folder: `repositories/` for a contract an adapter implements, `rules/` for a pure decision, `events/` for an action vocabulary or event port, `entities/` and `value-objects/` for the data. No React, no browser global, no SDK runtime (types only), no other layer: ESLint and arch-lint fail it.
-2. A rule returns a result the page can show. User-facing words stay in the catalogue.
-3. Unit-test it in `test/unit/domain/`.
+Every decision a user can trigger is a pure `plan*` function in `src/domain/rules/tender-rules.ts`. A page never decides an outcome itself.
+
+1. **Signature.** Inputs in, a result out: `Ok<{ …, patch? }> | Err<'<failure>'>`. Trim text input. Take "today" (`todayCalendarDate()`) and "now" (`new Date().toISOString()`) as parameters: a rule never reads the clock, so it is testable and the same in every time zone. Audit fields (decider, grantor, actor) are parameters too, filled by the page from `useActorName()`, never from a text field.
+2. **Failure codes.** A new code joins the `RuleFailure` union. Each code maps to one catalogue message on the page; codes are internal, not part of the runtime contract.
+3. **Saving.** If the outcome changes the tender, return a `TenderPatch` (add the field to `TenderDetail` and to the `Pick` in `value-objects/tender-patch.ts`) and add a command in `application/commands/tender-commands.ts` that runs the rule and calls `repo.savePatch` only on `ok`. A list edit returns the new row or patch and the page saves it with `useEditableList`'s `setRows`.
+4. **Export** the rule (and command) from `application/use-cases/tender.ts`; `test/unit/application/use-cases.test.ts` lists what the barrel re-exports.
+5. **Count it.** The page records `recordAction('<action>', 'failure')` on a refusal and `'success'` after saving (see the next section for a new action).
+6. **Test both ways** in `test/unit/domain/rule-paths.test.ts`: every failure and the exact accepted result. Every `src/domain/` file stays above 95% coverage. Add a page test that shows the message and the saved change.
+
+### Adding a domain contract, entity or value object
+
+1. Put it in the matching `src/domain/` folder: `repositories/` for a contract an adapter implements, `events/` for an action vocabulary or event port, `entities/` and `value-objects/` for the data. No React, no browser global, no SDK runtime (types only), no other layer: ESLint and arch-lint fail it.
+2. A new repository method is implemented by the fixture adapter and added to `test/fixtures/workspace-pages.tsx`'s `fakeRepository`.
+3. Unit-test it in `test/unit/domain/` or `test/unit/infrastructure/`.
+
+### Adding a counted action (a metric label value)
+
+The 18 values of `TENDER_ACTIONS` are a closed label set on `tender_management_tenders_actions_total` that dashboards and alerts key on.
+
+1. Add the value to `TENDER_ACTIONS` in `src/domain/events/tender-events.ts`. TypeScript then refuses any other string at a call site.
+2. Record it from the page (`useTenderTelemetry().recordAction`) for both outcomes.
+3. Update the label table in `docs/observability.md` (`npm run metrics-check` and `test/unit/metrics` compare it), `.claude/wire-contracts.md` and `.claude/api-reference.md` (the count), and README § Screens and actions overview.
+4. A new value is MINOR; renaming or removing one is MAJOR ([VERSIONING.md](./VERSIONING.md)). Note it in the CHANGELOG.
+
+### Adding an approver action (step-up)
+
+1. In the page, check `useStepUp().needed` before running the command. If it is, record `recordStepUpRequired('<action>')`, tell the user (a banner, or `access.stepUpRequired`), and call `stepUp.reauthenticate()`; do not apply the action.
+2. The action joins `STEP_UP_ACTIONS` in `tender-events.ts` (a label on `step_up_required_total`): the same documents as above.
+3. Free text the user typed must survive the redirect: use `useDraft` for the fields.
+4. Test it with a stale login: `startPlatform({ user: { …, authTime: <an hour ago> }, context: { mfaFreshnessSeconds: 300 } })` and a stubbed `location` (see `test/unit/tender/access-page.test.tsx`).
 
 ### Adding a use case
 
@@ -146,12 +177,31 @@ Sample rows live in `src/infrastructure/api/tender-fixtures.ts`. A list is seede
 
 ### Upgrading the platform SDK
 
-Move `@bcbp-solutions-fzc-llc/frontend-sdk`, `webpack-preset` and `eslint-plugin` together, to one exact version, and not ahead of the shell. The shell shares React, `@opentelemetry/api` and the SDK. A remote built on a newer SDK does not load in an older shell. Dependabot ignores these three packages. Update every document that names the version, including `CHANGELOG.md`.
+Move `@bcbp-solutions-fzc-llc/frontend-sdk`, `webpack-preset` and `eslint-plugin` together, to one exact version, and not ahead of the shell (web-shell deploys first). The shell's share scope provides React and the SDK subpaths; a remote built on a newer SDK does not load in an older shell, and `SdkVersionPlugin` fails the build when the three disagree. Dependabot ignores these three packages. Update every document that names the version, including `CHANGELOG.md`.
+
+### Updating other dependencies
+
+Dependabot opens one pull request per update (npm, GitHub Actions, Docker digests). Combine them into one `chore/` pull request when several are open, and close the Dependabot ones pointing to it.
+
+1. In-range npm updates: `npm update <names>`. Exact pins (`@playwright/test`, `dependency-cruiser`): `npm install --save-exact <name>@<version>`. Keep the platform packages out of it.
+2. **`@playwright/test`** moves with the browser job's container in `.github/workflows/ci.yml` (`mcr.microsoft.com/playwright:v<version>-noble@sha256:…`): get the digest with `docker buildx imagetools inspect`. The job fails when they drift.
+3. **`typescript`** stays within what `typescript-eslint` supports (`npm view typescript-eslint peerDependencies`); today that is `<6.1.0`, so `~6.0.2`.
+4. **Base images** stay digest-pinned. After a digest bump, build and scan for CI's platform: `docker build --platform linux/amd64 …`, then Trivy with `--platform linux/amd64` (an arm64 build on a Mac can show an Alpine fix its mirror has not published). The runtime stage's `apk upgrade` picks up Alpine fixes the pinned base lags.
+5. Run the whole gate: lint, arch-lint, metrics-check, typecheck, `test:ci`, build, budget, the browser suite (in the Playwright container for WebKit), and the image (Hadolint, Trivy, smoke). Update every document that quotes a changed version (`grep` for the old one) and add a CHANGELOG entry.
+
+### Showing a stored value
+
+A stored value (a dropdown value, a status, a role, a workflow name, a bid choice) is the English code; what the page shows is catalogue text.
+
+1. Map each code with a small function in the page that calls `t('<screen>.<key>')` literally per code; `catalog.test.ts` finds keys only as literal `t('…')` calls, so a key built at runtime counts as unused.
+2. Return the stored value for a code the catalogue does not know (a new workflow, a free-text role).
+3. Format calendar dates (`YYYY-MM-DD`) with `formatDate` from `components/ui.tsx`, never `new Date('YYYY-MM-DD')` or `toISOString()` for "today".
+4. Cover every code in `test/unit/tender/code-labels.test.tsx`.
 
 ### Adding a runtime config key or a build constant
 
 1. Runtime settings live in `/config/runtime.json` and are validated by the SDK, which rejects unknown keys. A new key is an SDK schema change. Add it there first, then to `public/config/runtime.json`. The image's file has no `environment` on purpose. Each deployment mounts its own.
-2. A build-time constant goes in `rsbuild.config.ts` `source.define` and `src/env.d.ts`. If the image needs it, add a Dockerfile `ARG` and pass it from the workflows' build-args. Never compile in an environment-specific value (a URL, an environment name): it belongs in `/config/runtime.json`.
+2. A build-time constant goes in `rsbuild.config.ts` `source.define` and `src/env.d.ts`. `BUILD_VERSION` is the only one today. If the image needs a new one, add a Dockerfile `ARG` and pass it from the workflows' build-args. Never compile in an environment-specific value (a URL, an environment name): it belongs in `/config/runtime.json`, and `test/integration/remote-entry.test.tsx` fails a bundle that carries one.
 3. Add a row to the configuration tables in `README.md`.
 4. Runtime config is served to every browser. Do not put secrets in it.
 
@@ -171,24 +221,32 @@ Follow [docs/observability.md § Adding a metric](docs/observability.md#adding-a
 ### Adding an nginx location
 
 1. Edit `nginx/default.conf`. The server listens on 8080 as uid 101.
-2. `index.html`, SPA routes, `/config/runtime.json` and `/remoteEntry.js` stay `Cache-Control: no-cache`. Hashed files under `/assets/` and the hashed chunks beside `remoteEntry.js` stay immutable. `*.map` stays 404. `/healthz` stays a constant `ok`.
+2. `index.html`, SPA routes, `/config/runtime.json` and `/remoteEntry.js` stay `Cache-Control: no-cache`. Hashed files under `/assets/` and the hashed chunks beside `remoteEntry.js` stay immutable, with CORS `*` and `Cross-Origin-Resource-Policy: cross-origin`. `*.map` stays 404 (also inside the `^~ /assets/` location). `/healthz` stays a constant `ok`.
+   The platform's SPA rule (as mfe-dashboard): only a path whose last segment has no static-asset extension gets `index.html`; dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` and a missing static file are 404. `test/browser/server.ts` mirrors the rule, so change it in the same pull request.
 3. Document routes (`/` and the SPA fallback) use `nginx/document-headers.conf` (CSP, `DENY`, `noindex`). Other locations use `nginx/security-headers.conf` only.
-4. Add the behaviour to `test/smoke/deployment.test.ts`. A startup check (size, `/healthz`, the container global, no `.map` in the image) belongs in `.github/scripts/smoke-tests.sh`.
+4. Add the behaviour to `test/smoke/deployment.test.ts` (a 404 path, a header). A startup check (size, `/healthz`, the container global, no `.map` in the image) belongs in `.github/scripts/smoke-tests.sh`. Run it against the image: `IMAGE=mfe-tender-ci-test bash .github/scripts/smoke-tests.sh`.
 5. Note the path in the pull request deployment notes. Publishing a tag does not deploy a cluster.
+
+### Adding or changing a diagram
+
+1. Edit `docs/architecture/mermaid/<name>.mmd` and paste the identical text into its fence in `ARCHITECTURE.md` (under `> Source: [...]`). A new diagram gets a row in `docs/architecture/README.md`. Pipeline diagrams: `docs/pipeline/mermaid/` and `docs/pipeline/README.md`.
+2. `test/unit/docs/diagrams.test.ts` fails a fence that differs from its source, or a source that is not embedded.
+3. Make sure it renders: in a sequence diagram a `;` in message or note text ends the statement and breaks the diagram (use `—`); paste it into a Mermaid preview or mermaid.live before committing.
 
 ## Testing requirements
 
 | Layer | Location | Docker | Notes |
 |---|---|---|---|
-| Unit | `test/unit/<area>/` | No | One area of `src/` per folder (see [test/README.md](test/README.md)) |
+| Unit | `test/unit/<area>/` | No | One area of `src/` per folder: `app`, `architecture`, `authz`, `domain`, `application`, `infrastructure`, `tender`, `components`, `hooks`, `theme`, `i18n`, `metrics`, `monitoring`, `sdk`, `docs`, `claude` ([test/README.md](test/README.md)) |
 | Integration | `test/integration/` | No (builds the remote into a temp directory) | `remoteEntry.js` as web-shell loads it: share scope, `./App`, integrity, assets |
 | Metrics-check | `test/unit/metrics/metrics-check.test.ts` | No | `.github/scripts/metrics-check.mjs` against the SDK. Runs with `npm test`. [test/README.md](./test/README.md) |
 | SDK names and catalogue text | `test/unit/sdk/no-sdk-duplicates.test.ts`, `test/unit/i18n/tender-text.test.ts` | No | No copied SDK export name. No hard-coded user-facing text in pages, layouts or components |
-| End to end | `test/e2e/` | No | List, intake, workspace navigation and the standalone redirect. `<App />` in `MemoryRouter` or alone |
+| Monitoring | `test/unit/monitoring/` | No (promtool is `npm run rules-check`, Docker) | Rules, SLOs and the dashboard use only this remote's metrics, labels and values; alerts have runbooks; SLO objectives equal the alert thresholds |
+| End to end | `test/e2e/` | No | List, intake, workspace navigation, file upload, the saved bid decision, the standalone redirect. `<App />` in `MemoryRouter` or alone |
 | Smoke | `test/smoke/`, CI `smoke` job | Image or deployment | `.github/scripts/smoke-tests.sh`: image ≤ 200 MB and the startup gate, then `npm run test-smoke`. [test/smoke/README.md](./test/smoke/README.md) |
-| Browser | `test/browser/`, CI `browser` job | `dist/` | Playwright in Chromium, Firefox and WebKit. `global-setup` serves `dist/` with the document policy from `nginx/document-headers.conf`. [test/browser/README.md](./test/browser/README.md) |
+| Browser | `test/browser/`, CI `browser` job | `dist/` (CI runs in the Playwright container) | Playwright in Chromium, Firefox and WebKit, with axe WCAG 2.1 AA in light and dark. `global-setup` serves `dist/` with the document policy from `nginx/document-headers.conf` and nginx's SPA rule. [test/browser/README.md](./test/browser/README.md) |
 
-The host's contract, this remote mounted inside web-shell, stays in web-shell. This repository does not boot the shell.
+The host's contract, this remote mounted inside web-shell, stays in web-shell, whose e2e stubs the tenders entry; no test runs the two together yet (LLD §15 item 8). Run them together by hand: [README.md § Running inside web-shell locally](./README.md#running-inside-web-shell-locally).
 
 Run one file:
 
@@ -203,6 +261,13 @@ These tests pin behavior the shell and the standalone page depend on. Change the
 
 - **`test/e2e/app-flows.test.tsx`** — the list, intake, workspace navigation, and `/` redirecting to `/tenders`.
 - **`test/e2e/workspace-actions.test.tsx`** — commands that change the open tender through the fixture repository.
+- **`test/unit/domain/rule-paths.test.ts`** — every `plan*` rule, both what it accepts (the exact patch) and each failure it returns.
+- **`test/unit/tender/access-page.test.tsx`** — a grant, an expiry change and a revoke are held on a stale login; past expiries are refused.
+- **`test/unit/tender/code-labels.test.tsx`** — every stored code is shown through the catalogue; an unknown one as stored.
+- **`test/unit/infrastructure/fixture-repository.test.ts`** — copies, patch snapshots, and storage re-read when the tab is shown.
+- **`test/unit/components/keyboard.test.tsx`** — menus, dialogs and the filters drawer: focus, arrows, Escape back to the trigger.
+- **`test/unit/monitoring/monitoring.test.ts`** — the rules, SLOs and dashboard stay on the metric contract.
+- **`test/unit/docs/diagrams.test.ts`** — each diagram fence equals its `.mmd` source.
 - **`test/unit/app/remote.test.tsx`** — the standalone basename comes from the SDK's workspace slug.
 - **`test/unit/i18n/catalog.test.ts`** — every catalogue key is used, prefixed, and present.
 - **`test/unit/sdk/dependency-rules.test.ts`** — no reimplemented SDK (no raw storage, no `fetch` client, no TanStack Query, Zustand or i18next).
@@ -212,8 +277,8 @@ These tests pin behavior the shell and the standalone page depend on. Change the
 - **`test/unit/sdk/no-sdk-duplicates.test.ts`** — no module-level name copies an SDK export, and tests do not hand-build a problem body.
 - **`test/unit/i18n/tender-text.test.ts`** — pages, layouts and components have no hard-coded user-facing text.
 - **`test/integration/remote-entry.test.tsx`** — nothing environment-specific is compiled in (`PUBLIC_APP1_URL`, `VITE_APP1_URL`, `PLATFORM_ENVIRONMENT` set at build time are ignored).
-- **`test/smoke/deployment.test.ts`** — what nginx must serve: the SPA rule, root-absolute scripts, manifest integrity, the SDK-validated runtime file, and the document security headers.
-- **`test/browser/tenders.spec.ts`** — the production standalone build in a real browser.
+- **`test/smoke/deployment.test.ts`** — what nginx must serve: the SPA rule (routes, the 404 paths, dotted routes), root-absolute scripts, CORS and CORP on `remoteEntry.js`, manifest integrity, the SDK-validated runtime file, and the document security headers.
+- **`test/browser/tenders.spec.ts`** — the production standalone build in a real browser: journeys, nested reload, no CSP violation, axe WCAG 2.1 AA.
 
 Run one test by name:
 
@@ -232,7 +297,14 @@ DOM tests sign in through `test/fixtures/platform.ts` and load this remote's cat
 
 ### Browser-suite note
 
-`npm run test-browser` serves `dist/` (`test/browser/server.ts`). CI builds first. Install Chromium locally with `npx playwright install chromium`. Firefox and WebKit run in the CI Playwright image (`test/browser/README.md`). That server sends the document policy. Gzip, deleted source maps and `/healthz` inside the image are `test/smoke`.
+`npm run test-browser` serves `dist/` (`test/browser/server.ts`). CI builds first. Install the browsers locally with `npx playwright install chromium firefox webkit`. That server sends the document policy and follows nginx's SPA rule. Gzip, deleted source maps and `/healthz` inside the image are `test/smoke`.
+
+CI runs the suite in `mcr.microsoft.com/playwright:<version>-noble`. macOS WebKit is not the CI engine and can fail a click that passes there (seen with Playwright 1.65: `<html> intercepts pointer events`, about 1 run in 30). Before chasing a WebKit failure, reproduce it in that container:
+
+```bash
+docker run --rm --platform linux/amd64 --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work \
+  mcr.microsoft.com/playwright:v<version>-noble npx --no-install playwright test --project=webkit --repeat-each=3
+```
 
 ### Coverage gate
 
@@ -293,17 +365,28 @@ Any file under `src/` may import CSS and images, and `src/env.d.ts`. A new folde
 - The fixture adapter is replaced in `app/providers/composition.ts` when a tenders API exists. Do not add a local API.
 - No inline script or style in `index.html`. Fonts on the standalone page are self-hosted.
 - Do not edit `web-shell` or `platform-reactcommon` from this repository. Change them in their own pull requests.
-- Buttons follow the SDK's permission and step-up hooks. The gateway still decides. Standalone is anonymous, so stored writes are dropped.
+- Buttons follow the SDK's permission gates (`UpdateOnly`, `DeleteOnly`: `Can` and `useReadOnly`) and step-up. Never compare a role name. The gateway still decides. Standalone is anonymous, so stored writes are dropped.
+- Never decide an outcome in a page: write a `plan*` rule. Never read the clock inside a rule. Never take an audit field (decider, grantor) from a text box: use `useActorName()`.
+- Never use `toISOString()` for a calendar day or `new Date('YYYY-MM-DD')` to format one: `todayCalendarDate()`, `calendarDate()` for arithmetic, `formatDate` for display.
+- Never show a stored code as text: map it through the catalogue.
+- Never count a success for something that did not happen: record `success` only after the change is saved.
+- Popups and dialogs use `useDismiss`; do not add document listeners.
+- Layout classes stay logical (`ps/pe`, `ms/me`, `start/end`, `text-start/end`) so RTL works. Brand-coloured text uses the ink tokens.
 
 ## Documentation update checklist
 
 | What changed | Documents to update |
 |---|---|
-| Route, prop, or storage key | `README.md`, [ARCHITECTURE.md](./ARCHITECTURE.md) when the flow changed, `VERSIONING.md` when a host depends on it |
-| SDK version | `package.json` (all three, exact), README, ARCHITECTURE, VERSIONING, CHANGELOG. The shell's version stays ahead |
+| Route, prop, or storage key | `README.md` (screens overview, routes), [ARCHITECTURE.md](./ARCHITECTURE.md) when the flow changed, `VERSIONING.md` (runtime contract), the [LLD](./docs/lld/mfe-tender-lld.md) §4, `.claude/wire-contracts.md` |
+| A business rule or failure code | The LLD §6.3 rules table, `.claude/api-reference.md`, README § Screens and actions overview |
+| A counted action or a step-up action | `docs/observability.md` (label table), `.claude/wire-contracts.md`, `.claude/api-reference.md`, README § Screens and actions overview, LLD §7 / §8, `CHANGELOG.md` |
+| A flow (read, write, step-up, load, telemetry) | The diagram and section in `ARCHITECTURE.md`, `.claude/request-flows.md`, LLD §7 |
+| An open item, or the release status | LLD §15 (with a revision-history row), README and ARCHITECTURE status lines, `.claude/CLAUDE.md` status, `CHANGELOG.md` Known gaps |
+| SDK version | `package.json` (all three, exact), README, ARCHITECTURE, VERSIONING (compatibility matrix), the LLD §12.2, CHANGELOG. The shell's version stays ahead |
+| Another dependency or a base image | `package.json` / lockfile / `Dockerfile` / workflow pins, every document quoting the old version (README and LLD dependency tables, `docs/pipeline/README.md`), `CHANGELOG.md` |
 | Runtime config key or build constant | `public/config/runtime.json`, `src/env.d.ts`, `README.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, Dockerfile `ARG` and the workflow build-args when the image bakes it |
 | nginx path or listen port | `nginx/default.conf`, `test/smoke/deployment.test.ts`, `README.md`, PR deployment notes |
-| A diagram | `docs/architecture/mermaid/*.mmd` and the identical block in `ARCHITECTURE.md` (`node scripts/check-architecture-diagrams.mjs`) |
+| A diagram | `docs/architecture/mermaid/*.mmd`, the identical block in `ARCHITECTURE.md`, and `docs/architecture/README.md` (`test/unit/docs/diagrams.test.ts`; check it renders) |
 | A metric | `src/infrastructure/telemetry/metrics.ts` and the inventory in `docs/observability.md` |
 | A pipeline job | `docs/pipeline/README.md` and the matching runbook |
 | Release, tag, or image-signing behavior | `VERSIONING.md` and `.github/workflows/release.yml` |
@@ -325,20 +408,24 @@ Base new branches on the latest `main`.
 
 `.github/pull_request_template.md` is the checklist GitHub shows. The items are:
 
-- [ ] `npm run lint`, `npm run arch-lint`, `npm run metrics-check` and `npm run typecheck` pass
-- [ ] `npm run test:ci` passes (unit, e2e, coverage at least 95%)
-- [ ] `npm run build` passes (typecheck and production bundle)
-- [ ] Manual check when the change is visible: tender list, intake, a workspace screen, theme, logout, standalone and inside the shell when the shell mounts this remote
-- [ ] For `src/`, `nginx/`, `Dockerfile`, `rsbuild.config.ts` or `index.html`: `npm run test-browser` after a build when a real engine is what can fail, and `npm run test-smoke` against the image when nginx or the document changed
-- [ ] No debug logs, commented-out code, secrets, or `.env` values
-- [ ] No fix that widens a lint or arch-lint rule to hide an import
-- [ ] `CHANGELOG.md` `[Unreleased]` updated when the pull request touches `src/`, `package.json`, `package-lock.json`, `Dockerfile`, `nginx/`, `rsbuild.config.ts`, `config/**`, `public/config/**`, or `index.html` (`.github/workflows/changelog-check.yml` fails the pull request otherwise)
-- [ ] Documentation checklist above reviewed. Diagrams equal their sources (`node scripts/check-architecture-diagrams.mjs`)
-- [ ] The three `@bcbp-solutions-fzc-llc/*` packages stay on one exact version, not newer than the shell
-- [ ] Container `tenders`, expose `./App`, optional `userLabel` and `onLogout`
-- [ ] New `PUBLIC_*` build args documented, with a Dockerfile default when the image needs one
-- [ ] Browser storage goes through `storage('tenders')`
-- [ ] New metrics are Tier 3 and listed in `docs/observability.md`
+- [ ] `npm run lint`, `npm run arch-lint` and `npm run typecheck` pass
+- [ ] `npm run test:ci` passes (unit, integration, e2e; coverage ≥ 95%, every `src/domain/` file > 95%)
+- [ ] `npm run build` passes (both environments) and `npm run budget` stays within the bundle budget
+- [ ] `npm run test-browser` passes when the UI, theme, layout, routing or nginx changed (Chromium, Firefox, WebKit; no axe violations)
+- [ ] `npm run metrics-check` (and `rules-check` / `dashboards-check`) pass when a metric or `monitoring/` changed
+- [ ] Manual check (tender list, intake, a tender workspace, theme, logout; inside web-shell when the contract changed)
+- [ ] Business rules are `plan*` functions in `src/domain/rules`, tested both ways in `test/unit/domain`; pages get adapters from `TenderServicesProvider`, not mocked modules
+- [ ] Every new UI string is a catalogue key with its screen prefix; stored codes shown through a key; unused keys removed
+- [ ] No debug logs, `console` calls or commented-out code
+- [ ] `CHANGELOG.md` `[Unreleased]` has a dated entry when this PR changes `src/`, `package.json`, `package-lock.json`, `Dockerfile`, `nginx/`, `rsbuild.config.ts`, `config/`, `public/config/` or `index.html`
+- [ ] Docs updated per the documentation checklist above (README, ARCHITECTURE, the LLD, `.claude/`, diagrams)
+- [ ] Container `tenders` and `./App` (optional props) unchanged, or the break is in VERSIONING.md and the CHANGELOG
+- [ ] Platform packages equal to web-shell's; the SDK is not bundled into the remote
+- [ ] Access by permission, never by role name; approver actions behind `useStepUp()`
+- [ ] New metric label values in `src/domain/events/tender-events.ts` and `docs/observability.md`
+- [ ] No secrets, tokens or `.env` values committed
+- [ ] Browser storage only through the SDK's `storage('tenders')`
+- [ ] No environment-specific value compiled in: it comes from `/config/runtime.json` (`environment`, `auth.signInUrl`), never a build arg or the page URL
 
 `CODEOWNERS` requests review from `@BCBP-SOLUTIONS-FZC-LLC/mfe-tender`. Workflow files, `Dockerfile` and `nginx/` are called out there as well.
 
@@ -368,6 +455,25 @@ A one-line subject is enough when the reason is obvious:
 Add the image smoke gate for the tenders remote
 ```
 
+Name the area or the screen when it helps a reader of `git log`, and say what was wrong before for a fix:
+
+```
+Save the bid decision as a tender patch
+
+planBidDecision returned no patch and nothing called savePatch, yet the
+page counted bid_decision success. The rule now returns the patch and
+recordBidDecision saves it; the decider is the signed-in approver.
+```
+
+```
+Clear the Trivy gate with apk upgrade in the runtime stage
+Hold access grants and revokes behind step-up
+Follow the platform SPA rule in nginx, as mfe-dashboard
+Update all pending dependencies (replaces Dependabot #3–#7)
+```
+
+Pull requests are squash-merged, so the pull request title becomes the commit on `main`: write it the same way.
+
 ## Deployment
 
 Releases go through GitHub Actions. Details and the Cosign verify commands are in [VERSIONING.md](./VERSIONING.md). Job order is in [docs/pipeline/README.md](docs/pipeline/README.md).
@@ -376,9 +482,9 @@ Releases go through GitHub Actions. Details and the Cosign verify commands are i
 
 1. `validate-test` (coverage, the 95% gate, `npm run build`, the bundle budget), `validate-quality` (ESLint, arch-lint, metrics-check, typecheck, workflow hygiene, digest pin, production npm audit) and `validate-metrics` run in parallel with the image build. `browser` starts too.
 2. Hadolint runs before the image build.
-3. Trivy (fails on a CRITICAL, HIGH or UNKNOWN CVE that has a fix; `.trivyignore` entries are skipped) and the smoke job (startup gate, then `npm run test-smoke` against the container) run after the image exists.
+3. Trivy (fails on a CRITICAL, HIGH or UNKNOWN CVE that has a fix; `.trivyignore` entries are skipped) and the smoke job (startup gate, then `npm run test-smoke` against the container) run after the image exists. A Trivy failure on Alpine packages is usually the pinned base lagging: the runtime stage's `apk upgrade` covers it; reproduce on `--platform linux/amd64` ([docs/runbook-image-scan.md](docs/runbook-image-scan.md), `/ci-triage`).
 4. After `validate-test`, `validate-quality`, `validate-metrics`, Trivy, smoke and `browser` pass, the image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` is pushed with the branch tag and `sha-<short>`, then Cosign-signed.
 
 **On a `vX.Y.Z` or `vX.Y.Z-*` tag:** validate, require a matching `## [X.Y.Z]` changelog section, pack the dist tarball with source maps removed (the maps stay the workflow artifact `sourcemaps-<tag>`), push the image, scan at CRITICAL and HIGH, attach the SBOM and SLSA provenance, sign, and open the GitHub Release. The Git tag keeps the `v`. The image tags are `X.Y.Z`, `X.Y`, `X`, and `latest` for a stable release. A pre-release tag publishes `X.Y.Z-rc.N` only.
 
-Tagging does not deploy a cluster. Call out a new runtime config key, an SDK version bump, or an nginx path change in the pull request deployment notes so whoever rolls the image updates that environment's `/config/runtime.json` and the shell's remote manifest (`ownerDomain: tender_management` for `tenders`).
+Tagging does not deploy a cluster. Call out a new runtime config key, an SDK version bump, or an nginx path change in the pull request deployment notes so whoever rolls the image updates that environment's `/config/runtime.json` and the shell's remote manifest (`ownerDomain: tender_management` for `tenders`). The operator procedure is [VERSIONING.md § Deploy alongside web-shell](./VERSIONING.md#deploy-alongside-web-shell). To cut a release, a maintainer runs `/release X.Y.Z`.

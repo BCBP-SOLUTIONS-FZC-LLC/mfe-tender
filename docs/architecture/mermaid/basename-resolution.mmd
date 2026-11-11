@@ -1,0 +1,15 @@
+flowchart TD
+    start["App mounts\nno router context of its own copy"]
+    cfg{"tryGetConfig()?.auth\n(the shell's or the standalone runtime config)"}
+    slug{"slugFromPath(pathname, auth)\nURL under workspacePathPrefix?"}
+    based["BrowserRouter basename\nworkspacePathPrefix + slug\ne.g. /t/acme"]
+    bare["BrowserRouter, no basename"]
+    routes["/tenders/* → TenderRoutes\n* → Navigate /tenders"]
+
+    start --> cfg
+    cfg -->|"config with auth"| slug
+    cfg -->|"none (standalone without runtime.json)"| bare
+    slug -->|"yes: inside web-shell, or standalone under /t/<slug>/"| based
+    slug -->|"no: standalone at /tenders"| bare
+    based --> routes
+    bare --> routes

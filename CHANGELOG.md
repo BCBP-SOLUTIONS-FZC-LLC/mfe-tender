@@ -2,13 +2,48 @@
 
 All notable changes to this remote are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as [VERSIONING.md](VERSIONING.md) applies it to the runtime contract.
 
-Nothing is tagged yet. `package.json` `version` is `0.0.0`. This file tracks what is true of the tree and what is still outstanding. The development diary, when one is needed, is `git log`.
+This remote is merged to `main` (PR #2, `a444a93`) but has never been tagged or deployed to any environment: `package.json` `version` is `0.0.0`, and everything lives under `[Unreleased]`. Its host, web-shell, mounts it from `v0.4.0` (2026-11-11). Because nothing is released, this file tracks what is true of the tree and what is still outstanding (§ Known gaps), not a phase-by-phase diary; that is `git log`. The first tag moves `[Unreleased]` into a dated `0.1.0` section ([VERSIONING.md § Before the first tag](VERSIONING.md#before-the-first-tag)).
 
-**Format (as web-shell keeps its).** Under `[Unreleased]`, each change sits in a section typed and dated with its topic, newest first: `### Added|Changed|Fixed|Removed|Security (YYYY-MM-DD — topic)`. Each entry is a bold one-line summary, then what changed and why, with the files, tests and checks that prove it. A behaviour change ends with *(Previously: …)*. `### Known gaps` and `### Current architecture notes` at the end of `[Unreleased]` say what is true and outstanding now. Cutting a release turns `[Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD` (`release.yml` needs that heading; `verify-changelog-entry.sh` looks for the version without the `v`).
+**Format (as web-shell and iam-org-membership keep theirs).** Under `[Unreleased]`, each change sits in a section typed and dated with its topic, newest first: `### Added|Changed|Fixed|Removed|Security (YYYY-MM-DD — topic)`. Each entry is a bold one-line summary, then what changed and why, with the files, tests and checks that prove it. A behaviour change ends with *(Previously: …)*. `### Known gaps` and `### Current architecture notes` at the end of `[Unreleased]` say what is true and outstanding now. Cutting a release turns `[Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD` (`release.yml` needs that heading; `verify-changelog-entry.sh` looks for the version without the `v`).
 
 A pull request that changes the remote, its dependencies, or the image adds an entry under `[Unreleased]`. `.github/workflows/changelog-check.yml` fails a pull request that touches `src/`, `package.json`, `package-lock.json`, `Dockerfile`, `nginx/`, `rsbuild.config.ts`, `config/**`, `public/config/**`, or `index.html` without updating this file.
 
 ## [Unreleased]
+
+### Changed (2026-11-11 — documentation to iam-org-membership's depth)
+
+- **ARCHITECTURE.md follows iam-org-membership's structure** (643 → ~990 lines). New sections, each with a sequence diagram kept in `docs/architecture/mermaid/`:
+  - *Remote load flow (inside web-shell)*: manifest → `remoteEntry.js` → share scope → `./App` → the remote's own router → page, with an owner / failure table (`remote-load-flow.mmd`).
+  - *Workspace basename resolution* (`basename-resolution.mmd`), *Read flow* (`read-flow.mmd`), *Write flow* (`write-flow.mmd`), *Step-up flow* (`step-up-flow.mmd`), *Telemetry event flow* (`telemetry-flow.mmd`).
+  - *Authorization and gating* (every gate, with web-shell's real role grants), a rewritten *Concurrency* (10 races and their guards, edit idempotency), a checkbox *Host conformance checklist*, and *Review-driven decisions (2026-11-11)*: the nine gaps the review found and how each was closed.
+  - The intro gained "Does not own" and a status line. Fixed: Bootstrap's shared-module list, the storage row, the old checklist's router assumption. 14 diagrams, indexed in `docs/architecture/README.md`.
+- **README.md follows iam-org-membership's README** (591 → ~770 lines): *Screens and actions overview* (all 14 screens: path, purpose, writes as action → rule with failure codes, gate), *Integrating with the shell and other services* (8 numbered parts: prerequisites, web-shell, IAM permissions, the SDK, Drafting, the future Tender Service, telemetry, errors), *Running inside web-shell locally* (steps 1–5 and troubleshooting), *Observability* → *Alerts and dashboards*, *Tracing and logs*, and *Deployment* → image, pairing with web-shell, per environment, rollback. Fixed: the header's shared-module list and the "shell does not mount `/tenders`" status. *(Previously: a five-line "Loaded by the shell" and no screen catalogue.)*
+- **VERSIONING.md**:
+  - *What counts as the runtime contract* now lists the real share keys (`react`, `react/jsx-runtime`, eight SDK subpaths), every route, the permissions and step-up, the storage keys, the metric names and closed label values, and the nginx SPA rule and headers.
+  - The SemVer examples cover metrics, permissions and stored shapes.
+  - New *Before the first tag* and *Deploy alongside web-shell* (iam-org-membership's Helm section).
+  - A fuller compatibility matrix.
+  - The deploy check targets the image's own origin: the smoke suite keeps only the origin of `SMOKE_BASE_URL`.
+  - *(Previously: it listed `react-dom` and `@opentelemetry/api` as consumed, routes relative to the shell's router, and `PUBLIC_*` values.)*
+- **CONTRIBUTING.md**:
+  - New *Extending* sections: a business rule, a domain contract, a counted action, an approver (step-up) action, other dependency updates, a stored value shown as text, a diagram.
+  - The project layout uses the real paths.
+  - *Adding a route* uses the remote's own router and the `/new-workspace-page` skill.
+  - More contract-protecting tests, the Playwright-container reproduction for WebKit, seven more guardrails and six more documentation-checklist rows.
+  - The pull request checklist matches `.github/pull_request_template.md`.
+  - Commit style follows the squash-merge practice.
+- **This file:** the intro states the release status; *Known gaps* and *Current architecture notes* are rewritten in full.
+- **The LLD (revision 1.4) and `.claude/` follow:**
+  - LLD Version and Narrative rows, §7 links to each flow's diagram, §12.5 the dependency-update procedure, §15 #9 (unchecked `package.json` version) and new #14 (macOS WebKit flake under Playwright 1.65).
+  - `.claude/CLAUDE.md` status, the diagram rule (check it renders), a dependency-update convention.
+  - `.claude/operations.md`: how to combine Dependabot PRs, the Playwright container and Trivy rows, release preconditions, and the literal-heading hazard for `release-changelog.mjs`.
+  - `.claude/request-flows.md` links each flow's diagram; `.claude/architecture.md` describes the reorganised top-level docs.
+  - ARCHITECTURE's *Testing strategy* gains the integration and monitoring rows and the current browser and smoke coverage.
+- Checked: every file path and internal anchor in the four documents resolves; `test/unit/docs` (18) and `test/unit/claude` pass.
+
+### Fixed (2026-11-11 — four diagrams did not render)
+
+- **`bootstrap-flow.mmd`, `read-flow.mmd`, `remote-load-flow.mmd` and `write-flow.mmd` failed Mermaid's parser**: a `;` inside a sequence-diagram message ends the statement. The semicolons are now `—`, in each `.mmd` and its fence in `ARCHITECTURE.md`. All 14 architecture and 2 pipeline diagrams were parsed with `mermaid` 11 in Chromium. `bootstrap-flow.mmd` had been broken since it was written; `diagrams.test.ts` only compares text. CONTRIBUTING § Adding or changing a diagram now says to check that a diagram renders. *(Previously: GitHub showed a parse error in place of the bootstrap diagram.)*
 
 ### Changed (2026-11-11 — dependency updates)
 
@@ -213,17 +248,30 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ### Known gaps
 
-- **Tender data is mocked in the browser.** There is no tenders API. Signed-in edits survive reload in workspace storage; they are not a backend. The shell owns sign-in. Standalone stays anonymous.
-- **`validate-metrics` needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN`** to check out `platform-gincommon`.
-- **Metrics stay silent unless the shell manifest sets `ownerDomain: tender_management` for `tenders`.** The entry this build writes (`remote-manifest-entry.json`) records `tender_management`, so copy it as is. The shell still has no `/tenders` route, so it does not mount this remote until that route exists.
-- **`platform-design-system` does not exist yet.** `src/presentation/components/` and `src/shared/ui/theme/` stay until it does ([ADR 0003](docs/adr/0003-localization-and-components.md)).
-- **TanStack Query, Zustand and i18next are not used** ([ADR 0002](docs/adr/0002-server-and-client-state.md), [ADR 0003](docs/adr/0003-localization-and-components.md)). The SDK's `useApi`, storage and catalog stand in until a tenders API and an architecture review.
-- **Pre-v1.** Platform packages are `1.0.0-alpha.6` and this repo is `0.0.0` with no tag. The contract in [VERSIONING.md](VERSIONING.md) is descriptive until the first tag. A `v0.x` tag would not promise compatibility across minor bumps.
+Each gap names what is missing, what it costs today, and who owns closing it. The same list, numbered, is [LLD §15](docs/lld/mfe-tender-lld.md#15-open-items).
+
+- **No tenders API, no upload API.** Rows, registers and intake are fixtures (`src/infrastructure/api/tender-fixtures.ts`). Signed-in edits survive reload in workspace storage (`storage('tenders')`), but that is not a backend: another user never sees them, and a sign-out or workspace switch clears them. Upload and Replace hash the chosen file in the browser and keep only its name and SHA-256; the bytes go nowhere, and parse status never advances. When an API exists, an HTTP `TenderRepository` replaces the fixture adapter in `app/providers/composition.ts` alone. Owner: mfe-tender with the Tender Service.
+- **Deployment is not wired.** web-shell `v0.4.0` has the route; each environment still needs the `tenders` manifest entry (absolute `entry`, `integrity`, `ownerDomain: tender_management`, else the metrics stay silent), a same-origin `/remotes/tenders/` ingress until CloudFront (the shell's CSP is `script-src 'self'`), and each standalone deployment's `runtime.json` naming its `environment` and `auth.signInUrl`. Needs mfe-tender's first tag. Owner: platform deployment, mfe-tender.
+- **Two routers, one URL.** `react-router-dom` is not shared, so inside web-shell the remote runs its own `BrowserRouter`. When the shell's router changes the URL into `/tenders/…` while tenders is mounted (for example the SDK's `navigate('tenders', …)`), the remote does not re-render, and a remote link to a non-`/tenders` path hits its `*` → `/tenders` redirect instead of leaving. Options: `react-router-dom` as a shared singleton in the preset, or navigating only through the SDK's `navigate` plus `popstate`. Owner: mfe-tender, platform-reactcommon, web-shell.
+- **Never run together in a real browser.** web-shell's e2e for the tenders route stubs the entry and its contract suite serves only the dashboard; `test/integration/remote-entry.test.tsx` here builds the share scope itself. Until a joint Playwright run exists, check by hand ([README § Running inside web-shell locally](README.md#running-inside-web-shell-locally)). Owner: web-shell, mfe-tender (web-shell LLD §15 #18).
+- **Theme and CSS ownership when embedded.** The remote ships its own Tailwind and daisyUI CSS and sets `data-theme` on the shell's `<html>`; `platform-design-system` does not exist yet, so `src/presentation/components/` and `src/shared/ui/theme/` stay ([ADR 0003](docs/adr/0003-localization-and-components.md)). Owner: web-shell, mfe-tender, platform.
+- **Controls that only show a message:** Upload Enquiry and bulk assignment (C1), Translate and Compare (C4), Preview Steps (C7), Request generation and Open Sections, a mock deep link to Drafting (C8), Download (C15). They need the intake, document, workflow and drafting services. Owner: mfe-tender, product.
+- **One chunk for every screen.** No route-level lazy loading; within the bundle budget (total 231.6 / 270 KB gzip), but each workspace tab could load on demand. Owner: mfe-tender.
+- **English only.** Layout classes are logical (RTL-ready), but the shell must set `<html dir>`, there is no second catalogue, and directional icons are unchecked. Owner: mfe-tender, web-shell.
+- **SLOs set on fixtures.** The objectives in `monitoring/slo/tenders.slo.yml` (99.5% of loads succeed, 95% under 2 s) were chosen while a load almost never fails; revisit them when an API is behind the loader, and give them an owner in the platform's Prometheus and Grafana. Tier 1 `platform_web_*` browser metrics are the SDK's and await governance. Owner: mfe-tender, platform observability.
+- **Repository settings.** `validate-metrics` needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN` to check out platform-gincommon; Dependabot needs the `PACKAGES_READ_TOKEN` secret; `Browser tests` should be a required check. Markdown-only pull requests get no required checks (`ci.yml` ignores `**.md`) and need an override. `release.yml` does not compare `package.json` `version` with the tag. Owner: repository admins.
+- **macOS WebKit under Playwright 1.65** occasionally fails a click with `<html> intercepts pointer events` (about 1 run in 30 locally). It does not reproduce in the Linux Playwright container CI uses; reproduce there before chasing it (CONTRIBUTING § Browser-suite note).
+- **TanStack Query, Zustand and i18next are not used** ([ADR 0002](docs/adr/0002-server-and-client-state.md), [ADR 0003](docs/adr/0003-localization-and-components.md)). The SDK's `useApi`, storage and catalog stand in until a tenders API and an architecture review say otherwise.
+- **Pre-v1.** Platform packages are `1.0.0-alpha.6` and this repo is `0.0.0` with no tag. The contract in [VERSIONING.md](VERSIONING.md) is descriptive until the first tag, and a `v0.x` tag does not promise compatibility across minor bumps.
 
 ### Current architecture notes
 
-- Image: `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`, `linux/amd64`, listen 8080, `USER 101`. CI on `main` pushes it. A tag publishes image tags and a GitHub Release. Nothing in this repo deploys.
-- The shell loads this remote. This remote does not load other remotes.
-- Only `BUILD_VERSION` is compiled in. Everything else the standalone page needs is `/config/runtime.json` (`environment`, `auth.signInUrl`). Inside the shell, the shell has already loaded that file.
-- The image's `public/config/runtime.json` ships client `tender-web` and no `environment`. Each deployment mounts its own file.
-- Coverage is enforced in CI at 95% on statements, branches, functions and lines. `COVERAGE_THRESHOLD` can override `.github/scripts/coverage-gate.mjs` locally. The workflow does not set it.
+- **Host and pairing.** web-shell `v0.4.0` or later mounts the remote at `/t/<slug>/tenders/*` with `RemoteBoundary remote="tenders"` and no props; both sides are on platform packages `1.0.0-alpha.6`, and on an upgrade the shell deploys first. The remote consumes `react`, `react/jsx-runtime` and eight SDK subpaths from the shell's share scope (never bundled), and runs its own router under the workspace basename. This remote does not load other remotes.
+- **Layers.** `app` (composition root) → `presentation` → `application` → `domain`; `infrastructure` implements the `TenderRepository` and `TenderTelemetry` ports; 13 arch-lint components. Every decision is a pure `plan*` rule that takes "today" and "now" as inputs; commands save the rule's patch; pages get adapters from `TenderServicesProvider` only.
+- **State.** Edits live in `storage('tenders')` (`tender.patches`, `tender.lists`) behind an in-memory snapshot for `useSyncExternalStore`, re-read whenever the tab becomes visible. Drafts survive SDK redirects through `useDraft`. No tokens, no raw browser storage.
+- **Access.** `UpdateOnly` / `DeleteOnly` (SDK `Can` and `useReadOnly`) by permission, never role name; step-up (`useStepUp`) holds the bid decision and every access change. Audit fields come from `useActorName()`.
+- **Telemetry.** Four Tier 3 metrics: `loads_total` and `load_duration_seconds` (the SLIs), `actions_total` (18 actions), `step_up_required_total` (4 actions); closed label sets in `domain/events/tender-events.ts`; rules, SLOs and the dashboard in `monitoring/`. The shell exports; standalone records nothing.
+- **Configuration.** Only `BUILD_VERSION` is compiled in. Everything else the standalone page needs is `/config/runtime.json` (`environment`, `auth.signInUrl`); the image's copy ships client `tender-web` and no `environment`. Inside the shell, the shell's file applies.
+- **Image.** `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`, `linux/amd64`, nginx 1.31 on 8080 as uid 101 over root-owned files; the runtime stage runs `apk upgrade`. nginx follows the platform's SPA rule (only app routes get `index.html`; dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` and missing static files are 404) and sends CORS and CORP on the remote's assets. CI on `main` pushes and Cosign-signs it; a tag publishes version tags and a GitHub Release. Nothing in this repo deploys.
+- **Gates.** Coverage 95% on statements, branches, functions and lines, and every `src/domain/` file above 95% (442 tests: 99.12 / 98.02 / 99.81 / 99.18). `COVERAGE_THRESHOLD` overrides `.github/scripts/coverage-gate.mjs` locally; the workflow does not set it. The browser suite runs Chromium, Firefox and WebKit with axe; the image passes Hadolint, Trivy and the smoke suite.
+- **Docs.** The [LLD](docs/lld/mfe-tender-lld.md) holds the contract, rules, flows and open items; [ARCHITECTURE.md](ARCHITECTURE.md) the structure and 14 diagrams; `.claude/` the guidance, reviewers and skills (`/release`, `/ci-triage`, `/new-workspace-page` …).
