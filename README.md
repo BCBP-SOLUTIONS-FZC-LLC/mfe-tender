@@ -67,7 +67,7 @@ There is no API server in this repository. The production process is nginx servi
 
 | How it is opened | Paths |
 |---|---|
-| Inside the shell (web-shell PR #67 mounts `/t/:slug/tenders/*`) | `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: it runs its own `BrowserRouter` with the workspace basename (e.g. `/t/acme`) and routes `/tenders/*` under it. The two routers share the URL, not navigation ([LLD §15 item 13](./docs/lld/mfe-tender-lld.md#15-open-items)) |
+| Inside the shell (web-shell PR #67, merged as `9b62254`, unreleased, mounts `/t/:slug/tenders/*`) | `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: it runs its own `BrowserRouter` with the workspace basename (e.g. `/t/acme`) and routes `/tenders/*` under it. The two routers share the URL, not navigation ([LLD §15 item 13](./docs/lld/mfe-tender-lld.md#15-open-items)) |
 | Alone (`npm run dev`, or the image) | `BrowserRouter`. The basename is the SDK workspace slug when the URL is under `/t/<slug>/`. `/` and unknown paths redirect to `/tenders` |
 
 Each page calls `useRouteTemplate('/t/:slug/tenders/…')` so telemetry groups by template. Dashboard and User management are plain anchors. The shell handles them with a full page load. This router only knows `/tenders`. Opening Sections from Deliverables leaves this remote for Drafting.
