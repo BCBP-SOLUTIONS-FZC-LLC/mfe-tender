@@ -4,29 +4,26 @@
 // at / (http://localhost:5003 in dev, / in the image): no Module Federation, the SDK bundled, and with
 // no shell around it every SDK API answers with its anonymous defaults (design doc §C2: denyAll, empty
 // flags, console logger, the default locale). Both write to dist/; their file names never collide.
+import { readFileSync } from 'node:fs'
 import { defineConfig } from '@rsbuild/core'
 import { pluginReact } from '@rsbuild/plugin-react'
 import { pluginPlatform } from '@bcbp-solutions-fzc-llc/webpack-preset/rsbuild'
-import { resolveApp1Url } from './config/app1Url'
 
 // Hashed CSS, fonts and images live under /assets/ (served immutable); the remote's JS stays next to
 // remoteEntry.js (the preset names it), the standalone page's JS goes to /assets/ too.
 const assets = { js: 'assets', css: 'assets', font: 'assets', image: 'assets', svg: 'assets', media: 'assets', wasm: 'assets', assets: 'assets' }
 
-const app1Url = resolveApp1Url(process.env)
-
-// The standalone page's environment, as web-shell's: PLATFORM_ENVIRONMENT, else prod for a
-// production build and local for the dev server.
-const environment = process.env.PLATFORM_ENVIRONMENT ?? (process.env.NODE_ENV === 'production' ? 'prod' : 'local')
+// The dev server's runtime config (the standalone page loads /config/runtime.json): environment local
+// and the local web-shell as auth.signInUrl, as mfe-dashboard's. Deployed environments mount their own
+// file over the image's default; nothing environment-specific is compiled in (build once, deploy everywhere).
+const RUNTIME_LOCAL = new URL('./config/runtime.local.json', import.meta.url)
 
 export default defineConfig({
   plugins: [pluginReact()],
   source: {
     define: {
-      // Where "Log out" goes when no shell signs the user out (config/app1Url.ts).
-      'import.meta.env.PUBLIC_APP1_URL': JSON.stringify(app1Url),
-      // The standalone page's identity (src/app/bootstrap/standalone.ts), as web-shell sets its own.
-      'import.meta.env.PLATFORM_ENVIRONMENT': JSON.stringify(environment),
+      // The only build-time value (build once, deploy everywhere): the sign-in URL and the environment
+      // come from each environment's /config/runtime.json (src/app/bootstrap/standalone.ts).
       'import.meta.env.BUILD_VERSION': JSON.stringify(process.env.BUILD_VERSION || process.env.npm_package_version || ''),
     },
   },
@@ -69,7 +66,21 @@ export default defineConfig({
     },
   },
   // The shell (http://localhost:5001) loads remoteEntry.js and its chunks cross-origin in dev.
-  server: { port: 5003, strictPort: true, host: 'localhost', cors: { origin: '*' } },
+  server: {
+    port: 5003,
+    strictPort: true,
+    host: 'localhost',
+    cors: { origin: '*' },
+    // `rsbuild dev` and `rsbuild preview`: /config/runtime.json from config/runtime.local.json.
+    setup: ({ server }) => {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' || req.url?.split('?')[0] !== '/config/runtime.json') return next()
+        res.setHeader('content-type', 'application/json')
+        res.setHeader('cache-control', 'no-cache')
+        res.end(readFileSync(RUNTIME_LOCAL))
+      })
+    },
+  },
   // No dev client: Rsbuild would inject it into remoteEntry.js too, which makes the container start
   // asynchronously, and the SDK's loadRemote then finds no window.__platform_mfe_tenders. Reload the shell by hand.
   dev: { hmr: false, liveReload: false },

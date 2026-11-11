@@ -3,8 +3,9 @@ import { NavLink, Outlet, useHref, useLocation } from 'react-router-dom'
 import { tryGetConfig } from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
 import { setLocale } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { MFEErrorBoundary, useCurrentUser, useLocale, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
-import { BrandLogo } from '../../components/BrandLogo'
-import { APP_ID } from '../../i18n'
+import { BrandLogo } from '../../presentation/components/BrandLogo'
+import { APP_ID } from '../../shared/constants/app'
+import { useDismiss } from '../../shared/hooks/useDismiss'
 import {
   IconChevronDown,
   IconGlobe,
@@ -18,10 +19,10 @@ import {
   IconTenders,
   IconUser,
   IconUsers,
-} from '../../components/NavIcons'
-import { ThemePicker } from '../../components/ThemePicker'
-import type { AppThemeId } from '../../theme/daisyThemes'
-import { auraModeFromAppTheme } from '../../theme/daisyThemes'
+} from '../../presentation/components/NavIcons'
+import { ThemePicker } from '../../presentation/components/ThemePicker'
+import type { AppThemeId } from '../../shared/ui/theme/daisyThemes'
+import { auraModeFromAppTheme } from '../../shared/ui/theme/daisyThemes'
 import {
   saveAppTheme,
   showAppTheme,
@@ -34,7 +35,7 @@ import {
   readStoredAppTheme,
   toggleThemeMode,
   type ThemeMode,
-} from '../../theme/themeMode'
+} from '../../shared/ui/theme/themeMode'
 import type { AppShellOutletContext } from './appShellContext'
 
 type AppShellLayoutProps = {
@@ -59,14 +60,14 @@ function formatDisplayName(name: string) {
 function navLinkClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium no-underline transition-colors ${
     isActive
-      ? 'bg-aura-primary-soft text-aura-primary'
+      ? 'bg-aura-primary-soft text-[color:var(--aura-primary-on-soft)]'
       : 'text-aura-muted hover:bg-aura-hover hover:text-aura-text'
   }`
 }
 
 function subNavLinkClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2.5 px-3 py-2 text-sm font-medium no-underline transition-colors ms-4 border-s border-aura-border ps-3 ${
-    isActive ? 'text-aura-primary' : 'text-aura-muted hover:text-aura-text'
+    isActive ? 'text-[color:var(--aura-primary-ink)]' : 'text-aura-muted hover:text-aura-text'
   }`
 }
 
@@ -114,13 +115,12 @@ function languageChoices(current: string): readonly string[] {
 }
 
 /**
- * Logout without a shell (standalone): to the runtime config's auth.signInUrl (per environment,
- * set by the standalone page from /config/runtime.json), else the build-time PUBLIC_APP1_URL, else
- * the local sign-in app.
+ * Logout without a shell (standalone): to the runtime config's auth.signInUrl, which each environment's
+ * /config/runtime.json names (build once, deploy everywhere: nothing environment-specific is compiled
+ * in). Without one, the page reloads at its root. A full navigation: the sign-in page is another app.
  */
 export function defaultLogout() {
-  const target = tryGetConfig()?.auth.signInUrl ?? import.meta.env.PUBLIC_APP1_URL ?? 'http://localhost:5001'
-  window.location.assign(target.replace(/\/$/, ''))
+  window.location.assign(tryGetConfig()?.auth.signInUrl?.replace(/\/$/, '') || '/')
 }
 
 export default function AppShellLayout({
@@ -141,6 +141,7 @@ export default function AppShellLayout({
   const [appTheme, setAppTheme] = useState<AppThemeId>(() => readStoredAppTheme())
   const [themePickerOpen, setThemePickerOpen] = useState(false)
   const userMenuPanelRef = useRef<HTMLDivElement>(null)
+  const accountDialogRef = useRef<HTMLDivElement>(null)
   const themeMode: ThemeMode = auraModeFromAppTheme(appTheme)
 
   const isUserManagement = location.pathname.includes('/user-management')
@@ -163,23 +164,12 @@ export default function AppShellLayout({
     saveAppTheme(themeId)
   }, [])
 
-  useEffect(() => {
-    if (!userMenuOpen) {
-      return
-    }
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (userMenuPanelRef.current?.contains(target)) {
-        return
-      }
-      if (target instanceof Element && target.closest('[data-user-menu-trigger]')) {
-        return
-      }
-      setUserMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [userMenuOpen])
+  const closeUserMenu = useCallback(() => setUserMenuOpen(false), [])
+  const closeAccountDialog = useCallback(() => setAccountDialog(null), [])
+  // The user menu: first item focused on open, arrows, Home/End, Escape (focus back on the trigger).
+  useDismiss(userMenuOpen, closeUserMenu, { panelRef: userMenuPanelRef, trigger: '[data-user-menu-trigger]', menu: true })
+  // The profile and language dialogs it opens: outside press or Escape closes them.
+  useDismiss(accountDialog !== null, closeAccountDialog, { panelRef: accountDialogRef, trigger: '[data-user-menu-trigger]' })
 
   function toggleUserMenu() {
     setUserMenuOpen((open) => !open)
@@ -357,6 +347,7 @@ export default function AppShellLayout({
               {profileMenu}
               {accountDialog ? (
                 <div
+                  ref={accountDialogRef}
                   role="dialog"
                   aria-label={accountDialog === 'profile' ? t('userMenu.profile') : t('userMenu.language')}
                   className={`absolute end-0 top-[calc(100%+0.35rem)] z-50 min-w-[16rem] rounded-xl border p-3 shadow-lg ${dashBorderClass} ${dashSurfaceClass}`}
@@ -377,7 +368,9 @@ export default function AppShellLayout({
                             type="button"
                             aria-pressed={code === locale}
                             onClick={() => {
-                              void setLocale(code).then(() => setAccountDialog(null))
+                              // The SDK rejects a locale it cannot negotiate (RangeError): the current one stays.
+                              const close = () => setAccountDialog(null)
+                              void setLocale(code).then(close, close)
                             }}
                             className="cursor-pointer rounded-md px-2 py-1.5 text-start text-sm text-aura-text hover:bg-aura-hover"
                           >
@@ -390,7 +383,7 @@ export default function AppShellLayout({
                   <button
                     type="button"
                     onClick={() => setAccountDialog(null)}
-                    className="mt-3 cursor-pointer text-sm font-medium text-aura-primary"
+                    className="mt-3 cursor-pointer text-sm font-medium text-[color:var(--aura-primary-ink)]"
                   >
                     {t('userMenu.close')}
                   </button>

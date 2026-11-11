@@ -118,7 +118,6 @@ jobs:
           build-args: |
             BUILD_VERSION=${{ github.sha }}
             SOURCE_DATE_EPOCH=${{ steps.cache.outputs.SOURCE_DATE_EPOCH }}
-            PUBLIC_APP1_URL=${{ vars.PUBLIC_APP1_URL || 'http://localhost:5001' }}
 
   trivy:
     name: Trivy CVE scan
@@ -153,7 +152,6 @@ jobs:
             npm_token=${{ secrets.GITHUB_TOKEN }}
           build-args: |
             BUILD_VERSION=${{ github.sha }}
-            PUBLIC_APP1_URL=${{ vars.PUBLIC_APP1_URL || 'http://localhost:5001' }}
 
       - name: Cache Trivy DB
         uses: actions/cache@v6.1.0
@@ -235,7 +233,6 @@ jobs:
             npm_token=${{ secrets.GITHUB_TOKEN }}
           build-args: |
             BUILD_VERSION=${{ github.sha }}
-            PUBLIC_APP1_URL=${{ vars.PUBLIC_APP1_URL || 'http://localhost:5001' }}
 
       # The smoke suite (test/smoke) validates runtime.json with the SDK, so it needs the packages.
       - name: Set up Node.js
@@ -286,8 +283,6 @@ jobs:
 
       - name: Production build
         run: npm run build
-        env:
-          PUBLIC_APP1_URL: ${{ vars.PUBLIC_APP1_URL || 'http://localhost:5001' }}
 
       - name: Browser tests
         run: npm run -s test-browser
@@ -388,7 +383,6 @@ jobs:
           build-args: |
             BUILD_VERSION=${{ github.sha }}
             SOURCE_DATE_EPOCH=${{ steps.sde.outputs.SOURCE_DATE_EPOCH }}
-            PUBLIC_APP1_URL=${{ vars.PUBLIC_APP1_URL || 'http://localhost:5001' }}
           cache-from: |
             type=gha
             type=registry,ref=${{ env.IMAGE_NAME }}:buildcache

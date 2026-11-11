@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { formatNumber } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
@@ -7,7 +7,7 @@ import {
   IconChevronRight,
   IconClose,
   IconFilter,
-} from '../../components/NavIcons'
+} from '../components/NavIcons'
 import {
   Badge,
   EmptyState,
@@ -20,12 +20,13 @@ import {
   deadlineRiskClass,
   formatDate,
   relativeTime,
-} from '../../components/tender/ui'
-import { APP_ID } from '../../i18n'
-import { calendarDate } from '../../lib/dates'
+} from '../components/ui'
+import { APP_ID } from '../../shared/constants/app'
+import { calendarDate } from '../../shared/utilities/dates'
+import { useDismiss } from '../../shared/hooks/useDismiss'
 import type { AppShellOutletContext } from '../../app/layouts/appShellContext'
-import { UpdateOnly } from '../../hooks/useTenderAccess'
-import { useTenderList } from '../../hooks/useTenderData'
+import { UpdateOnly } from '../features/tender/useTenderAccess'
+import { useTenderList } from '../features/tender/useTenderData'
 
 type TenderFilters = {
   state: string
@@ -109,14 +110,9 @@ export default function TenderListPage() {
   const [now] = useState(() => Date.now())
   const { tenders, loading, failed, error: loadError, reload } = useTenderList()
 
-  useEffect(() => {
-    if (!filtersDrawerOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFiltersDrawerOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [filtersDrawerOpen])
+  const filtersPanel = useRef<HTMLElement>(null)
+  const closeFilters = useCallback(() => setFiltersDrawerOpen(false), [])
+  useDismiss(filtersDrawerOpen, closeFilters, { panelRef: filtersPanel, trigger: '[data-filters-trigger]' })
 
   const activeFilterCount = countActiveFilters(filters)
 
@@ -188,6 +184,7 @@ export default function TenderListPage() {
             <button
               type="button"
               onClick={() => setFiltersDrawerOpen(true)}
+              data-filters-trigger
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-aura-border bg-aura-surface px-3 py-2.5 text-sm font-medium text-aura-text hover:bg-aura-hover"
               aria-expanded={filtersDrawerOpen}
             >
@@ -280,7 +277,7 @@ export default function TenderListPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`/tenders/${tender.id}`}
-                        className="font-mono text-sm font-semibold text-aura-primary no-underline hover:underline"
+                        className="font-mono text-sm font-semibold text-[color:var(--aura-primary-ink)] no-underline hover:underline"
                       >
                         {tender.reference.replace('TENDER-2026-00', 'T-')}
                       </Link>
@@ -321,7 +318,7 @@ export default function TenderListPage() {
                 onClick={() => setPage(n)}
                 className={`cursor-pointer rounded-md px-2.5 py-1 text-sm ${
                   page === n
-                    ? 'bg-aura-primary-soft font-semibold text-aura-primary'
+                    ? 'bg-aura-primary-soft font-semibold text-[color:var(--aura-primary-on-soft)]'
                     : 'text-aura-muted hover:bg-aura-hover'
                 }`}
               >
@@ -349,6 +346,7 @@ export default function TenderListPage() {
             onClick={() => setFiltersDrawerOpen(false)}
           />
           <aside
+            ref={filtersPanel}
             className="fixed inset-y-0 end-0 z-50 flex w-[min(100%,20rem)] flex-col border-s border-gray-200 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.08)] dark:border-aura-border dark:bg-aura-surface"
             role="dialog"
             aria-modal="true"

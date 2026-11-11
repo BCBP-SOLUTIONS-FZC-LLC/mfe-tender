@@ -12,17 +12,18 @@ import {
   Select,
   TextArea,
   formatWhen,
-} from '../../components/tender/ui'
-import { APP_ID } from '../../i18n'
-import { UpdateOnly } from '../../hooks/useTenderAccess'
-import { useIntakePackages } from '../../hooks/useTenderData'
-import { useDraft } from '../../hooks/useDraft'
-import { tenderRepository } from '../../app/composition'
-import { loadStoredIntake, planIntakeAcceptance, planIntakeRejection, storeIntake } from '../../application/tender'
-import { recordAction } from '../../metrics'
-import type { IntakeItem } from '../../types/tender'
+} from '../components/ui'
+import { APP_ID } from '../../shared/constants/app'
+import { UpdateOnly } from '../features/tender/useTenderAccess'
+import { useIntakePackages } from '../features/tender/useTenderData'
+import { useDraft } from '../../shared/hooks/useDraft'
+import { loadStoredIntake, planIntakeAcceptance, planIntakeRejection, storeIntake } from '../../application/use-cases/tender'
+import type { IntakeItem } from '../../domain/entities/tender'
+import { useTenderRepository, useTenderTelemetry } from '../features/tender/services'
 
 export default function IntakeInboxPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/intake')
   const t = useT(APP_ID)
   const { packages, loading, failed, error, reload } = useIntakePackages()
@@ -38,8 +39,9 @@ export default function IntakeInboxPage() {
   }
   const [seenPackages, setSeenPackages] = useState(packages)
   const [selectedId, setSelectedId] = useState(items[0]?.id ?? '')
-  const [classification, setClassification] = useState('')
-  const [regime, setRegime] = useState('')
+  // Start from the selected package's values, whether the list came from storage or the load.
+  const [classification, setClassification] = useState(items[0]?.proposedClassification ?? '')
+  const [regime, setRegime] = useState(items[0]?.proposedRegime ?? '')
   if (packages !== seenPackages) {
     setSeenPackages(packages)
     if (packages && !keptEdits) {
@@ -69,9 +71,21 @@ export default function IntakeInboxPage() {
 
   function accept() {
     if (!selected) return
+    const decision = planIntakeAcceptance(items, selected.id, classification, regime)
+    if (!decision.ok) {
+      recordAction('intake_accept', 'failure')
+      setMessage(decision.failure === 'already-decided' ? t('intake.alreadyDecided') : t('intake.classificationRequired'))
+      return
+    }
     recordAction('intake_accept', 'success')
-    setItems(planIntakeAcceptance(items, selected.id, classification, regime))
-    setMessage(t('intake.accepted', { label: selected.packageLabel, classification, regime }))
+    setItems(decision.items)
+    setMessage(
+      t('intake.accepted', {
+        label: selected.packageLabel,
+        classification: classificationLabel(classification),
+        regime: regimeLabel(regime),
+      }),
+    )
   }
 
   function reject() {
@@ -79,12 +93,40 @@ export default function IntakeInboxPage() {
     const decision = planIntakeRejection(items, selected.id, rejectReason)
     if (!decision.ok) {
       recordAction('intake_reject', 'failure')
-      setMessage(t('intake.rejectReasonRequired'))
+      setMessage(decision.failure === 'already-decided' ? t('intake.alreadyDecided') : t('intake.rejectReasonRequired'))
       return
     }
     recordAction('intake_reject', 'success')
     setItems(decision.items)
     setMessage(t('intake.rejected', { label: selected.packageLabel, reason: decision.reason }))
+  }
+
+  // Stored values stay the English code; only what is shown is translated. Unknown codes show as stored.
+  function classificationLabel(value: string): string {
+    if (value === 'Open Procurement') return t('intake.classOpen')
+    if (value === 'Framework call-off') return t('intake.classFramework')
+    if (value === 'Consultancy') return t('intake.classConsultancy')
+    if (value === 'Design & build') return t('intake.classDesign')
+    if (value === 'Supply only') return t('intake.classSupply')
+    return value
+  }
+
+  function regimeLabel(value: string): string {
+    if (value === 'Public Sector Procurement') return t('intake.regimePublic')
+    if (value === 'Utilities') return t('intake.regimeUtilities')
+    if (value === 'Private') return t('intake.regimePrivate')
+    if (value === 'Defence') return t('intake.regimeDefence')
+    return value
+  }
+
+  function statusLabel(value: IntakeItem['status']): string {
+    if (value === 'Accepted') return t('intake.statusAccepted')
+    if (value === 'Rejected') return t('intake.statusRejected')
+    return t('intake.statusPending')
+  }
+
+  function sourceLabel(value: IntakeItem['source']): string {
+    return value === 'email' ? t('intake.sourceEmail') : t('intake.sourceUpload')
   }
 
   return (
@@ -130,11 +172,11 @@ export default function IntakeInboxPage() {
                         : 'neutral'
                   }
                 >
-                  {item.status}
+                  {statusLabel(item.status)}
                 </Badge>
               </div>
               <p className="mt-1 text-xs text-aura-muted">
-                {t('intake.itemMeta', { received: formatWhen(item.receivedAt), source: item.source })}
+                {t('intake.itemMeta', { received: formatWhen(item.receivedAt), source: sourceLabel(item.source) })}
               </p>
             </button>
           ))}
@@ -148,7 +190,7 @@ export default function IntakeInboxPage() {
                 {t('intake.received', { received: formatWhen(selected.receivedAt) })}
               </p>
               <p className="mt-0.5 text-sm text-aura-muted">
-                {t('intake.sourceLabel')} <span className="capitalize">{selected.source}</span>
+                {t('intake.sourceLabel')} <span>{sourceLabel(selected.source)}</span>
               </p>
             </div>
 
@@ -157,11 +199,11 @@ export default function IntakeInboxPage() {
               <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-aura-muted">{t('intake.tenderType')}</dt>
-                  <dd className="m-0 mt-0.5 font-medium">{classification}</dd>
+                  <dd className="m-0 mt-0.5 font-medium">{classificationLabel(classification) || '—'}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-aura-muted">{t('intake.regime')}</dt>
-                  <dd className="m-0 mt-0.5 font-medium">{regime}</dd>
+                  <dd className="m-0 mt-0.5 font-medium">{regimeLabel(regime) || '—'}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-aura-muted">{t('intake.confidence')}</dt>

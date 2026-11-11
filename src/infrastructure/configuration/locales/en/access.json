@@ -39,5 +39,8 @@
   "access.reason": "Reason",
   "access.userReasonRequired": "User and reason are required.",
   "access.grantAdded": "Grant added.",
-  "access.addGrant": "Add Grant"
+  "access.addGrant": "Add Grant",
+  "access.stepUpRequired": "This change needs a recent sign-in. Re-authenticate, then try again.",
+  "access.expiryInvalid": "Choose an expiry date from today onwards.",
+  "access.never": "Never"
 }

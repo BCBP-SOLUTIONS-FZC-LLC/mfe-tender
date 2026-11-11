@@ -7,11 +7,11 @@ import tseslint from 'typescript-eslint'
 
 // Layer rule building blocks, as web-shell's eslint.config.js. The dependency graph is
 // .dependency-cruiser.cjs (`npm run arch-lint`); these rules add editor feedback and the browser
-// globals a graph cannot see. src/tests/unit/layer-rules.test.ts proves each fires.
+// globals a graph cannot see. test/unit/architecture/layer-rules.test.ts proves each fires.
 const REACT = ['react', 'react/*', 'react-dom', 'react-dom/*', 'react-router-dom']
 const SDK = ['@bcbp-solutions-fzc-llc/frontend-sdk', '@bcbp-solutions-fzc-llc/frontend-sdk/*']
 /** Every folder a pure layer must not reach. */
-const LAYERS = ['**/app/**', '**/presentation/**', '**/application/**', '**/domain/**', '**/infrastructure/**', '**/components/**', '**/hooks/**', '**/mocks/**', '**/theme/**', '**/data/**', '**/lib/**']
+const LAYERS = ['**/app/**', '**/presentation/**', '**/application/**', '**/domain/**', '**/infrastructure/**', '**/shared/**']
 /** What domain and application code may not touch: the browser. */
 const BROWSER_GLOBALS = ['window', 'document', 'navigator', 'location', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XMLHttpRequest', 'history', 'globalThis', 'self', 'open']
 /** Pages render the DOM, but do not reach the network, storage or navigation themselves. */
@@ -27,7 +27,7 @@ function browserProperties(message) {
 }
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'test-results', 'playwright-report'] },
+  { ignores: ['dist', 'coverage', 'node_modules', 'test-results', 'playwright-report', '.claude/skills/**/templates'] },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
@@ -35,11 +35,11 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
   },
-  { files: ['src/**/*.{ts,tsx}'], ignores: ['src/tests/**'], ...platform.configs.recommended },
+  { files: ['src/**/*.{ts,tsx}'], ...platform.configs.recommended },
   // Domain and application match web-shell: no React, no SDK runtime, no other layer, no browser.
-  // Infrastructure implements domain contracts and the fixture adapter, so it may read mocks.
-  // Pages still import the SDK and app/composition (declared in .dependency-cruiser.cjs); ESLint
-  // here stops them importing infrastructure/ directly, and using the network, storage or navigation.
+  // Infrastructure implements domain contracts; the fixture samples live beside the adapter.
+  // Presentation gets its adapters from TenderServicesProvider: ESLint stops it importing
+  // infrastructure/ or app/ (types from app/layouts aside), and using the network, storage or navigation.
   {
     files: ['src/domain/**/*.{ts,tsx}'],
     rules: {
@@ -59,7 +59,7 @@ export default tseslint.config(
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: [
         { group: REACT, message: 'Application has no React.' },
         { regex: '^@bcbp-solutions-fzc-llc/frontend-sdk(?!/problem$)(/.*)?$', allowTypeImports: true, message: 'Application uses SDK types (ports) and /problem errors; the runtime is injected by the composition root.' },
-        { group: ['**/infrastructure/**', '**/presentation/**', '**/app/**', '**/components/**', '**/hooks/**', '**/mocks/**'], message: 'Application reaches infrastructure only through injected ports, and never presentation or app/.' },
+        { group: ['**/infrastructure/**', '**/presentation/**', '**/app/**', '**/shared/**'], message: 'Application reaches infrastructure only through injected ports, and never presentation or app/.' },
       ] }],
       'no-restricted-globals': ['error', ...BROWSER_GLOBALS.map((name) => ({ name, message: 'Application is browser-free: inject the port.' }))],
     },
@@ -69,7 +69,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': 'off',
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: [
-        { group: ['**/presentation/**', '**/application/**', '**/app/**'], message: 'Infrastructure implements domain contracts: it never imports presentation, application or app/.' },
+        { group: ['**/presentation/**', '**/application/**', '**/app/**', '**/shared/hooks/**', '**/shared/ui/**'], message: 'Infrastructure implements domain contracts: it never imports presentation, application or app/.' },
       ] }],
     },
   },
@@ -78,7 +78,8 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': 'off',
       '@typescript-eslint/no-restricted-imports': ['error', { patterns: [
-        { group: ['**/infrastructure/**'], message: 'Presentation never imports infrastructure: use the facades or a use case.' },
+        { group: ['**/infrastructure/**'], message: 'Presentation never imports infrastructure: call a use case with the repository from useTenderRepository().' },
+        { group: ['**/app/**'], allowTypeImports: true, message: 'Presentation never imports the composition root: take adapters from TenderServicesProvider.' },
       ] }],
       'no-restricted-globals': ['error', ...PRESENTATION_GLOBALS.map((name) => ({ name, message: PRESENTATION }))],
       'no-restricted-properties': ['error', ...browserProperties(PRESENTATION)],
@@ -90,7 +91,7 @@ export default tseslint.config(
   },
   {
     // Tests drive the real browser APIs the SDK wraps (storage, DOM) to set up fixtures.
-    files: ['src/tests/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}'],
+    files: ['test/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

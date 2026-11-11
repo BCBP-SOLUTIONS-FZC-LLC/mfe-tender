@@ -4,6 +4,7 @@ Operator material for `mfe-tender`. Product setup stays in the repository [READM
 
 | Area | What it is |
 |---|---|
+| [lld/mfe-tender-lld.md](lld/mfe-tender-lld.md) | Low-level design: runtime contract, SDK usage, domain rules, flows, failure handling, build and release, open items |
 | [architecture/](architecture/README.md) | Mermaid sources embedded in [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | [pipeline/](pipeline/README.md) | What `ci.yml` and `release.yml` run, and in which order |
 | [runbook-coverage-gate.md](runbook-coverage-gate.md) | A red `validate-test` job |

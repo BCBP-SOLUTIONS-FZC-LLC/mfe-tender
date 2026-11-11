@@ -1,13 +1,61 @@
-# Tests outside `src/tests`
+# Tests
 
-Vitest unit and end-to-end tests live in `src/tests` (the constitution tree). This directory holds the metrics-check unit test and the two suites that need a built `dist/` or a running image, in the same places as web-shell's `test/unit`, `test/smoke` and `test/browser`.
+Vitest 5, happy-dom and Testing Library, laid out like mfe-dashboard's and platform-reactcommon's `test/`. Every test lives here; `src/` holds only the six constitution layers (and `assets/`), which `unit/architecture/layers.test.ts` checks. `npm test` runs `unit/`, `integration/` and `e2e/`; `npm run test:ci` adds coverage and the gate (`.github/scripts/coverage-gate.mjs`: 95% on every metric, and every `src/domain/` file above 95%).
 
-| Here | What it locks | Shell equivalent that stays in web-shell |
+| Suite | Command | What it covers |
 |---|---|---|
-| [unit/metrics-check.test.ts](unit/metrics-check.test.ts) | `.github/scripts/metrics-check.mjs` against the SDK | `test/unit/metrics-check.test.ts` |
-| [unit/no-sdk-duplicates.test.ts](unit/no-sdk-duplicates.test.ts) | No module-level name copies an SDK export, and tests do not hand-build problem bodies | `test/unit/no-sdk-duplicates.test.ts` |
-| [unit/tender-text.test.ts](unit/tender-text.test.ts) | Pages, layouts and components have no hard-coded user-facing text | `test/unit/shell-text.test.ts` (the shell namespace and its catalogue stay there) |
-| [smoke/](smoke/README.md) | nginx: the document, `remoteEntry.js`, manifest integrity, runtime config, document headers | The shell's document, `/version.json`, `/remotes/manifest.json` |
-| [browser/](browser/README.md) | The standalone production build in Chromium, Firefox and WebKit, under the document policy | Sign-in, the fake identity provider, Trusted Types, and the host contract that mounts this remote |
+| `unit/` | `npm run test-unit` | One area of `src/` at a time, grouped by folder (below). |
+| `integration/` | `npm run test-integration` | The built remote, loaded the way web-shell loads it. |
+| `e2e/` | `npm run test-e2e` | User flows through the whole `App`: list, intake, workspace navigation, workspace commands, the standalone redirect. |
+| `smoke/` | `npm run test-smoke` | nginx and the image, against `SMOKE_BASE_URL` ([smoke/README.md](smoke/README.md)). Not in `npm test`. |
+| `browser/` | `npm run test-browser` | The production standalone build in Chromium, Firefox and WebKit ([browser/README.md](browser/README.md)). Build first. Not in `npm test`. |
 
-`npm test` runs `test/unit`. It does not run smoke or browser. `npm run test-smoke` needs `SMOKE_BASE_URL`. `npm run test-browser` needs `npm run build` first.
+## `unit/`
+
+| Folder | Covers |
+|---|---|
+| `architecture/` | `layers.test.ts`: exactly `app`, `presentation`, `application`, `domain`, `infrastructure`, `shared` (plus `assets`) under `src/`, no tests there, each layer's import directions, no package or browser API in `domain/` and `application/`, no SDK storage, metrics or config in `presentation/`. `arch-lint.test.ts` and `layer-rules.test.ts` prove every `.dependency-cruiser.cjs` and ESLint layer rule fires on probe files |
+| `domain/` | The tender rules (`plan*`) as pure functions, every accepted and refused path |
+| `application/` | The query and command use cases over an in-memory repository (no React, no SDK runtime, no infrastructure): copies, the intake rows key, a patch saved only on acceptance |
+| `infrastructure/` | The fixture adapter through the query use cases, patch subscription, and storage or meters that refuse |
+| `app/` | `main.tsx`, the standalone host page (`standalone-*.test.ts`), the shipped and the dev `runtime.json` against the SDK schema, `workspaceBasename` and routing under `/t/<slug>/tenders` (`remote`), `AppShellLayout` (`shell-layout`) and `TenderWorkspaceLayout` (`workspace-layout`) |
+| `authz/` | `read:tender` / `update:tender` as the shell grants them: a viewer and a read-only tenant see no writes; the bid decision asks for step-up (`useStepUp`) when the login is too old |
+| `tender/` | The pages: list, intake, access, activity (through `App`, with one repository method overridden), the other workspace pages and their data hooks (with a fake repository), and the load-failed state |
+| `components/` | The UI kit, logos and icons (`presentational`) and keyboard use of the shell chrome (`keyboard`: the user menu and the theme picker, a menu of radio items, open by Tab, Enter and Space, move with the arrows and Home/End, and close on Escape with focus back on their trigger; the account dialog closes on Escape; `src/shared/hooks/useDismiss.ts`) |
+| `hooks/` | `useActorName` and `useDraft` |
+| `theme/` | Stored and applied theme mode and app theme, and the tender UI helpers (deadlines, lifecycle tones) |
+| `i18n/` | `tenders` messages through the SDK, the `en` catalogue against the source (no missing, unused or unprefixed key: `catalog`), and no hard-coded user-facing text in pages, layouts and components (`tender-text`) |
+| `metrics/` | The observability standard for `src/infrastructure/telemetry/metrics.ts` (`metrics`: namespace, suffixes, labels, vocabulary, and loads, load time and actions recorded from the UI) and `.github/scripts/metrics-check.mjs` against the SDK (`metrics-check`) |
+| `monitoring/` | `monitoring/` against the metric contract: rules, SLOs and the dashboard use only this remote's metrics, labels and values; every metric is on the dashboard; alerts have runbooks in `docs/observability.md`; SLO objectives equal the alert thresholds. promtool runs separately (`npm run rules-check`, `dashboards-check`) |
+| `claude/` | The Claude Code guard hooks in `.claude/hooks` (blocked and allowed inputs) and the `/release` CHANGELOG script |
+| `sdk/` | No reimplemented SDK (`dependency-rules`: no hand-rolled HTTP client, raw storage, `Intl` formatting, TanStack Query, Zustand or i18next), and no module-level name that copies an SDK export or hand-built problem body (`no-sdk-duplicates`) |
+| `docs/` | `ARCHITECTURE.md` and `docs/pipeline/README.md` embed each `docs/**/mermaid/*.mmd` exactly |
+
+## `integration/remote-entry.test.tsx`
+
+Builds the `remote` environment of `rsbuild.config.ts` into a temporary directory (`fixtures/remote-build.ts`, in a child process; `dist/` is untouched). It then runs `remoteEntry.js` as a classic script and checks:
+
+- `var __platform_mfe_tenders` is defined synchronously as `{ init, get }`, as the SDK's `loadRemote` reads it;
+- every share key the container consumes is one the shell provides, no SDK code is bundled, and the standalone-only SDK `core` is never shared;
+- `init(shareScope)` then `get('./App')` renders the tenders list with the test's own React and SDK handed over as the shell's singletons (the signed-in user proves the SDK is the shell's);
+- without the shell's SDK the load fails, because there is no fallback copy, and an unknown module is rejected;
+- every lazy stylesheet is pinned by its sha384;
+- the logos are emitted under `assets/` and loaded from the remote's public path (`__webpack_require__.p`), never a root-relative `/image/…`;
+- built with the old `PUBLIC_APP1_URL`, `VITE_APP1_URL` and `PLATFORM_ENVIRONMENT` set, no environment-specific value reaches the bundle (build once, deploy everywhere).
+
+The only stub is the network: `<script>` and `<link>` tags the container appends are answered from the build output.
+
+## Fixtures and setup
+
+- `setup.ts`: for DOM tests, a fresh `createTestPlatform` runtime per test (signed in, `TENDER_ADMIN` grants, `tenders` messages registered) and `resetTenderEdits()`, then DOM and storage cleanup. A file marked `// @vitest-environment node` (the architecture-lint proofs) skips it.
+- `fixtures/platform.ts`: `startPlatform()`, the permission sets `TENDER_ADMIN` and `VIEWER`, and `loadShellManifest()`.
+- `fixtures/problem.ts`: `serviceUnavailable()`, a 503 `ProblemError` from the SDK registry.
+- `fixtures/list-pages.tsx` and `fixtures/repo-overrides.ts`: `renderAt(path)` mounts `App` under `/t/demo/tenders/*`; a test file mocks `app/providers/composition` with `withOverrides` and sets `overrides.repo` to swap one repository method.
+- `fixtures/workspace-pages.tsx`: `renderPage(page, { repository, tender, telemetry })` renders one workspace page with a `fakeRepository()` and a recording telemetry under the workspace layout's outlet context.
+- `fixtures/remote-build.ts`: `buildRemote()`, the temporary remote build.
+
+## Writing tests
+
+- Put a test in the `unit/` folder of the `src/` area it covers; a flow across pages goes in `e2e/`.
+- Use the SDK's test platform (`startPlatform`, `platform.Wrapper`) rather than mocking SDK modules, and a fake `TenderRepository` through `TenderServicesProvider` rather than mocking the fixture module.
+- A new UI string goes in `src/infrastructure/configuration/locales/en/<screen>.json`. `unit/i18n/catalog.test.ts` fails on a missing, unused or unprefixed key.

@@ -1,6 +1,6 @@
 {
-  "documents.uploadStarted": "Direct cloud upload started…",
-  "documents.uploadComplete": "Upload complete. SHA-256 Verified ✓",
+  "documents.uploadStarted": "Reading and hashing the file…",
+  "documents.uploadComplete": "{name} added. SHA-256 recorded ✓",
   "documents.quarantineReplaced": "Quarantined file {id} replaced and re-queued for parsing.",
   "documents.title": "Documents & Addenda",
   "documents.subtitle": "Repository by role with parsing, translation and quarantine replacement.",
@@ -26,5 +26,19 @@
   "documents.integrity": "Integrity",
   "documents.shaVerified": "SHA-256 Verified ✓",
   "documents.impactAssessment": "Impact Assessment",
-  "documents.addendumAffects": "Addendum #4 affects:"
+  "documents.addendumAffects": "Addendum #4 affects:",
+  "documents.readFailed": "{name} could not be read.",
+  "documents.notQuarantined": "{name} is no longer quarantined.",
+  "documents.chooseFile": "Choose a document to upload",
+  "documents.chooseReplacement": "Choose the replacement file",
+  "documents.roleClient": "Client Documents",
+  "documents.roleCommercial": "Commercial Documents",
+  "documents.roleTechnical": "Technical Documents",
+  "documents.roleLegal": "Legal Documents",
+  "documents.roleAddenda": "Addenda",
+  "documents.statusQueued": "Queued",
+  "documents.statusIndexed": "Indexed",
+  "documents.statusFailed": "Failed",
+  "documents.statusQuarantined": "Quarantined",
+  "documents.statusTranslated": "Translated"
 }

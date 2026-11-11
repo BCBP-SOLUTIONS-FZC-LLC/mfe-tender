@@ -11,15 +11,14 @@ import {
   PrimaryButton,
   Select,
   TextArea,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listGaps, planGapResolution } from '../../../application/tender'
-import type { GapResolution } from '../../../types/tender'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import { recordAction } from '../../../metrics'
-import { APP_ID } from '../../../i18n'
+} from '../../components/ui'
+import { listGaps, planGapResolution } from '../../../application/use-cases/tender'
+import type { GapResolution } from '../../../domain/entities/tender'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 const OUTCOMES: GapResolution[] = [
   'Re-extract',
@@ -30,6 +29,8 @@ const OUTCOMES: GapResolution[] = [
 ]
 
 export default function GapsPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/gaps')
   const t = useT(APP_ID)
   const [gaps, setGaps] = useEditableList('gaps', () => listGaps(tenderRepository))

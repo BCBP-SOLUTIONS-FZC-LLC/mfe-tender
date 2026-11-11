@@ -29,3 +29,6 @@ docker.local.env
 # Real-browser suite (Playwright)
 test-results/
 playwright-report/
+
+# Personal Claude Code overrides
+.claude/settings.local.json

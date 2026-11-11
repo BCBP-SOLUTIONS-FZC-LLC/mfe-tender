@@ -9,13 +9,14 @@ import {
   Panel,
   SecondaryButton,
   formatWhen,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { getSubmission } from '../../../application/tender'
-import { APP_ID } from '../../../i18n'
-import { useReadFixture } from '../../../hooks/useTenderData'
+} from '../../components/ui'
+import { getSubmission } from '../../../application/use-cases/tender'
+import { APP_ID } from '../../../shared/constants/app'
+import { useReadFixture } from '../../features/tender/useTenderData'
+import { useTenderRepository } from '../../features/tender/services'
 
 export default function SubmissionPage() {
+  const tenderRepository = useTenderRepository()
   useRouteTemplate('/t/:slug/tenders/:tenderId/submission')
   const t = useT(APP_ID)
   const record = useReadFixture(() => getSubmission(tenderRepository))

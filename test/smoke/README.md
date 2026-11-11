@@ -2,7 +2,7 @@
 
 The remote as a browser meets it, modelled on web-shell `test/smoke`:
 
-- the standalone document (no inline script, root-absolute scripts, the SPA rule);
+- the standalone document (no inline script, root-absolute scripts, the SPA rule: routes get `index.html`, while dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` and missing static files are 404);
 - `remoteEntry.js` defines `__platform_mfe_tenders`, revalidates, allows a cross-origin load, and matches `remote-manifest-entry.json`;
 - `/config/runtime.json` validated by the SDK;
 - in image mode, the document security headers, `/healthz`, gzip, and exact 404s for a missing hashed file.

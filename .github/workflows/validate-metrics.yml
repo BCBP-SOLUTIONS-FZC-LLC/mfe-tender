@@ -3,7 +3,7 @@
 # SDK injects) must pass platform-gincommon's `metricslint check -strict`, the validator every
 # backend service runs: namespace classification, naming, required labels, _total / _seconds
 # suffixes, registry compliance and label vocabulary. The test that writes the inventory checks the
-# same rules in-repo (src/tests/unit/metrics), so `npm test` catches a violation before this job does.
+# same rules in-repo (test/unit/metrics), so `npm test` catches a violation before this job does.
 #
 # metricslint is built from the gincommon commit the installed SDK's registry copy was generated
 # from (frontend-sdk contracts/sources.json), so both validate against the same registry.

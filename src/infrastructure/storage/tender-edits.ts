@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { storage } from '@bcbp-solutions-fzc-llc/frontend-sdk/storage'
-import type { TenderPatch } from '../../domain/tender/patch'
-import { APP_ID } from '../configuration/messages'
+import type { TenderPatch } from '../../domain/value-objects/tender-patch'
+import { APP_ID } from '../../shared/constants/app'
 
 export type { TenderPatch }
 
@@ -31,7 +30,19 @@ function hydrate() {
   }
 }
 
+// SDK storage has no change event. Another tab can save edits in the same workspace, and a sign-out or a
+// workspace switch in another tab clears them, so the copy is read again whenever this tab is shown.
+let watching = false
+function watchVisibility() {
+  if (watching || typeof document === 'undefined') return
+  watching = true
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') resetTenderEdits()
+  })
+}
+
 function ensure() {
+  watchVisibility()
   if (!hydrated) hydrate()
 }
 
@@ -39,7 +50,7 @@ function notify() {
   listeners.forEach((listener) => listener())
 }
 
-/** Drops the in-memory copy so the next read follows storage. Tests call this after clearing storage. */
+/** Reads storage again and tells subscribers. Runs when the tab is shown; tests call it after clearing storage. */
 export function resetTenderEdits(): void {
   hydrated = false
   ensure()
@@ -74,18 +85,16 @@ export function patchTender(id: string, patch: TenderPatch): void {
   notify()
 }
 
-export function useTenderPatches(): Patches {
-  const [current, setCurrent] = useState<Patches>(() => {
-    ensure()
-    return patches
-  })
-  useEffect(() => {
-    const sync = () => setCurrent(patches)
-    listeners.add(sync)
-    sync()
-    return () => {
-      listeners.delete(sync)
-    }
-  }, [])
-  return current
+/** Every tender's stored patch. The object is replaced on each change, so it can be a snapshot. */
+export function readPatches(): Readonly<Patches> {
+  ensure()
+  return patches
+}
+
+/** Calls `listener` after every list or patch write. Returns the unsubscribe. */
+export function subscribePatches(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
 }

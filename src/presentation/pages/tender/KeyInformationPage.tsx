@@ -10,14 +10,14 @@ import {
   SecondaryButton,
   Select,
   TextInput,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listKtiFields, planKtiNotApplicable, planKtiOutcome, planKtiReextract, planKtiValue } from '../../../application/tender'
-import type { KtiField, KtiGroup, KtiOutcome } from '../../../types/tender'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useActorName } from '../../../hooks/useActor'
-import { APP_ID } from '../../../i18n'
+} from '../../components/ui'
+import { listKtiFields, planKtiNotApplicable, planKtiOutcome, planKtiReextract, planKtiValue } from '../../../application/use-cases/tender'
+import type { KtiField, KtiGroup, KtiOutcome } from '../../../domain/entities/tender'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useActorName } from '../../../shared/hooks/useActor'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository } from '../../features/tender/services'
 
 const GROUPS: KtiGroup[] = [
   'Submission mechanics',
@@ -29,6 +29,7 @@ const GROUPS: KtiGroup[] = [
 ]
 
 export default function KeyInformationPage() {
+  const tenderRepository = useTenderRepository()
   useRouteTemplate('/t/:slug/tenders/:tenderId/key-information')
   const t = useT(APP_ID)
   const [fields, setFields] = useEditableList('key-information', () => listKtiFields(tenderRepository))

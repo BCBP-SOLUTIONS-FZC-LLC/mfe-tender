@@ -8,16 +8,16 @@ import {
   LoadFailed,
   PermissionState,
   RestrictionBadge,
-} from '../../components/tender/ui'
+} from '../../presentation/components/ui'
 import { formatNumber } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
-import { APP_ID } from '../../i18n'
-import { useTenderDetail } from '../../hooks/useTenderData'
+import { APP_ID } from '../../shared/constants/app'
+import { useTenderDetail } from '../../presentation/features/tender/useTenderData'
 
 function tabClass({ isActive }: { isActive: boolean }) {
   return `whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium no-underline transition-colors ${
     isActive
-      ? 'bg-aura-primary-soft text-aura-primary'
+      ? 'bg-aura-primary-soft text-[color:var(--aura-primary-on-soft)]'
       : 'text-aura-muted hover:bg-aura-hover hover:text-aura-text'
   }`
 }

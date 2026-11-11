@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
-import { Badge, EmptyState, PageHeader, formatWhen } from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listActivity } from '../../../application/tender'
-import { useReadFixture } from '../../../hooks/useTenderData'
-import { APP_ID } from '../../../i18n'
+import { Badge, EmptyState, PageHeader, formatWhen } from '../../components/ui'
+import { listActivity } from '../../../application/use-cases/tender'
+import { useReadFixture } from '../../features/tender/useTenderData'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository } from '../../features/tender/services'
 
 const FILTERS = ['All', 'Human', 'Automation', 'Uploads', 'Decisions', 'Approvals', 'AI Generation'] as const
 
 export default function ActivityPage() {
+  const tenderRepository = useTenderRepository()
   useRouteTemplate('/t/:slug/tenders/:tenderId/activity')
   const t = useT(APP_ID)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
@@ -61,7 +62,7 @@ export default function ActivityPage() {
             onClick={() => setFilter(item)}
             className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium ${
               filter === item
-                ? 'bg-aura-primary-soft text-aura-primary'
+                ? 'bg-aura-primary-soft text-[color:var(--aura-primary-on-soft)]'
                 : 'bg-aura-hover text-aura-muted hover:text-aura-text'
             }`}
           >

@@ -1,0 +1,7 @@
+{
+  "__screen__.title": "__Title__",
+  "__screen__.subtitle": "One sentence on what this screen is for.",
+  "__screen__.emptyTitle": "Nothing here yet",
+  "__screen__.emptyMessage": "No __Title__ items for this tender.",
+  "__screen__.action": "Action label"
+}

@@ -134,6 +134,24 @@ describe(`mfe-tender smoke (${mode}, ${baseUrl})`, () => {
       expect(r.text, where(r)).not.toMatch(APP_ROOT)
       if (image) expect(r.status, where(r)).toBe(404)
     })
+
+    // The platform's SPA rule (spa-rewrite.js), as mfe-dashboard's smoke gate: pass-through prefixes,
+    // dotfiles and a missing static file are 404; a route whose last segment has a dot is still a route.
+    it.each(['/config/missing.json', '/remotes/missing', '/api/v1/missing', '/otel/v1/metrics', '/csp-report', '/.env', '/.git/config', '/missing.css'])(
+      '%s is 404, not index.html (SPA rule)',
+      async (path) => {
+        const r = await get(path)
+        expect(r.text, where(r)).not.toMatch(APP_ROOT)
+        if (image) expect(r.status, where(r)).toBe(404)
+        else expect(r.status, where(r)).toBeGreaterThanOrEqual(400)
+      },
+    )
+
+    it('a route whose last segment has a dot is index.html (SPA rule)', async () => {
+      const r = await get('/tenders/ref.2026')
+      expect(r.status, where(r)).toBe(200)
+      expect(r.text, where(r)).toMatch(APP_ROOT)
+    })
   })
 
   describe('remoteEntry.js', () => {
@@ -144,6 +162,7 @@ describe(`mfe-tender smoke (${mode}, ${baseUrl})`, () => {
       expect(r.text.startsWith(CONTAINER), where(r, `starts with ${CONTAINER}`)).toBe(true)
       expectNoCache(r)
       expect(r.headers.get('access-control-allow-origin'), where(r, 'Access-Control-Allow-Origin')).toBe('*')
+      if (image) expect(r.headers.get('cross-origin-resource-policy'), where(r, 'Cross-Origin-Resource-Policy')).toBe('cross-origin')
       expect(r.headers.get('x-content-type-options'), where(r, 'X-Content-Type-Options')).toBe('nosniff')
       const map = await get('/remoteEntry.js.map')
       expect(map.status, where(map)).toBeGreaterThanOrEqual(400)
@@ -170,8 +189,11 @@ describe(`mfe-tender smoke (${mode}, ${baseUrl})`, () => {
       const manifest = await get('/remote-manifest-entry.json')
       expect(manifest.status, where(manifest)).toBe(200)
       expect(contentType(manifest), where(manifest, 'Content-Type')).toMatch(JSON_TYPE)
-      const integrity = (json(manifest) as { tenders?: { integrity?: string } }).tenders?.integrity
+      const tenders = (json(manifest) as { tenders?: { integrity?: string; ownerDomain?: string } }).tenders
+      const integrity = tenders?.integrity
       expect(integrity, where(manifest, 'tenders.integrity')).toMatch(/^sha384-/)
+      // The owning domain the SDK prefixes this remote's metrics with (tender_management_tenders_*).
+      expect(tenders?.ownerDomain, where(manifest, 'tenders.ownerDomain')).toBe('tender_management')
       const entry = await get('/remoteEntry.js')
       const digest = createHash('sha384').update(entry.body).digest('base64')
       expect(`sha384-${digest}`, where(entry, 'integrity')).toBe(integrity)

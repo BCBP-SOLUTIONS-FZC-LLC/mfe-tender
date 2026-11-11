@@ -1,41 +1,50 @@
-import { getIdentity, initializeCore } from '@bcbp-solutions-fzc-llc/frontend-sdk/core'
-import { loadRuntimeConfig, setRuntimeConfig, tryGetConfig } from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
+import { initializeCore } from '@bcbp-solutions-fzc-llc/frontend-sdk/core'
+import { loadRuntimeConfig, setRuntimeConfig, tryGetConfig, type RuntimeConfig } from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
 import { getLogger } from '@bcbp-solutions-fzc-llc/frontend-sdk/logging'
-import { APP_ID } from '../../i18n'
+import { APP_ID } from '../../shared/constants/app'
 
-/** The standalone page's identity (registry vocabulary), set as web-shell sets its own. */
-export const STANDALONE_IDENTITY = {
-  serviceName: 'mfe-tender',
-  domain: 'portal',
-  environment: import.meta.env.PLATFORM_ENVIRONMENT ?? 'local',
-  buildVersion: import.meta.env.BUILD_VERSION,
+/**
+ * The environment when /config/runtime.json does not name one (or cannot be loaded): local on the dev
+ * server, prod in a build. Each deployed runtime.json names its own environment (SDK 1.0.0-alpha.6), so
+ * one build serves every environment; nothing environment-specific is compiled in.
+ */
+export const FALLBACK_ENVIRONMENT = import.meta.env.DEV ? 'local' : 'prod'
+
+/** The standalone page's identity (registry vocabulary) in `environment`, as web-shell sets its own. */
+export function standaloneIdentity(environment: string) {
+  return { serviceName: 'mfe-tender', domain: 'portal', environment, buildVersion: import.meta.env.BUILD_VERSION }
 }
-
-/** Where the SDK logger already writes to the console before logging starts. */
-const CONSOLE_LOGGING_ENVIRONMENTS = new Set(['local', 'dev', 'test'])
 
 /** How long the standalone page waits for /config/runtime.json before rendering without it. */
 export const RUNTIME_CONFIG_TIMEOUT_MS = 5000
 
 /**
- * The standalone page only (main.tsx): with no shell, this page is the host page, so it sets the page
- * identity and the runtime config itself, as web-shell's bootstrap does (SDK 1.0.0-alpha.5). The config
- * gives `auth.signInUrl`, where defaultLogout sends the user, per environment. A missing or invalid
- * /config/runtime.json is logged and the page still renders, with logout falling back to the
- * build-time PUBLIC_APP1_URL. Never rejects, so the page always renders. Inside web-shell this never
- * runs: the shell owns both.
+ * The standalone page only (main.tsx): with no shell, this page is the host page, so it does what
+ * web-shell's bootstrap does, in the SDK's order (1.0.0-alpha.6): load /config/runtime.json, set the
+ * page identity with the file's `environment` (else FALLBACK_ENVIRONMENT), then set the config. The SDK
+ * refuses a config whose environment differs from the identity, so the identity must come second.
+ * The config gives `auth.signInUrl`, where defaultLogout sends the user. A missing or invalid file is
+ * a `warn` through the SDK logger, which writes warnings to the console while logging is off in every
+ * environment (this page never starts logging); the page still renders, and logout falls back to the
+ * page root (no auth.signInUrl). Never rejects. Inside web-shell this never runs: the shell owns both.
  */
 export async function startStandalone(): Promise<void> {
+  let config: RuntimeConfig | undefined = tryGetConfig()
+  let failure: unknown
+  if (!config) {
+    try {
+      config = await loadRuntimeConfig({ timeoutMs: RUNTIME_CONFIG_TIMEOUT_MS })
+    } catch (error) {
+      failure = error
+    }
+  }
   try {
-    initializeCore(STANDALONE_IDENTITY)
-    if (tryGetConfig()) return
-    setRuntimeConfig(await loadRuntimeConfig({ timeoutMs: RUNTIME_CONFIG_TIMEOUT_MS }))
+    initializeCore(standaloneIdentity(config?.environment ?? FALLBACK_ENVIRONMENT))
+    if (config && !tryGetConfig()) setRuntimeConfig(config)
   } catch (error) {
-    const message = 'runtime config unavailable; logout uses the build-time sign-in URL'
-    getLogger({ mfe: APP_ID }).warn(message, { error })
-    // The standalone page never starts SDK logging (it has no collector), and before that the SDK
-    // logger is a no-op outside local, dev and test. Without this, a missing or invalid
-    // /config/runtime.json in staging or prod would leave no trace at all.
-    if (!CONSOLE_LOGGING_ENVIRONMENTS.has(getIdentity()?.environment ?? 'local')) console.warn(`[tenders] ${message}`, error)
+    failure = error
+  }
+  if (failure !== undefined) {
+    getLogger({ mfe: APP_ID }).warn('runtime config unavailable; logout returns to the page root', { error: failure })
   }
 }

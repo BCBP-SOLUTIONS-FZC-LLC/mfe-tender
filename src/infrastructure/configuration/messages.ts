@@ -1,6 +1,7 @@
 // This remote's message namespace for the SDK's i18n (`useT(APP_ID)`). English is the only catalog
 // so far; t() falls back to it, then to the key, for any other locale the shell negotiates.
 import { registerNamespace } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
+import { APP_ID } from '../../shared/constants/app'
 import shell from './locales/en.json'
 import access from './locales/en/access.json'
 import activity from './locales/en/activity.json'
@@ -19,8 +20,7 @@ import submission from './locales/en/submission.json'
 import ui from './locales/en/ui.json'
 import workspace from './locales/en/workspace.json'
 
-/** The remote's name: its i18n namespace, its storage app id and its MFE label. */
-export const APP_ID = 'tenders'
+export { APP_ID }
 
 /** Every English message: the shell chrome in locales/en.json, each screen's in locales/en/<screen>.json. */
 export const EN_MESSAGES: Record<string, string> = {

@@ -3,29 +3,31 @@ graph TD
         main["bootstrap/main.tsx\nstandalone entry"]
         stand["bootstrap/standalone.ts\nidentity and runtime config"]
         remoteEntry["bootstrap/remote.ts\nempty; the shell never loads it"]
-        routes["routes.tsx\nembedded or standalone router"]
+        routes["routes/index.tsx\nmounts TenderServicesProvider"]
         layouts["layouts/\nchrome and workspace"]
-        comp["composition.ts\nfixture repository"]
+        comp["composition.ts\nrepository and telemetry adapters"]
     end
 
     subgraph presentation["presentation/"]
         pages["pages/\nC1–C8 and C12–C17"]
+        features["features/tender/\nservices context, data and access hooks"]
+        components["components/\nUI until platform-design-system"]
     end
 
     subgraph application["application/"]
-        usecases["tender/commands, queries"]
+        usecases["commands/, queries/, use-cases/"]
     end
 
     subgraph domain["domain/"]
-        dom["model, rules, TenderRepository"]
+        dom["model, rules, events,\nTenderRepository, TenderTelemetry"]
     end
 
     subgraph infrastructure["infrastructure/"]
-        infra["fixture adapter, storage,\ncatalog, metrics"]
+        infra["fixture adapter and samples,\nstorage, catalog, metrics"]
     end
 
-    subgraph localui["until platform-design-system"]
-        ui["components/, hooks/, theme/, lib/"]
+    subgraph shared["shared/"]
+        sh["constants/, utilities/,\nhooks/, ui/theme/"]
     end
 
     subgraph sdk["frontend-sdk, shared from the shell"]
@@ -41,14 +43,18 @@ graph TD
     stand --> sdkmods
     routes --> layouts
     routes --> pages
+    routes --> comp
     layouts --> pages
-    pages --> comp
+    pages --> features
     pages --> usecases
-    pages --> ui
+    pages --> components
+    pages --> sh
     pages --> sdkmods
-    hooks["hooks/"] --> comp
+    features --> usecases
+    features -. types .-> dom
     comp --> infra
     usecases --> dom
     infra -. types .-> dom
+    infra --> sh
     infra --> sdkmods
-    ui --> sdkmods
+    components --> sdkmods

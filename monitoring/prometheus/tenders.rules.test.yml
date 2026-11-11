@@ -1,0 +1,123 @@
+# promtool unit tests for tenders.rules.yml (npm run rules-check).
+rule_files:
+  - tenders.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 10% of loads fail at 5 loads a minute: both burn windows exceed 14.4×, the fast alert pages.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success"}'
+        values: '0+4.5x90'
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="error"}'
+        values: '0+0.5x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderLoadErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              domain: tender_management
+              service: tenders
+              environment: prod
+            exp_annotations:
+              summary: "Tender screens are failing to load fast enough to exhaust the monthly error budget"
+              description: "Over 7.2% of tender data loads in prod failed in both the last hour and the last 5 minutes."
+              runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloaderrorbudgetburnfast"
+
+  # Healthy (0.1% errors): nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success"}'
+        values: '0+9.99x400'
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="error"}'
+        values: '0+0.01x400'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderLoadErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 390m
+        alertname: TenderLoadErrorBudgetBurnSlow
+        exp_alerts: []
+
+  # A quiet environment (one load every 5 minutes, half failing) is below the traffic guard.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="dev",resource="intake",outcome="success"}'
+        values: '0+0.1x90'
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="dev",resource="intake",outcome="error"}'
+        values: '0+0.1x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderLoadErrorBudgetBurnFast
+        exp_alerts: []
+
+  # 4% of loads fail for 7 hours: below the fast threshold (7.2%), above the slow one (3%).
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_detail",outcome="success"}'
+        values: '0+9.6x450'
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_detail",outcome="error"}'
+        values: '0+0.4x450'
+    alert_rule_test:
+      - eval_time: 420m
+        alertname: TenderLoadErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 420m
+        alertname: TenderLoadErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: tender_management
+              service: tenders
+              environment: prod
+            exp_annotations:
+              summary: "Tender screens are failing to load faster than the error budget allows"
+              description: "Over 3% of tender data loads in prod failed in both the last 6 hours and the last 30 minutes."
+              runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloaderrorbudgetburnslow"
+
+  # 1 in 4 successful loads takes over 2 s: the latency alert warns; the recording rule agrees.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_loads_total{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success"}'
+        values: '0+4x120'
+      - series: 'tender_management_tenders_load_duration_seconds_bucket{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success",le="2"}'
+        values: '0+3x120'
+      - series: 'tender_management_tenders_load_duration_seconds_bucket{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success",le="+Inf"}'
+        values: '0+4x120'
+      - series: 'tender_management_tenders_load_duration_seconds_count{domain="tender_management",service="tenders",environment="prod",resource="tender_list",outcome="success"}'
+        values: '0+4x120'
+    promql_expr_test:
+      - expr: tender_management_tenders:load_slow_ratio:rate1h
+        eval_time: 90m
+        exp_samples:
+          - labels: 'tender_management_tenders:load_slow_ratio:rate1h{domain="tender_management",service="tenders",environment="prod"}'
+            value: 0.25
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TenderLoadsSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: tender_management
+              service: tenders
+              environment: prod
+            exp_annotations:
+              summary: "Tender screens are loading slowly"
+              description: "Over 10% of successful tender data loads in prod took longer than 2 s over the last hour."
+              runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloadsslow"
+
+  # The action failure ratio is per action; 1 refusal in 4 attempts is 25%.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_actions_total{domain="tender_management",service="tenders",environment="prod",action="intake_reject",outcome="success"}'
+        values: '0+3x90'
+      - series: 'tender_management_tenders_actions_total{domain="tender_management",service="tenders",environment="prod",action="intake_reject",outcome="failure"}'
+        values: '0+1x90'
+    promql_expr_test:
+      - expr: tender_management_tenders:action_failure_ratio:rate1h
+        eval_time: 80m
+        exp_samples:
+          - labels: 'tender_management_tenders:action_failure_ratio:rate1h{domain="tender_management",service="tenders",environment="prod",action="intake_reject"}'
+            value: 0.25

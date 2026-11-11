@@ -14,16 +14,18 @@ import {
   StageProgressGraph,
   TextArea,
   TextInput,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listStages, planStageOverride } from '../../../application/tender'
-import { APP_ID } from '../../../i18n'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import { recordAction } from '../../../metrics'
+} from '../../components/ui'
+import { listStages, planStageOverride, planWorkflowStart } from '../../../application/use-cases/tender'
+import type { StageWorkflow } from '../../../domain/entities/tender'
+import { APP_ID } from '../../../shared/constants/app'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function StagesPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/stages')
   const t = useT(APP_ID)
   const [stages, setStages] = useEditableList('stages', () => listStages(tenderRepository))
@@ -38,6 +40,24 @@ export default function StagesPage() {
   const [overrideReason, setOverrideReason] = useDraft('stage.overrideReason', '')
   const [message, setMessage] = useState<string | null>(null)
   const selected = stages.find((s) => s.id === selectedId)
+
+  // Workflow states come from the workflow engine as English codes; known ones are translated, others shown as sent.
+  function instanceStateLabel(value: StageWorkflow['workflowInstanceState']): string {
+    if (value === 'Running') return t('stages.instanceRunning')
+    if (value === 'Complete') return t('stages.instanceComplete')
+    if (value === 'Pending') return t('stages.instancePending')
+    if (value === 'Waiting') return t('stages.instanceWaiting')
+    return value
+  }
+
+  function workflowLabel(value: string): string {
+    if (value === 'Government Tender Review V5') return t('stages.workflowGovernment')
+    if (value === 'Commercial Fast-Track V2') return t('stages.workflowCommercial')
+    if (value === 'Technical Deep Dive V3') return t('stages.workflowTechnical')
+    return value
+  }
+
+  const defaultSteps = [t('stages.stepLegal'), t('stages.stepCommercial'), t('stages.stepTechnical'), t('stages.stepExecutive')]
 
   return (
     <div className="space-y-4">
@@ -70,7 +90,7 @@ export default function StagesPage() {
               <td className="px-2 py-3 font-medium">{stage.stageName}</td>
               <td className="px-2 py-3">
                 <Badge tone={stage.stageState === 'Complete' ? 'green' : stage.stageState === 'In progress' ? 'blue' : 'neutral'}>
-                  {stage.workflowInstanceState}
+                  {instanceStateLabel(stage.workflowInstanceState)}
                 </Badge>
               </td>
               <td className="px-2 py-3">
@@ -100,24 +120,20 @@ export default function StagesPage() {
             </Field>
             <UpdateOnly>
             <div className="mt-3 flex flex-wrap gap-2">
-              <SecondaryButton onClick={() => setMessage(t('stages.previewMessage', { workflow }))}>
+              <SecondaryButton onClick={() => setMessage(t('stages.previewMessage', { workflow: workflowLabel(workflow) }))}>
                 {t('stages.previewSteps')}
               </SecondaryButton>
               <PrimaryButton
                 onClick={() => {
-                  setStages((prev) =>
-                    prev.map((s) =>
-                      s.id === selected.id
-                        ? {
-                            ...s,
-                            workflowBinding: workflow,
-                            stageState: 'In progress',
-                            workflowInstanceState: 'Running',
-                          }
-                        : s,
-                    ),
-                  )
-                  setMessage(t('stages.startedMessage', { workflow, stage: selected.stageName }))
+                  const start = planWorkflowStart(selected, workflow)
+                  if (!start.ok) {
+                    recordAction('stage_workflow_start', 'failure')
+                    setMessage(t('stages.stageClosed', { stage: selected.stageName }))
+                    return
+                  }
+                  recordAction('stage_workflow_start', 'success')
+                  setStages((prev) => prev.map((s) => (s.id === selected.id ? { ...s, ...start.patch } : s)))
+                  setMessage(t('stages.startedMessage', { workflow: workflowLabel(workflow), stage: selected.stageName }))
                 }}
               >
                 {t('stages.startWorkflow')}
@@ -125,7 +141,7 @@ export default function StagesPage() {
             </div>
             </UpdateOnly>
             <ol className="mt-4 m-0 list-decimal space-y-1 ps-5 text-sm">
-              {(selected.steps ?? ['Legal Review', 'Commercial Review', 'Technical Approval', 'Executive Signoff']).map(
+              {(selected.steps ?? defaultSteps).map(
                 (step) => (
                   <li key={step}>{step}</li>
                 ),

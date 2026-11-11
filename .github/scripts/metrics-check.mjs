@@ -11,7 +11,7 @@
 // - metrics missing from docs/observability.md § Metric inventory.
 //
 // The names are `<ownerDomain>_<APP_ID>_*`. That identity is the shell manifest's, read from
-// docs/observability.md (`domain`) and src/infrastructure/configuration/messages.ts (`APP_ID`),
+// docs/observability.md (`domain`) and src/shared/constants/app.ts (`APP_ID`),
 // not the standalone page identity (portal / mfe-tender), which records none of these.
 // validate-metrics.yml still runs platform-gincommon's metricslint on the rendered inventory.
 //
@@ -111,7 +111,7 @@ export function inventoryNames(markdown) {
 }
 
 /**
- * This remote's metric identity: `APP_ID` from messages.ts and the `domain` row of
+ * This remote's metric identity: `APP_ID` from src/shared/constants/app.ts and the `domain` row of
  * docs/observability.md. One source each, so the check cannot drift from the catalog and the doc.
  */
 export function remoteIdentity(messagesSource, observability) {
@@ -148,7 +148,7 @@ function walk(dir) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.cwd()
   const identity = remoteIdentity(
-    readFileSync(join(root, 'src/infrastructure/configuration/messages.ts'), 'utf8'),
+    readFileSync(join(root, 'src/shared/constants/app.ts'), 'utf8'),
     readFileSync(join(root, 'docs/observability.md'), 'utf8'),
   )
   useIdentity(identity)

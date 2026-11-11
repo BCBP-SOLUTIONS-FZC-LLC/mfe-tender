@@ -7,9 +7,9 @@ import '@fontsource-variable/geist'
 import '@fontsource-variable/inter'
 import { MFEErrorBoundary } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import App from '../../App'
-import { APP_ID } from '../../i18n'
+import { APP_ID } from '../../shared/constants/app'
 import { startStandalone } from './standalone'
-import { readStoredAppTheme, showAppTheme } from '../../theme/themeMode'
+import { readStoredAppTheme, showAppTheme } from '../../shared/ui/theme/themeMode'
 
 showAppTheme(readStoredAppTheme())
 

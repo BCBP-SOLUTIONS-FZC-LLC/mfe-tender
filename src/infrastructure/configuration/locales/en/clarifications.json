@@ -26,5 +26,14 @@
   "clarifications.accept": "Accept",
   "clarifications.followUpQuestion": "Follow-up: {question}",
   "clarifications.followUpOpened": "Opened follow-up round {round} as {id}.",
-  "clarifications.followUpRound": "Follow-up round"
+  "clarifications.followUpRound": "Follow-up round",
+  "clarifications.acceptNeedsResponse": "Record the client's response before accepting it.",
+  "clarifications.statusDraft": "Draft",
+  "clarifications.statusIssued": "Issued",
+  "clarifications.statusSent": "Sent",
+  "clarifications.statusPending": "Pending",
+  "clarifications.statusResponded": "Responded",
+  "clarifications.statusAnswered": "Answered",
+  "clarifications.statusAccepted": "Accepted",
+  "clarifications.statusFollowUp": "Follow-up"
 }

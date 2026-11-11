@@ -2,9 +2,9 @@
 
 This document describes the internal structure, dependency direction, browser flows, data, caching, observability, security and deployment of `mfe-tender`.
 
-`mfe-tender` is a **private Rsbuild application** (`github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`, Node.js 26 in CI, React 19.3) built on the platform SDK (`@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.5`). The npm package name is `mfe-tender` and `"private": true`. Nothing installs it. What ships is a static bundle: a Module Federation remote (`tenders`, container `__platform_mfe_tenders`, expose `./App`) and a standalone page for opening the same screens without the shell. The production process is nginx on port **8080**, uid **101**. There is no API server, database, or message bus in this repository. Tender rows are fixtures until a tenders API exists.
+`mfe-tender` is a **private Rsbuild application** (`github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`, Node.js 26 in CI, React 19.3) built on the platform SDK (`@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6`). The npm package name is `mfe-tender` and `"private": true`. Nothing installs it. What ships is a static bundle: a Module Federation remote (`tenders`, container `__platform_mfe_tenders`, expose `./App`) and a standalone page for opening the same screens without the shell. The production process is nginx on port **8080**, uid **101**. There is no API server, database, or message bus in this repository. Tender rows are fixtures until a tenders API exists.
 
-Nothing is tagged yet. `package.json` `version` is `0.0.0`. Image tags, the SemVer contract, and how to cut a release are in [VERSIONING.md](./VERSIONING.md).
+Nothing is tagged yet. `package.json` `version` is `0.0.0`. Image tags, the SemVer contract, and how to cut a release are in [VERSIONING.md](./VERSIONING.md). The contract, rules, flows and open items are in detail in the [LLD](docs/lld/mfe-tender-lld.md); the decisions are in the [ADRs](docs/adr/README.md).
 
 | This remote owns | Lives elsewhere |
 |---|---|
@@ -12,11 +12,11 @@ Nothing is tagged yet. `package.json` `version` is `0.0.0`. Image tags, the SemV
 | Domain rules and the `TenderRepository` port | A tenders API. The fixture adapter is the implementation until one exists |
 | Tier 3 metrics `tender_management_tenders_*` | Tier 1 browser metrics and the `/otel` export (the SDK, started by the shell) |
 | `GET /healthz`, `remoteEntry.js`, and the standalone document | Cluster rollout, and the shell's `/remotes/manifest.json`. A tag publishes an image. It does not deploy |
-| Optional `userLabel` and `onLogout` on `./App` | The shell value (`useCurrentUser`, `useSignOut`). Logout without `onLogout` goes to `auth.signInUrl`, else `PUBLIC_APP1_URL` |
+| Optional `userLabel` and `onLogout` on `./App` | The shell value (`useCurrentUser`, `useSignOut`). Logout without `onLogout` goes to `auth.signInUrl` from `/config/runtime.json`, else the page root |
 
 Drafting screens C9–C11 are another remote. This one links away; it does not render them.
 
-Only `PUBLIC_APP1_URL`, `PLATFORM_ENVIRONMENT` and `BUILD_VERSION` are compiled into the standalone bundle. Everything else the page needs from an environment is `/config/runtime.json`. Inside the shell, the shell has already loaded that file and this remote does not.
+Only `BUILD_VERSION` is compiled into the standalone bundle (build once, deploy everywhere). Everything the page needs from an environment, including its `environment` and `auth.signInUrl`, is `/config/runtime.json`. Inside the shell, the shell has already loaded that file and this remote does not.
 
 ---
 
@@ -32,29 +32,31 @@ graph TD
         main["bootstrap/main.tsx\nstandalone entry"]
         stand["bootstrap/standalone.ts\nidentity and runtime config"]
         remoteEntry["bootstrap/remote.ts\nempty; the shell never loads it"]
-        routes["routes.tsx\nembedded or standalone router"]
+        routes["routes/index.tsx\nmounts TenderServicesProvider"]
         layouts["layouts/\nchrome and workspace"]
-        comp["composition.ts\nfixture repository"]
+        comp["composition.ts\nrepository and telemetry adapters"]
     end
 
     subgraph presentation["presentation/"]
         pages["pages/\nC1–C8 and C12–C17"]
+        features["features/tender/\nservices context, data and access hooks"]
+        components["components/\nUI until platform-design-system"]
     end
 
     subgraph application["application/"]
-        usecases["tender/commands, queries"]
+        usecases["commands/, queries/, use-cases/"]
     end
 
     subgraph domain["domain/"]
-        dom["model, rules, TenderRepository"]
+        dom["model, rules, events,\nTenderRepository, TenderTelemetry"]
     end
 
     subgraph infrastructure["infrastructure/"]
-        infra["fixture adapter, storage,\ncatalog, metrics"]
+        infra["fixture adapter and samples,\nstorage, catalog, metrics"]
     end
 
-    subgraph localui["until platform-design-system"]
-        ui["components/, hooks/, theme/, lib/"]
+    subgraph shared["shared/"]
+        sh["constants/, utilities/,\nhooks/, ui/theme/"]
     end
 
     subgraph sdk["frontend-sdk, shared from the shell"]
@@ -70,26 +72,30 @@ graph TD
     stand --> sdkmods
     routes --> layouts
     routes --> pages
+    routes --> comp
     layouts --> pages
-    pages --> comp
+    pages --> features
     pages --> usecases
-    pages --> ui
+    pages --> components
+    pages --> sh
     pages --> sdkmods
-    hooks["hooks/"] --> comp
+    features --> usecases
+    features -. types .-> dom
     comp --> infra
     usecases --> dom
     infra -. types .-> dom
+    infra --> sh
     infra --> sdkmods
-    ui --> sdkmods
+    components --> sdkmods
 ```
 
-**Direction:** domain and application stay free of React and the browser. Application reaches infrastructure only through the `TenderRepository` injected in `app/composition.ts`. Infrastructure never imports presentation, application or `app/`.
+**Direction:** domain and application stay free of React and the browser. Application reaches infrastructure only through the `TenderRepository` port it is passed. Infrastructure never imports presentation, application or `app/`, and has no React.
 
-Pages and hooks still import the SDK and the composition root directly. web-shell's pages do not: they receive use cases as props. Those edges are declared in `.dependency-cruiser.cjs`, so a new one has to be added on purpose. ESLint stops pages importing `infrastructure/` and using `fetch`, storage or navigation themselves.
+Presentation never imports `app/providers/composition.ts` or `infrastructure/`. `app/routes/index.tsx` mounts `TenderServicesProvider` (`presentation/features/tender/services.tsx`) with the composition root's adapters. Pages and hooks read them with `useTenderRepository()` and `useTenderTelemetry()`, and pass the repository to the use cases. `useTenderPatches()` subscribes to saved edits through the port (`useSyncExternalStore`). ESLint and `.dependency-cruiser.cjs` both refuse a page that imports `app/providers/composition.ts`. ESLint also stops pages using `fetch`, storage or navigation themselves.
 
 The SDK is imported through public subpaths only. `@bcbp-solutions-fzc-llc/eslint-plugin` fails a root or deep import, and `npm run lint` runs in `validate-quality`.
 
-`src/components/`, `src/hooks/`, `src/theme/` and `src/lib/` stay until `platform-design-system` exists (ADR 0003). `src/i18n.ts`, `src/metrics.ts` and `src/data/tenderEdits.ts` re-export infrastructure so older imports keep working.
+Every file under `src/` except `App.tsx` (the federation expose), `index.css` and `env.d.ts` is in one of the constitution's folders. `presentation/components/` holds the UI until `platform-design-system` exists (ADR 0003). `shared/` holds no tender rules: `constants/` (`APP_ID`), `utilities/` (calendar dates), `hooks/` (`useDraft`, `useActorName`) and `ui/theme/`. See ADR 0005.
 
 ---
 
@@ -102,66 +108,71 @@ Arrows are TypeScript imports under `src/`. Dashed arrows are type-only.
 ```mermaid
 graph LR
     expose(["src/App.tsx"])
-    routes(["app/routes.tsx"])
+    routes(["app/routes/index.tsx"])
     layouts(["app/layouts"])
-    comp(["app/composition.ts"])
+    comp(["app/providers/composition.ts"])
     stand(["app/bootstrap/standalone.ts"])
     pages(["presentation/pages"])
-    hooks(["hooks/"])
-    ui(["components/, theme/, lib/"])
-    appn(["application/tender"])
-    domain(["domain/tender"])
+    features(["presentation/features"])
+    ui(["presentation/components"])
+    shared(["shared/hooks, shared/ui"])
+    kernel(["shared/constants, shared/utilities"])
+    appn(["application/"])
+    domain(["domain/"])
     infra(["infrastructure/"])
-    facades(["src/i18n.ts, src/metrics.ts,\nsrc/data/tenderEdits.ts"])
     sdk(["frontend-sdk subpaths"])
 
     expose --> routes
     routes --> layouts
     routes --> pages
+    routes --> features
+    routes --> comp
     routes --> sdk
-    layouts --> hooks
+    layouts --> features
     layouts --> ui
+    layouts --> shared
     layouts --> sdk
-    pages --> comp
     pages --> appn
-    pages --> hooks
+    pages --> features
     pages --> ui
+    pages --> shared
     pages --> sdk
-    hooks --> comp
-    hooks --> appn
-    hooks --> facades
-    hooks --> sdk
+    features --> appn
+    features -. types .-> domain
+    features --> sdk
+    ui --> shared
+    ui --> sdk
+    shared --> kernel
     comp --> infra
     comp -. types .-> domain
     appn --> domain
     infra --> domain
+    infra --> kernel
     infra --> sdk
-    facades --> infra
-    ui --> facades
-    ui --> sdk
     stand --> sdk
 ```
 
-`src/App.tsx` only re-exports `app/routes.tsx`. The shell loads that file as `./App`. `bootstrap/remote.ts` is an empty module so Rsbuild has an entry; the shell never imports it.
+`src/App.tsx` only re-exports `app/routes/index.tsx`. The shell loads that file as `./App`. `bootstrap/remote.ts` is an empty module so Rsbuild has an entry; the shell never imports it.
 
 | Module | May import |
 |---|---|
-| `domain/tender` | Nothing in this remote. SDK types only, never the SDK runtime |
-| `application/tender` | `domain/`, SDK types, and `/problem` (a use case may test `instanceof`). No React, no browser |
-| `infrastructure/` | `domain/`, `mocks/`, the SDK runtime, React where a store hook needs it. Never presentation, application or `app/` |
-| `mocks/` | `src/types` as types |
-| `src/types`, `src/data`, `src/i18n.ts`, `src/metrics.ts` | Re-exports. `types` from `domain/` as types; the others from `infrastructure/` |
-| `presentation/pages` | Composition, application, components, hooks, facades, `lib/`, `layouts/` as types, React, react-router, SDK `/react` and `/i18n`. Never `infrastructure/` |
-| `hooks/` | Composition, application, `data/`, facades, React, react-router, SDK `/logging`, `/problem`, `/react`, `/storage` |
-| `components/`, `theme/` | Facades, and the SDK subpaths they already use (`/i18n`, `/react`, `/problem`, `/storage`) |
-| `app/layouts`, `app/routes.tsx` | What they render, plus the SDK subpaths for auth, config, i18n and React |
-| `app/composition.ts` | The fixture adapter, and `TenderRepository` as a type. This is the only production module that wires the adapter |
-| `app/bootstrap/standalone.ts` | SDK `/core`, `/config`, `/logging`, and the catalog's `APP_ID` |
+| `domain/` (`entities`, `value-objects`, `repositories`, `events`, `rules`) | Nothing in this remote. SDK types only, never the SDK runtime |
+| `application/` (`commands`, `queries`, `use-cases`) | `domain/`, SDK types, and `/problem` (a use case may test `instanceof`). No React, no browser |
+| `infrastructure/` | `domain/`, `shared/constants` and `shared/utilities`, the SDK runtime. No React. Never presentation, application or `app/` |
+| `shared/constants`, `shared/utilities` | Nothing else in this remote |
+| `shared/hooks`, `shared/ui` | `shared/constants` and `shared/utilities`, React, react-router, SDK `/react` and `/storage`, daisyUI |
+| `presentation/components` | `shared/`, `domain/` as types, React, SDK `/i18n`, `/problem`, `/react` |
+| `presentation/features` | Application, `shared/constants`, `domain/` as types, React, react-router, SDK `/logging`, `/problem`, `/react` |
+| `presentation/pages` | Application, components, features, `shared/`, `domain/` and `layouts/` as types, React, react-router, SDK `/react` and `/i18n`. Never `infrastructure/` or `app/providers/composition.ts` |
+| `app/layouts` | Components, features, `shared/`, plus the SDK subpaths for config, i18n and React |
+| `app/routes/index.tsx` | Layouts, pages, features (the provider), the composition root, and the catalog for its side effect |
+| `app/providers/composition.ts` | The fixture and metrics adapters, and the ports as types. This is the only production module that wires an adapter |
+| `app/bootstrap/standalone.ts` | SDK `/core`, `/config`, `/logging`, and `APP_ID` from `shared/constants/app.ts` |
 | `app/bootstrap/main.tsx` | React, the fonts, the SDK boundary, `App`, the catalog, standalone start-up, the theme |
 | `rsbuild.config.ts` | The platform plugin. `src/` does not import it |
-| Tests | Production modules. `src/tests` is outside the architecture graph |
+| Tests | Production modules. Tests live in `test/`, outside `src/` and the architecture graph |
 
-These rules are enforced twice. `eslint.config.js` gives editor feedback and covers browser globals (`src/tests/unit/layer-rules.test.ts`). `.dependency-cruiser.cjs` declares every component, and `npm run arch-lint` fails an undeclared dependency, a file in no component, a cycle or an unresolvable import (`src/tests/unit/arch-lint.test.ts`).
+These rules are enforced twice. `eslint.config.js` gives editor feedback and covers browser globals (`test/unit/architecture/layer-rules.test.ts`). `.dependency-cruiser.cjs` declares every component, and `npm run arch-lint` fails an undeclared dependency, a file in no component, a cycle or an unresolvable import, plus mfe-dashboard's named rules: SDK storage, metrics or config in presentation, telemetry or server-state libraries anywhere, and `src/` importing `test/` (`test/unit/architecture/arch-lint.test.ts`).
 
 ---
 
@@ -185,16 +196,17 @@ sequenceDiagram
     Browser->>Main: GET / (standalone document)
     Main->>Main: show the stored theme, or light
     Main->>Stand: startStandalone (never rejects)
-    Stand->>SDK: initializeCore (portal / mfe-tender)
     Stand->>SDK: loadRuntimeConfig, 5s
+    Stand->>SDK: initializeCore (portal / mfe-tender, the file's environment, else local in dev / prod in a build)
+    Stand->>SDK: setRuntimeConfig
     alt config missing or invalid
-        Stand->>Stand: warn; logout uses PUBLIC_APP1_URL
+        Stand->>SDK: warn (the SDK logger writes it to the console); logout returns to the page root
     end
     Stand->>App: MFEErrorBoundary + App
     Note over Browser,App: Inside web-shell this file never runs. The shell loads remoteEntry.js and renders ./App.
 ```
 
-Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment` from `PLATFORM_ENVIRONMENT` (the image's default is `prod`). That identity is not the metric owner. Metrics register only when the shell's manifest lists `tenders` with `ownerDomain: tender_management` ([docs/observability.md](docs/observability.md)).
+Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment` from `/config/runtime.json` when the file names one (SDK `1.0.0-alpha.6`), else `local` on the dev server and `prod` in a build. The file is loaded before the identity is set, because the SDK refuses a config whose environment differs from the identity. That identity is not the metric owner. Metrics register only when the shell's manifest lists `tenders` with `ownerDomain: tender_management` ([docs/observability.md](docs/observability.md)).
 
 ---
 
@@ -246,7 +258,7 @@ flowchart LR
     workspace --> drafting
 ```
 
-Commands on those screens go through `application/tender` and the repository. A business rule that refuses an action is a `failure` outcome on the actions counter, not a thrown error the page invents.
+Commands on those screens go through `application/use-cases/tender.ts` and the repository. A business rule that refuses an action is a `failure` outcome on the actions counter, not a thrown error the page invents.
 
 ---
 
@@ -256,12 +268,12 @@ Tokens are never written here. The SDK holds them in memory when the shell has s
 
 | Key | Store | Written by | Purpose |
 |---|---|---|---|
-| `appTheme`, `themeMode` | SDK `storage('tenders')` | `src/theme/themeMode.ts` | Theme id, and `light` or `dark` for Aura themes. Writes are ignored until someone is signed in, so standalone resets on reload |
+| `appTheme`, `themeMode` | SDK `storage('tenders')` | `src/shared/ui/theme/themeMode.ts` | Theme id, and `light` or `dark` for Aura themes. Writes are ignored until someone is signed in, so standalone resets on reload |
 | `tender.lists`, `tender.patches` | SDK `storage('tenders')` | `infrastructure/storage/tender-edits.ts` | Intake decisions, workspace lists, workflow, owner, outcome, withdrawal, restriction. A fixture seeds a list only when nothing is stored |
-| Draft fields | SDK session storage, via `useDraft` | `src/hooks/useDraft.ts` | Free text kept across an SDK sign-in, step-up or reload redirect, then restored once |
+| Draft fields | SDK session storage, via `useDraft` | `src/shared/hooks/useDraft.ts` | Free text kept across an SDK sign-in, step-up or reload redirect, then restored once |
 | Search text | React state | `AppShellLayout` | Not stored |
 
-`src/data/tenderEdits.ts` re-exports the storage module. Pages do not import `infrastructure/`.
+Pages reach the workspace store only through `TenderRepository` (`readRows`, `saveRows`, `savePatch`, `readPatches`, `subscribePatches`). They do not import `infrastructure/`.
 
 ---
 
@@ -278,7 +290,14 @@ classDiagram
         getTender(id)
         listIntake()
         savePatch(id, patch)
+        readPatches()
+        subscribePatches(listener)
         saveRows(key, rows)
+    }
+    class TenderTelemetry {
+        recordAction(action, outcome)
+        recordStepUpRequired(action)
+        loadStarted(resource)
     }
     class TenderDetail {
         id, title, lifecycle
@@ -288,23 +307,28 @@ classDiagram
         fields the screens may change
     }
     class FixtureAdapter {
-        reads src/mocks
+        reads api/tender-fixtures.ts
         writes SDK storage
     }
+    class MetricsAdapter {
+        SDK getServiceMeter
+    }
     TenderRepository <|.. FixtureAdapter
+    TenderTelemetry <|.. MetricsAdapter
     FixtureAdapter --> TenderDetail
     TenderRepository --> TenderPatch
 ```
 
 | Contract | Shape | Owner |
 |---|---|---|
-| `TenderRepository` | List, detail, intake, patches and row collections | `domain/tender/repository.ts` |
-| `TenderDetail` and the row types | The screen model | `domain/tender/model.ts`. `src/types/tender.ts` re-exports it |
-| Rules | What an action may do, and its metric outcome | `domain/tender/rules.ts` |
-| Fixture adapter | `src/mocks/tenders.ts` plus SDK storage for edits | `infrastructure/tender/fixture-repository.ts`, wired only in `app/composition.ts` |
+| `TenderRepository` | List, detail, intake, patches (read, save, subscribe) and row collections | `domain/repositories/tender-repository.ts` |
+| `TenderTelemetry` and the action vocabulary | Tender actions as domain events | `domain/events/tender-events.ts`. `infrastructure/telemetry/metrics.ts` implements it as counters |
+| `TenderDetail` and the row types | The screen model | `domain/entities/tender.ts` |
+| Rules | `plan*`: what an action may do (`{ ok, … }` or `{ ok: false, failure }`), and its metric outcome. "Today" and "now" are inputs | `domain/rules/tender-rules.ts` ([LLD §6.3](docs/lld/mfe-tender-lld.md#63-rules-domainrulestender-rulests)) |
+| Fixture adapter | `infrastructure/api/tender-fixtures.ts` plus SDK storage for edits | `infrastructure/api/fixture-tender-repository.ts`, wired only in `app/providers/composition.ts` |
 | Runtime config | `/config/runtime.json`, validated by the SDK. The image ships no `environment` | Each deployment. Standalone reads it; the shell already has |
 | Remote entry | `remote-manifest-entry.json`: `tenders.entry`, `version`, `integrity` | This build. The shell's manifest copies it and makes `entry` absolute |
-| Catalogue | `en.json` and `en/<screen>.json`, keys prefixed by screen | `infrastructure/configuration`. `src/i18n.ts` re-exports it |
+| Catalogue | `en.json` and `en/<screen>.json`, keys prefixed by screen | `infrastructure/configuration`. `APP_ID` is `shared/constants/app.ts` |
 
 ---
 
@@ -344,19 +368,19 @@ flowchart TD
 
 ## Observability
 
-The shell starts telemetry for the page. This remote adds two Tier 3 counters and nothing else. Names, labels and the inventory: [docs/observability.md](docs/observability.md).
+The shell starts telemetry for the page. This remote adds four Tier 3 metrics: screen loads (the availability and latency SLIs) and workflow usage. Names, labels, the SLOs, the rules and the dashboard (`monitoring/`): [docs/observability.md](docs/observability.md).
 
 > Source: [`docs/architecture/mermaid/observability-stack.mmd`](docs/architecture/mermaid/observability-stack.mmd)
 
 ```mermaid
 graph LR
     subgraph remote["tenders, when the shell has loaded it"]
-        meters["getServiceMeter\ntender_management_tenders_actions_total\ntender_management_tenders_step_up_required_total"]
+        meters["getServiceMeter\ntender_management_tenders_loads_total\ntender_management_tenders_load_duration_seconds\ntender_management_tenders_actions_total\ntender_management_tenders_step_up_required_total"]
         bounds["MFEErrorBoundary mfe=tenders"]
     end
     subgraph alone["standalone page"]
         ident["initializeCore\nservice mfe-tender, domain portal"]
-        warn["runtime config unavailable\nconsole warn outside local, dev, test"]
+        warn["runtime config unavailable\nSDK logger warn, on the console while logging is off"]
     end
     shell["web-shell starts tracing, logging and metrics\nand exports to /otel"]
     meters --> shell
@@ -366,11 +390,13 @@ graph LR
 
 | Signal | Emitted by | Notes |
 |---|---|---|
-| Metric identity | The shell's manifest | `ownerDomain` `tender_management`, service `tenders`. `getServiceMeter` refuses any other owner. The file this build writes (`remote-manifest-entry.json`) records `portal`; the shell's manifest is what the SDK reads |
-| Counters | `infrastructure/telemetry/metrics.ts` | `actions_total{action,outcome}` and `step_up_required_total{action}`. `src/metrics.ts` re-exports them |
+| Metric identity | The shell's manifest | `ownerDomain` `tender_management`, service `tenders`. `getServiceMeter` refuses any other owner. The file this build writes (`remote-manifest-entry.json`) records `tender_management` too; the shell's manifest is what the SDK reads |
+| Metrics | `infrastructure/telemetry/metrics.ts` | `loads_total{resource,outcome}` and `load_duration_seconds{resource,outcome}` (every read through `useFixture`), `actions_total{action,outcome}` and `step_up_required_total{action}`. Pages record through `useTenderTelemetry()` |
 | Render errors | `MFEErrorBoundary` with `mfe="tenders"` | Standalone wraps `App`. Inside the shell, the shell's `RemoteBoundary` wraps the expose; layouts also wrap the page outlet |
-| Standalone config failure | `startStandalone` | A warning. The page still renders. Logout uses `PUBLIC_APP1_URL` |
+| Standalone config failure | `startStandalone` | A warning. The page still renders. Logout returns to the page root |
 | Export | The shell | This remote does not call `initializeTracing` or point at `/otel` |
+
+The constitution's `TelemetryProvider` is the shell's bootstrap: tracing, `PlatformProvider` and the global error handlers are shell-only in the SDK. [ADR 0006](docs/adr/0006-observability-telemetry-provider.md) maps each observability requirement to where it is met.
 
 `npm run metrics-check` creates the counters against the SDK and checks the inventory. `validate-metrics.yml` runs gincommon's `metricslint check -strict`.
 
@@ -399,7 +425,8 @@ Two different pages enforce a policy.
 | `/config/runtime.json` is slow or missing on the standalone page | `loadRuntimeConfig` times out at 5 seconds. `startStandalone` never rejects, so `App` still mounts |
 | React StrictMode runs effects twice | Stores seed from SDK storage only when nothing is stored. A seed must not write |
 | Sign-in, step-up or a reload redirect drops in-progress text | `useDraft` writes session storage before the redirect and restores once |
-| Another tab signs out | The SDK clears `storage('tenders')`. This remote does not keep a second copy |
+| Another tab signs out, switches workspace or saves edits | The SDK clears or writes `storage('tenders')`. `tender-edits.ts` keeps an in-memory copy for `useSyncExternalStore` and reads storage again whenever this tab becomes visible (`visibilitychange`) |
+| A file is still being hashed when the Documents page goes away | The result is dropped: nothing is saved or counted |
 
 ---
 
@@ -408,11 +435,13 @@ Two different pages enforce a policy.
 | Step | Dependency | Posture | On failure |
 |---|---|---|---|
 | Shell loads the remote | `remoteEntry.js` and its integrity | stop that boundary | The shell's `RemoteBoundary` shows its error. The rest of the shell keeps running |
-| Standalone runtime config | `/config/runtime.json` | degrade | The page renders. Logout uses `PUBLIC_APP1_URL` (`http://localhost:5001` when the build arg is empty) |
+| Standalone runtime config | `/config/runtime.json` | degrade | The page renders as `prod` (a build) or `local` (dev). Logout returns to the page root |
 | Unknown `:tenderId` | Fixture adapter | stop that workspace | "Tender not found." The list is still reachable |
 | Filters match nothing | The list query | empty | The empty-list message. Not an error |
-| A rule refuses an action | `domain/tender/rules.ts` | refuse | The page shows the catalogue message. The counter records `failure` |
-| Step-up required | SDK `useStepUp` | hold | `step_up_required_total`. The action is not applied |
+| A rule refuses an action | `domain/rules/tender-rules.ts` | refuse | The page shows the catalogue message. The counter records `failure` |
+| Step-up required (bid decision; access restrict, grant, expiry, revoke) | SDK `useStepUp` | hold | `step_up_required_total`. The action is not applied; re-authentication starts |
+| A chosen file cannot be read | Web Crypto / `File` | refuse | "<name> could not be read." Nothing recorded |
+| A dotfile, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` or a missing static file is requested | nginx | 404 | Never `index.html`, so a misrouted request does not get HTML |
 | Render throws | A page | stop that tree | `MFEErrorBoundary` (`mfe="tenders"`) shows the SDK fallback. The sidebar stays |
 | `#app` missing | `index.html` | stop | `main.tsx` throws before render. The shell does not use this file |
 | `GET /healthz` | nginx only | liveness | `200` and `ok`. The shell, the fixtures and the SDK are not checked |
@@ -428,10 +457,13 @@ Two different pages enforce a policy.
 | No tokens in this repository | SDK `/auth` when the shell is present. Lint rejects raw storage, cookies and JWT parsing |
 | Edits persist only for a signed-in workspace | `storage('tenders')` ignores anonymous writes. The signed-out banner says so |
 | A fixture seeds a list only when storage is empty | `tender-edits.ts`. Tests fail a seed that writes |
-| Catalogue keys are prefixed and used | `src/tests/unit/catalog.test.ts` |
-| A dropdown's `value` is the stored code; the label is catalogue text | Locales under `infrastructure/configuration/locales` |
+| Catalogue keys are prefixed and used | `test/unit/i18n/catalog.test.ts` |
+| A stored value is a code; what is shown is catalogue text | Each page maps codes through literal `t('…')` calls; an unknown code shows as stored (`test/unit/tender/code-labels.test.tsx`) |
+| Audit fields are the signed-in user | `useActorName()`: bid decider, grantor, restrictor, a decision's `recordedBy` |
+| Calendar dates are local days | `todayCalendarDate()` for "today"; formatting through the SDK's `formatDate`; never `new Date('YYYY-MM-DD')` or `toISOString()` |
 | `/healthz` does not depend on the shell or the fixtures | `nginx/default.conf` returns a constant |
 | SPA routes serve `index.html`; scripts are root-absolute | `output.assetPrefix: '/'` on the standalone build. A nested reload must not request `/tenders/assets/…` |
+| Only an app route gets `index.html` (the platform's `spa-rewrite.js` rule, as mfe-dashboard) | `nginx/default.conf`: dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes` and a missing static file (by extension) are 404, so a misrouted API or asset request never gets HTML. `remoteEntry.js`, hashed chunks and `/assets/` send `Cross-Origin-Resource-Policy: cross-origin` |
 | Hashed assets are immutable; the document, config and `remoteEntry.js` revalidate | `nginx/default.conf` |
 | Source maps are not in the image and are not served | The Dockerfile deletes `*.map`. nginx returns 404 for them. A release keeps them as the artifact `sourcemaps-<tag>` |
 | The document is not framed and is not indexed | `nginx/document-headers.conf` |
@@ -447,13 +479,14 @@ Two different pages enforce a policy.
 | Piece | Where | Role |
 |---|---|---|
 | Builder | `node:26-bookworm`, digest-pinned | `npm ci` with the BuildKit secret `npm_token`, `npm run build`, delete `*.map` |
-| Runtime | `nginxinc/nginx-unprivileged:1.31-alpine`, digest-pinned | Serves `/usr/share/nginx/html` as uid 101. `USER 101` because a named user fails Hadolint DL3066 |
+| Runtime | `nginxinc/nginx-unprivileged:1.31-alpine`, digest-pinned | Serves `/usr/share/nginx/html` as uid 101; the files are root-owned, so nginx cannot rewrite them. `USER 101` because a named user fails Hadolint DL3066 |
 | Listen | 8080 | `GET /healthz` returns `ok` |
-| Document | `GET /` and extension-less routes | `index.html`, `id="app"`, `Cache-Control: no-cache`, the document CSP |
-| Remote | `GET /remoteEntry.js` | `no-cache`, CORS `*`, gzip. Hashed chunks next to it are immutable |
+| Document | `GET /` and app routes (no static-asset extension in the last segment) | `index.html`, `id="app"`, `Cache-Control: no-cache`, the document CSP |
+| Remote | `GET /remoteEntry.js` | `no-cache`, CORS `*`, CORP `cross-origin`, gzip. Hashed chunks next to it and `/assets/` are immutable, with CORS and CORP |
 | Runtime file | `GET /config/runtime.json` | `no-cache`, 404 when the file is absent (never `index.html`) |
+| SPA rule | Dotfiles, `/api`, `/otel`, `/csp-report`, `/config`, `/remotes`, a missing static file | 404 (platform-reactcommon `spa-rewrite.js`, as mfe-dashboard) |
 
-Build args: `BUILD_VERSION`, `SOURCE_DATE_EPOCH`, `PUBLIC_APP1_URL` (empty means `http://localhost:5001`), `PLATFORM_ENVIRONMENT` (default `prod`, the standalone fallback only). The image ships `public/config/runtime.json` with client `tender-web` and no `environment`. Each deployment mounts its own file. Smoke `live` fails a deployment whose file names a different `environment` than `ENVIRONMENT`.
+Build args: `BUILD_VERSION`, `SOURCE_DATE_EPOCH`. Nothing environment-specific: one image serves every environment. The image ships `public/config/runtime.json` with client `tender-web` and no `environment`. Each deployment mounts its own file. Smoke `live` fails a deployment whose file names a different `environment` than `ENVIRONMENT`.
 
 CI on `main` pushes `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` with the branch tag and `sha-<short>`, then Cosign-signs the digest. A Git tag `vX.Y.Z` publishes image tags without the `v`, and `latest` when the tag has no pre-release suffix. The GitHub Release asset is `mfe-tender_<tag>_dist.tar.gz` plus checksums, `remote-manifest-entry.json`, the SBOM and the provenance file. Source maps stay a workflow artifact (`sourcemaps-<tag>`, 90 days) and are not on the Release. The tarball does not include the nginx `/healthz` location.
 
@@ -487,13 +520,13 @@ Vitest 5, happy-dom at `http://localhost:5003/`, Testing Library. `vitest.config
 
 | Layer | Path | What it locks |
 |---|---|---|
-| Unit | `src/tests/unit/` | Domain rules, the catalogue, theme, standalone config, metrics, architecture lint, the SDK dependency rules |
-| Metrics-check | `test/unit/metrics-check.test.ts` | `.github/scripts/metrics-check.mjs`: the SDK's verdict, literal meter names, and the inventory scan. `npm test` runs it |
-| End to end | `src/tests/e2e/` | List, intake, workspace navigation and the standalone redirect, with `<App />` in `MemoryRouter` or alone |
+| Unit | `test/unit/` | Domain rules, the catalogue, theme, standalone config, metrics, architecture lint, the SDK dependency rules |
+| Metrics-check | `test/unit/metrics/metrics-check.test.ts` | `.github/scripts/metrics-check.mjs`: the SDK's verdict, literal meter names, and the inventory scan. `npm test` runs it |
+| End to end | `test/e2e/` | List, intake, workspace navigation and the standalone redirect, with `<App />` in `MemoryRouter` or alone |
 | Browser | `test/browser/`, CI `browser` | The production standalone build in Chromium, Firefox and WebKit: the list, the signed-out banner, a nested reload whose scripts stay root-absolute, an unknown path returning to `/tenders` |
 | Smoke | `test/smoke/`, `.github/scripts/smoke-tests.sh` | Image at most 200 MB, `/healthz`, the container global, no `.map` in the image, then the suite: SPA rule, root-absolute scripts, manifest integrity, runtime config validated by the SDK, document security headers |
 
-`npm run test:ci` is the gate: coverage, then `coverage-gate.mjs` at 95%. Include is `src/**/*.{ts,tsx}`. `src/tests`, `test/unit`, `test/smoke` and `test/browser` are outside that include. Smoke uses `vitest.smoke.config.ts` and `SMOKE_BASE_URL`. The browser suite is Playwright (`npm run build`, then `npm run test-browser`). CI also fails a build over its gzip budget (`npm run budget`).
+`npm run test:ci` is the gate: coverage, then `coverage-gate.mjs` at 95%. Include is `src/**/*.{ts,tsx}`; every `src/domain/` file must also stay above 95%. All tests live in `test/`, outside that include. Smoke uses `vitest.smoke.config.ts` and `SMOKE_BASE_URL`. The browser suite is Playwright (`npm run build`, then `npm run test-browser`). CI also fails a build over its gzip budget (`npm run budget`).
 
 The host's contract, this remote mounted inside web-shell, stays in web-shell's browser suite. This repository does not boot the shell.
 
@@ -504,11 +537,11 @@ The host's contract, this remote mounted inside web-shell, stays in web-shell's 
 Use this before pointing a shell manifest at this image.
 
 - [ ] Build with `pluginPlatform({ role: 'remote', name: 'tenders', exposes: { './App': './src/App.tsx' } })`. A Vite remote does not load.
-- [ ] Copy `remote-manifest-entry.json` into the environment's `/remotes/manifest.json` with an absolute `entry`, and set `ownerDomain` to `tender_management` so the counters register. The file this build writes records `portal`.
+- [ ] Copy `remote-manifest-entry.json` into the environment's `/remotes/manifest.json` with an absolute `entry`, and set `ownerDomain` to `tender_management` so the counters register. The file this build writes already records `tender_management`.
 - [ ] Serve `remoteEntry.js` and its chunks with CORS and the integrity from that file. Cache the entry `no-cache` and the hashed chunks as immutable.
 - [ ] Share React, `@opentelemetry/api` and the SDK as singletons from the same `@bcbp-solutions-fzc-llc/webpack-preset` version this remote was built with.
 - [ ] Mount this remote at `/t/:slug/tenders/*`. It does not register that prefix itself when it is already inside a router.
-- [ ] Pass `userLabel` and `onLogout` when the shell owns them. Without `onLogout`, logout navigates to `auth.signInUrl` or `PUBLIC_APP1_URL`.
+- [ ] Pass `userLabel` and `onLogout` when the shell owns them. Without `onLogout`, logout navigates to `auth.signInUrl` from `/config/runtime.json`, else the page root.
 - [ ] Keep `GET /healthz` if the orchestrator probes the image. The release tarball does not include that location.
 
 ---
@@ -520,8 +553,8 @@ Use this before pointing a shell manifest at this image.
 | Platform SDK version | All three packages together, exact pins, with the shell | `package.json`. The shell's share scope must satisfy them |
 | `runtime.json` schema | The SDK's schema | Standalone start-up; smoke |
 | Remote contract | Name `tenders`, container `__platform_mfe_tenders`, expose `./App`, optional `userLabel` and `onLogout` | Smoke on the container global; the shell's contract suite |
-| Routes | `/t/:slug/tenders/*` embedded, `/tenders` standalone | `src/tests/e2e`, `test/browser` |
-| Catalogue | Keys of `infrastructure/configuration/locales`. A new locale adds a catalogue | `src/tests/unit/catalog.test.ts` |
+| Routes | `/t/:slug/tenders/*` embedded, `/tenders` standalone | `test/e2e`, `test/browser` |
+| Catalogue | Keys of `infrastructure/configuration/locales`. A new locale adds a catalogue | `test/unit/i18n/catalog.test.ts` |
 | Metrics | `tender_management_tenders_*` names and labels | `npm run metrics-check`, `validate-metrics.yml` |
 
 ---
@@ -533,13 +566,16 @@ Each row is a mechanism in this repository. Sign-in threats are the shell's and 
 | STRIDE | Threat | Where | What this remote does |
 |---|---|---|---|
 | Spoofing | A script plants a session in storage | SDK `/auth` | This remote writes no session. Theme and edits go through `storage('tenders')`, which the SDK namespaces and clears on logout |
-| Tampering | `PUBLIC_APP1_URL` is taken from the query string | `config/app1Url.ts` | It is a build arg. Logout is an open navigation to that origin, so the pipeline sets it |
+| Tampering | The logout target is taken from the page URL | `defaultLogout` (`app/layouts/AppShellLayout.tsx`) | It is `auth.signInUrl` from the deployment's `/config/runtime.json` (validated by the SDK schema), else `/`. Logout is an open navigation to that origin, so the deployment sets it |
 | Tampering | `remoteEntry.js` is swapped on the CDN | `remote-manifest-entry.json` | The shell pins `integrity` outside local, dev and test. Smoke checks the file the image serves |
 | Tampering | This remote's script runs in the shell origin | Module Federation | Expected. The shell treats a remote as trusted code. A throw is caught by the boundary. It is not a sandbox |
 | Information disclosure | `/config/runtime.json` holds a secret | `public/config/runtime.json` | It is public configuration (client id, IdP origin). A secret placed there ships to every browser |
-| Information disclosure | Fixture names and emails are real accounts | `src/mocks/tenders.ts` | They are sample rows |
+| Information disclosure | Fixture names and emails are real accounts | `src/infrastructure/api/tender-fixtures.ts` | They are sample rows |
 | Information disclosure | A source map is fetched cross-origin | Dockerfile, nginx | Maps are deleted from the image and `*.map` is 404. Chunks are served with CORS `*` |
-| Elevation of privilege | The UI shows an action the user cannot perform | SDK `/authz` | Buttons follow `useHasPermission` / `useStepUp`. Standalone is anonymous, so writes are dropped. The gateway still decides |
+| Elevation of privilege | The UI shows an action the user cannot perform | SDK `/authz` | Buttons follow `Can` and `useReadOnly` (`UpdateOnly`, `DeleteOnly`). Standalone is anonymous, so writes are dropped. The gateway still decides |
+| Elevation of privilege | An approver action runs on a stale login | SDK `useStepUp` | The bid decision and every access change (restrict, grant, expiry, revoke) need a fresh MFA login |
+| Repudiation | An audit field names someone else | `useActorName()` | The bid decider, grantor and restrictor are the signed-in user, never typed; a typed decision decider is kept with `recordedBy` |
+| Tampering | A compromised nginx worker rewrites what it serves | Dockerfile | The files are root-owned; uid 101 can only read them |
 | Denial of service | A tenders API is hammered | — | There is no tenders API. Screens read fixtures |
 
 ---
@@ -566,11 +602,11 @@ The accepted records are [docs/adr](docs/adr/README.md). The ones that shape thi
 
 2. **Rsbuild, not Vite.** The preset's share scope, the remote container and chunk loading are bundler plugins. `loadRemote` expects a `var` container. The same reason as web-shell.
 
-3. **Screens call the composition root until the props are passed in.** web-shell's pages receive use cases as props. These pages still import `tenderRepository` and the SDK hooks. The dependency is declared, and ESLint still forbids `infrastructure/` and direct network or storage access.
+3. **Screens get their adapters from context, not from the composition root.** `TenderServicesProvider` carries the repository and telemetry ports; `app/routes/index.tsx` is the only place it meets `app/providers/composition.ts` (ADR 0005). Pages still use the SDK hooks (`useT`, `useStepUp`) directly.
 
-4. **The fixture adapter is the repository.** `app/composition.ts` is the only wiring point. An HTTP adapter replaces it when a tenders API exists (ADR 0004). No local stand-in API is added.
+4. **The fixture adapter is the repository.** `app/providers/composition.ts` is the only wiring point. An HTTP adapter replaces it when a tenders API exists (ADR 0004). No local stand-in API is added.
 
-5. **UI stays in `src/components` until `platform-design-system` exists** (ADR 0003).
+5. **UI stays in `src/presentation/components` until `platform-design-system` exists** (ADR 0003).
 
 6. **Relative routes when already inside a router.** The shell mounted `/t/:slug/tenders/*`. Standalone sends `/` to `/tenders`, not to a hard-coded `/t/demo`.
 
@@ -584,6 +620,10 @@ The accepted records are [docs/adr](docs/adr/README.md). The ones that shape thi
 
 11. **Fonts are self-hosted on the standalone page.** Geist and Inter come from Fontsource, the same packages as the shell, so `font-src 'self'` holds. Inside the shell, the shell's document provides them.
 
+12. **Business rules are pure `plan*` functions in the domain.** Pages never decide an outcome themselves: each check (intake already decided, a past expiry, a closed stage, an unquarantined document) is a rule that takes "today" or "now" as input and is tested both ways (`test/unit/domain/rule-paths.test.ts`).
+
+13. **nginx follows the platform's SPA rule, as mfe-dashboard.** Only an app route gets `index.html`; pass-through prefixes, dotfiles and missing static files are 404. The pipeline (`.github/`) is mfe-dashboard's plus this repo's additions.
+
 ---
 
 ## Documentation assets
@@ -592,9 +632,10 @@ Diagrams in this file match the `.mmd` sources under [`docs/architecture/mermaid
 
 | Document | What it answers |
 |---|---|
+| [docs/lld/mfe-tender-lld.md](docs/lld/mfe-tender-lld.md) | The runtime contract, SDK usage, domain model and rules, flows, failure handling, build and release, open items |
 | [docs/README.md](docs/README.md) | Diagrams, the pipeline, and the runbooks |
 | [docs/adr/README.md](docs/adr/README.md) | Constitution decisions: the SDK, state, catalogues, and waiting for an API |
-| [docs/observability.md](docs/observability.md) | The two counters, their labels, and the metrics CI gate |
+| [docs/observability.md](docs/observability.md) | The Tier 3 metrics, their labels, the SLOs, rules, alerts and dashboard in `monitoring/`, the CI gates and runbooks |
 | [docs/pipeline/README.md](docs/pipeline/README.md) | Job order for CI and release |
 | [README.md](./README.md) | How to run the remote, the image, and CI |
 | [VERSIONING.md](./VERSIONING.md) | What a version number means, and how a tag is cut |

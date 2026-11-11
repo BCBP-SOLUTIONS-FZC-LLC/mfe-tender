@@ -59,6 +59,12 @@ jobs:
       - name: Metrics follow the observability standard
         run: npm run -s metrics-check
 
+      # monitoring/: promtool check + alert unit tests, and the dashboard's PromQL syntax (as
+      # platform-reactcommon's rules-check / dashboards-check). Compliance with the metric contract
+      # (metrics, labels, values, runbooks, SLO thresholds) is test/unit/monitoring, in Validate / Test.
+      - name: Monitoring rules and dashboard (promtool)
+        run: npm run -s rules-check && npm run -s dashboards-check
+
       - name: Typecheck (sources and tests)
         run: npm run typecheck
 

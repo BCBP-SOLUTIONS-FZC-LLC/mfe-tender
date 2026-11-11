@@ -10,25 +10,27 @@ import {
   Panel,
   PrimaryButton,
   TextArea,
-  TextInput,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listRisks, planBidDecision } from '../../../application/tender'
-import { APP_ID } from '../../../i18n'
-import { recordAction, recordStepUpRequired } from '../../../metrics'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useReadFixture } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import type { TenderDetail } from '../../../types/tender'
+  formatWhen,
+} from '../../components/ui'
+import { listRisks, recordBidDecision } from '../../../application/use-cases/tender'
+import { APP_ID } from '../../../shared/constants/app'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useReadFixture } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import type { BidChoice, RiskItem, TenderDetail } from '../../../domain/entities/tender'
+import { useActorName } from '../../../shared/hooks/useActor'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function RiskBidPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction, recordStepUpRequired } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/risk')
   const t = useT(APP_ID)
   const stepUp = useStepUp()
   const { tender } = useOutletContext<{ tender: TenderDetail }>()
-  const [choice, setChoice] = useDraft<'' | 'Bid' | 'No-Bid' | 'Reject'>('bid.choice', '')
+  const [choice, setChoice] = useDraft<'' | BidChoice>('bid.choice', '')
   const [rationale, setRationale] = useDraft('bid.rationale', '')
-  const [decider, setDecider] = useDraft('bid.decider', '')
+  const actor = useActorName()
   const [message, setMessage] = useState<string | null>(null)
 
   const risks = useReadFixture(() => listRisks(tenderRepository)) ?? []
@@ -46,14 +48,47 @@ export default function RiskBidPage() {
       recordStepUpRequired('bid_decision')
       return
     }
-    const decision = planBidDecision({ choice, rationale, decider })
+    const decision = recordBidDecision(tenderRepository, tender.id, {
+      choice,
+      rationale,
+      actor,
+      at: new Date().toISOString(),
+    })
     if (!decision.ok) {
       recordAction('bid_decision', 'failure')
       setMessage(decision.failure === 'choice-required' ? t('risk.choiceRequired') : t('risk.rationaleRequired'))
       return
     }
     recordAction('bid_decision', 'success')
-    setMessage(t('risk.recorded', { choice: decision.choice, decider: decision.decider }))
+    setChoice('')
+    setRationale('')
+    setMessage(t('risk.recorded', { choice: choiceLabel(decision.choice), decider: decision.decider }))
+  }
+
+  function choiceLabel(value: BidChoice): string {
+    if (value === 'Bid') return t('risk.choiceBid')
+    if (value === 'No-Bid') return t('risk.choiceNoBid')
+    return t('risk.choiceReject')
+  }
+
+  function advisoryLabel(value: TenderDetail['advisoryOutcome']): string {
+    if (value === 'BID') return t('risk.advisoryBid')
+    if (value === 'NO-BID') return t('risk.advisoryNoBid')
+    if (value === 'REJECT') return t('risk.advisoryReject')
+    return '—'
+  }
+
+  function severityLabel(value: RiskItem['severity']): string {
+    if (value === 'Critical') return t('risk.severityCritical')
+    if (value === 'High') return t('risk.severityHigh')
+    if (value === 'Medium') return t('risk.severityMedium')
+    return t('risk.severityLow')
+  }
+
+  function categoryLabel(value: RiskItem['category']): string {
+    if (value === 'Commercial') return t('risk.categoryCommercial')
+    if (value === 'Contractual') return t('risk.categoryContractual')
+    return t('risk.categoryDelivery')
   }
 
   return (
@@ -78,13 +113,15 @@ export default function RiskBidPage() {
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <p className="m-0 text-xs uppercase text-aura-muted">{t('risk.advisoryOutcome')}</p>
-            <p className="m-0 mt-1 text-2xl font-bold tracking-wide text-aura-primary">
-              {tender.advisoryOutcome ?? 'BID'}
+            <p className="m-0 mt-1 text-2xl font-bold tracking-wide text-[color:var(--aura-primary-ink)]">
+              {advisoryLabel(tender.advisoryOutcome)}
             </p>
           </div>
           <div>
             <p className="m-0 text-xs uppercase text-aura-muted">{t('risk.confidence')}</p>
-            <p className="m-0 mt-1 text-2xl font-semibold">{formatNumber(tender.advisoryConfidence ?? 83)}%</p>
+            <p className="m-0 mt-1 text-2xl font-semibold">
+              {tender.advisoryConfidence === undefined ? '—' : `${formatNumber(tender.advisoryConfidence)}%`}
+            </p>
           </div>
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
             {t('risk.advisoryNotice')}
@@ -99,7 +136,7 @@ export default function RiskBidPage() {
               key={row.category}
               className="flex items-center justify-between rounded-lg border border-aura-border px-3 py-3 text-sm"
             >
-              <span>{t('risk.categoryRisk', { category: row.category })}</span>
+              <span>{t('risk.categoryRisk', { category: categoryLabel(row.category) })}</span>
               <Badge
                 tone={
                   row.severity === 'High' || row.severity === 'Critical'
@@ -109,7 +146,7 @@ export default function RiskBidPage() {
                       : 'green'
                 }
               >
-                {row.severity}
+                {severityLabel(row.severity)}
               </Badge>
             </div>
           ))}
@@ -129,6 +166,20 @@ export default function RiskBidPage() {
 
         <Panel title={t('risk.decisionSection')}>
           <div className="space-y-3">
+            {tender.bidDecision ? (
+              <div className="rounded-lg border border-aura-border px-3 py-2 text-sm">
+                <p className="m-0 font-semibold">
+                  {t('risk.currentDecision', { choice: choiceLabel(tender.bidDecision) })}
+                </p>
+                <p className="m-0 mt-1 text-aura-muted">
+                  {t('risk.decidedBy', {
+                    decider: tender.bidDecidedBy ?? '—',
+                    at: tender.bidDecidedAt ? formatWhen(tender.bidDecidedAt) : '—',
+                  })}
+                </p>
+                {tender.bidRationale ? <p className="m-0 mt-1">{tender.bidRationale}</p> : null}
+              </div>
+            ) : null}
             {(['Bid', 'No-Bid', 'Reject'] as const).map((option) => (
               <label key={option} className="flex cursor-pointer items-center gap-2 text-sm">
                 <input
@@ -137,15 +188,15 @@ export default function RiskBidPage() {
                   checked={choice === option}
                   onChange={() => setChoice(option)}
                 />
-                {option}
+                {choiceLabel(option)}
               </label>
             ))}
             <Field label={t('risk.rationaleLabel')}>
               <TextArea value={rationale} onChange={setRationale} placeholder={t('risk.rationalePlaceholder')} />
             </Field>
-            <Field label={t('risk.decider')}>
-              <TextInput value={decider} onChange={setDecider} placeholder={t('risk.deciderPlaceholder')} />
-            </Field>
+            <p className="m-0 text-sm">
+              <span className="text-aura-muted">{t('risk.decider')}</span> <strong>{actor}</strong>
+            </p>
             <UpdateOnly>
               <PrimaryButton onClick={submit}>{t('risk.submit')}</PrimaryButton>
             </UpdateOnly>

@@ -11,18 +11,27 @@ import {
   SecondaryButton,
   TextArea,
   TextInput,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listClarifications, planClarification } from '../../../application/tender'
-import type { ClarificationItem } from '../../../types/tender'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import { newId } from '../../../hooks/useActor'
-import { recordAction } from '../../../metrics'
-import { APP_ID } from '../../../i18n'
+  formatDate,
+} from '../../components/ui'
+import {
+  listClarifications,
+  planClarification,
+  planClarificationAcceptance,
+  planClarificationFollowUp,
+  planClarificationResponse,
+} from '../../../application/use-cases/tender'
+import { todayCalendarDate } from '../../../shared/utilities/dates'
+import type { ClarificationItem } from '../../../domain/entities/tender'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { newId } from '../../../shared/hooks/useActor'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function ClarificationsPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/clarifications')
   const t = useT(APP_ID)
   const [rows, setRows] = useEditableList('clarifications', () => listClarifications(tenderRepository))
@@ -40,6 +49,27 @@ export default function ClarificationsPage() {
 
   function update(id: string, patch: Partial<ClarificationItem>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+  }
+
+  function statusLabel(value: ClarificationItem['responseStatus']): string {
+    switch (value) {
+      case 'Draft':
+        return t('clarifications.statusDraft')
+      case 'Issued':
+        return t('clarifications.statusIssued')
+      case 'Sent':
+        return t('clarifications.statusSent')
+      case 'Pending':
+        return t('clarifications.statusPending')
+      case 'Responded':
+        return t('clarifications.statusResponded')
+      case 'Answered':
+        return t('clarifications.statusAnswered')
+      case 'Accepted':
+        return t('clarifications.statusAccepted')
+      default:
+        return t('clarifications.statusFollowUp')
+    }
   }
 
   return (
@@ -79,7 +109,7 @@ export default function ClarificationsPage() {
                         : 'neutral'
                   }
                 >
-                  {row.responseStatus}
+                  {statusLabel(row.responseStatus)}
                 </Badge>
               </td>
               <td className="px-2 py-3">
@@ -104,25 +134,15 @@ export default function ClarificationsPage() {
           <div className="mt-3">
             <PrimaryButton
               onClick={() => {
-                const draft = planClarification(question)
+                const id = newId('clr')
+                const draft = planClarification({ question, department, id, today: todayCalendarDate() })
                 if (!draft.ok) {
                   recordAction('clarification_draft', 'failure')
                   setMessage(t('clarifications.questionRequired'))
                   return
                 }
                 recordAction('clarification_draft', 'success')
-                const id = newId('clr')
-                setRows((prev) => [
-                  {
-                    id,
-                    question: draft.question,
-                    raisingDepartment: department,
-                    round: 1,
-                    issuedDate: new Date().toISOString().slice(0, 10),
-                    responseStatus: 'Draft',
-                  },
-                  ...prev,
-                ])
+                setRows((prev) => [draft.item, ...prev])
                 setQuestion('')
                 setMessage(t('clarifications.drafted', { id }))
               }}
@@ -142,7 +162,7 @@ export default function ClarificationsPage() {
               </div>
               <div>
                 <dt className="text-xs text-aura-muted">{t('clarifications.issued')}</dt>
-                <dd className="m-0 mt-0.5">{selected.issuedDate}</dd>
+                <dd className="m-0 mt-0.5">{formatDate(selected.issuedDate)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-aura-muted">{t('clarifications.clientResponse')}</dt>
@@ -156,56 +176,57 @@ export default function ClarificationsPage() {
           ) : (
             <p className="m-0 text-sm text-aura-muted">{t('clarifications.selectPrompt')}</p>
           )}
+          <UpdateOnly>
           <div className="mt-4">
             <Field label={t('clarifications.clientResponseLabel')}>
               <TextArea value={responseText} onChange={setResponseText} />
             </Field>
           </div>
-          <UpdateOnly>
           <div className="mt-3 flex flex-wrap gap-2">
             <PrimaryButton
               onClick={() => {
-                if (!selectedId || !responseText.trim()) {
+                const recorded = selected ? planClarificationResponse(responseText) : undefined
+                if (!selected || !recorded?.ok) {
+                  recordAction('clarification_respond', 'failure')
                   setMessage(t('clarifications.responseRequired'))
                   return
                 }
-                update(selectedId, {
-                  clientResponse: responseText.trim(),
-                  responseStatus: 'Responded',
-                })
-                setMessage(t('clarifications.responseRecorded', { id: selectedId }))
+                recordAction('clarification_respond', 'success')
+                update(selected.id, recorded.patch)
+                setResponseText('')
+                setMessage(t('clarifications.responseRecorded', { id: selected.id }))
               }}
             >
               {t('clarifications.recordResponse')}
             </PrimaryButton>
             <SecondaryButton
               onClick={() => {
-                if (!selectedId) return
-                update(selectedId, { responseStatus: 'Accepted' })
-                setMessage(t('clarifications.accepted', { id: selectedId }))
+                if (!selected) return
+                const accepted = planClarificationAcceptance(selected)
+                if (!accepted.ok) {
+                  recordAction('clarification_accept', 'failure')
+                  setMessage(t('clarifications.acceptNeedsResponse'))
+                  return
+                }
+                recordAction('clarification_accept', 'success')
+                update(selected.id, accepted.patch)
+                setMessage(t('clarifications.accepted', { id: selected.id }))
               }}
             >
               {t('clarifications.accept')}
             </SecondaryButton>
             <SecondaryButton
               onClick={() => {
-                const source = rows.find((r) => r.id === selectedId)
-                if (!source) return
+                if (!selected) return
                 const id = newId('clr')
-                setRows((prev) => [
-                  {
-                    id,
-                    question: t('clarifications.followUpQuestion', { question: source.question }),
-                    raisingDepartment: source.raisingDepartment,
-                    round: source.round + 1,
-                    issuedDate: new Date().toISOString().slice(0, 10),
-                    responseStatus: 'Draft',
-                    linkedGap: source.linkedGap,
-                  },
-                  ...prev,
-                ])
-                update(selectedId, { responseStatus: 'Follow-up' })
-                setMessage(t('clarifications.followUpOpened', { round: source.round + 1, id }))
+                const { followUp, sourcePatch } = planClarificationFollowUp(selected, {
+                  id,
+                  question: t('clarifications.followUpQuestion', { question: selected.question }),
+                  today: todayCalendarDate(),
+                })
+                recordAction('clarification_follow_up', 'success')
+                setRows((prev) => [followUp, ...prev.map((r) => (r.id === selected.id ? { ...r, ...sourcePatch } : r))])
+                setMessage(t('clarifications.followUpOpened', { round: followUp.round, id }))
               }}
             >
               {t('clarifications.followUpRound')}

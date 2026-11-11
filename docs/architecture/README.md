@@ -11,7 +11,7 @@ Mermaid sources for [ARCHITECTURE.md](../../ARCHITECTURE.md). Each diagram in th
 | [mermaid/tender-nav.mmd](mermaid/tender-nav.mmd) | List, intake, overview, workspace, Drafting hand-off | ARCHITECTURE.md § Workspace navigation |
 | [mermaid/data-model.mmd](mermaid/data-model.mmd) | `TenderRepository` and the fixture adapter | ARCHITECTURE.md § Data model |
 | [mermaid/cache-strategy.mmd](mermaid/cache-strategy.mmd) | nginx cache headers and what the browser keeps | ARCHITECTURE.md § Cache strategy |
-| [mermaid/observability-stack.mmd](mermaid/observability-stack.mmd) | Tier 3 counters and the standalone identity | ARCHITECTURE.md § Observability |
+| [mermaid/observability-stack.mmd](mermaid/observability-stack.mmd) | Tier 3 metrics and the standalone identity | ARCHITECTURE.md § Observability |
 
 Open a `.mmd` file in a Mermaid preview, or paste it into [mermaid.live](https://mermaid.live).
 

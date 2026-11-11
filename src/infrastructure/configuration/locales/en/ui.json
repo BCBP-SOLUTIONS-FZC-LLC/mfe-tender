@@ -1,8 +1,5 @@
 {
   "ui.emptyTitle": "Nothing here yet",
-  "ui.loading": "Loading…",
-  "ui.errorTitle": "Something went wrong",
-  "ui.retry": "Retry",
   "ui.permissionMessage": "You do not have permission to view or change this tender.",
   "ui.accessRestricted": "Access restricted",
   "ui.evidenceVerified": "🟢 Verified",

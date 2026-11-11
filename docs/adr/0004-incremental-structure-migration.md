@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Phase 3's re-exports and the folders phase 4 left at the root of `src/` were removed by [ADR 0005](0005-complete-tree-and-inject-adapters.md).
 
 ## Context
 
@@ -18,7 +18,7 @@ Migrate in this order:
 4. Move pages, layouts, and tests into the constitution tree. Update the federation entry only by re-exporting it from `src/App.tsx` until the shell preset is changed. This phase puts routes in `src/app/routes.tsx`, bootstrap in `src/app/bootstrap`, layouts in `src/app/layouts`, pages in `src/presentation/pages`, and Vitest in `src/tests`. `src/App.tsx` re-exports the routes module, and the preset still exposes `./src/App.tsx`.
 5. Replace the fixture adapter when a tenders API exists. Replace `ui.tsx` when the design-system package exists.
 
-Vitest remains the coverage gate. Playwright is added for a critical journey when that journey has a shell and an API to run against. `PUBLIC_APP1_URL` stays a standalone fallback until every environment mounts `auth.signInUrl` in `/config/runtime.json`.
+Vitest remains the coverage gate. Playwright is added for a critical journey when that journey has a shell and an API to run against. `PUBLIC_APP1_URL` was to stay a standalone fallback until every environment mounted `auth.signInUrl` in `/config/runtime.json`; superseded on 2026-11-11 (build once, deploy everywhere): it is removed, and logout without `auth.signInUrl` reloads the page root.
 
 ## Consequences
 

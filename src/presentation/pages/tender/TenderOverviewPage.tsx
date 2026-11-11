@@ -13,16 +13,18 @@ import {
   TextArea,
   TextInput,
   daysRemaining,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { assignWorkflow, reassignOwner, recordOutcome, withdrawTender } from '../../../application/tender'
-import type { TenderDetail } from '../../../types/tender'
-import { APP_ID } from '../../../i18n'
-import { DeleteOnly, UpdateOnly } from '../../../hooks/useTenderAccess'
-import { recordAction } from '../../../metrics'
-import { useDraft } from '../../../hooks/useDraft'
+  formatDate,
+} from '../../components/ui'
+import { assignWorkflow, reassignOwner, recordOutcome, withdrawTender } from '../../../application/use-cases/tender'
+import type { TenderDetail } from '../../../domain/entities/tender'
+import { APP_ID } from '../../../shared/constants/app'
+import { DeleteOnly, UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function TenderOverviewPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId')
   const t = useT(APP_ID)
   const navigate = useNavigate()
@@ -38,6 +40,21 @@ export default function TenderOverviewPage() {
   const [now] = useState(() => Date.now())
   const base = `/tenders/${tenderId}`
 
+
+  // Stored values stay the English code; only what is shown is translated.
+  function workflowLabel(value: string): string {
+    if (value === 'Government Tender Review V5') return t('overview.workflowGovernment')
+    if (value === 'Commercial Fast-Track V2') return t('overview.workflowCommercial')
+    if (value === 'Technical Deep Dive V3') return t('overview.workflowTechnical')
+    return value
+  }
+
+  function outcomeLabel(value: string): string {
+    if (value === 'Awarded') return t('overview.outcomeAwarded')
+    if (value === 'Lost') return t('overview.outcomeLost')
+    if (value === 'No response') return t('overview.outcomeNone')
+    return value
+  }
   return (
     <div className="space-y-4">
       {message ? <MessageBanner tone="info">{message}</MessageBanner> : null}
@@ -75,7 +92,7 @@ export default function TenderOverviewPage() {
         <Panel
           title={t('overview.myTasks')}
           actions={
-            <Link to={`${base}/stages`} className="text-xs text-aura-primary no-underline">
+            <Link to={`${base}/stages`} className="text-xs text-[color:var(--aura-primary-ink)] no-underline">
               {t('overview.openLink')}
             </Link>
           }
@@ -85,7 +102,7 @@ export default function TenderOverviewPage() {
             {tender.userTasks.slice(0, 4).map((task) => (
               <li key={task.id} className="flex justify-between gap-2">
                 <span>{task.title}</span>
-                <span className="text-xs text-aura-muted">{task.due}</span>
+                <span className="text-xs text-aura-muted">{formatDate(task.due)}</span>
               </li>
             ))}
           </ul>
@@ -93,7 +110,7 @@ export default function TenderOverviewPage() {
         <Panel
           title={t('overview.ktiSnapshot')}
           actions={
-            <Link to={`${base}/key-information`} className="text-xs text-aura-primary no-underline">
+            <Link to={`${base}/key-information`} className="text-xs text-[color:var(--aura-primary-ink)] no-underline">
               {t('overview.view')}
             </Link>
           }
@@ -113,7 +130,7 @@ export default function TenderOverviewPage() {
         <Panel
           title={t('overview.evidenceCoverage')}
           actions={
-            <Link to={`${base}/deliverables`} className="text-xs text-aura-primary no-underline">
+            <Link to={`${base}/deliverables`} className="text-xs text-[color:var(--aura-primary-ink)] no-underline">
               {t('overview.openLink')}
             </Link>
           }
@@ -145,7 +162,7 @@ export default function TenderOverviewPage() {
               <div className="space-y-2">
                 <p className="m-0 text-sm font-medium">{t('overview.assignSheet')}</p>
                 {tender.workflowName ? (
-                  <p className="m-0 text-xs text-aura-muted">{t('overview.currentWorkflow', { name: tender.workflowName })}</p>
+                  <p className="m-0 text-xs text-aura-muted">{t('overview.currentWorkflow', { name: workflowLabel(tender.workflowName) })}</p>
                 ) : null}
                 <Field label={t('overview.workflow')}>
                 <Select value={workflow} onChange={setWorkflow}>
@@ -157,7 +174,7 @@ export default function TenderOverviewPage() {
                 <PrimaryButton
                   onClick={() => {
                     assignWorkflow(tenderRepository, tender.id, workflow)
-                    setMessage(t('overview.workflowAssigned', { name: workflow }))
+                    setMessage(t('overview.workflowAssigned', { name: workflowLabel(workflow) }))
                   }}
                 >
                   {t('overview.saveWorkflow')}
@@ -185,8 +202,11 @@ export default function TenderOverviewPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2 rounded-lg border border-aura-border p-2">
-              <label className="block text-xs font-medium text-aura-muted">{t('overview.recordOutcome')}</label>
+              <label htmlFor="tender-outcome" className="block text-xs font-medium text-aura-muted">
+                {t('overview.recordOutcome')}
+              </label>
               <select
+                id="tender-outcome"
                 value={outcome}
                 onChange={(e) => setOutcome(e.target.value)}
                 className="w-full rounded-md border border-aura-border px-2 py-1.5 text-sm"
@@ -203,7 +223,7 @@ export default function TenderOverviewPage() {
                     setMessage(t('overview.selectOutcomeFirst'))
                     return
                   }
-                  setMessage(t('overview.outcomeRecorded', { outcome: decision.statusLabel }))
+                  setMessage(t('overview.outcomeRecorded', { outcome: outcomeLabel(decision.statusLabel) }))
                 }}
               >
                 {t('overview.saveOutcome')}

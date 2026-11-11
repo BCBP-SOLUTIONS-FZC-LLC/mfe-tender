@@ -35,5 +35,12 @@
   "intake.regimePublic": "Public Sector Procurement",
   "intake.regimeUtilities": "Utilities",
   "intake.regimePrivate": "Private",
-  "intake.regimeDefence": "Defence"
+  "intake.regimeDefence": "Defence",
+  "intake.alreadyDecided": "This package has already been accepted or rejected.",
+  "intake.classificationRequired": "Choose a tender type and a regime before accepting.",
+  "intake.statusPending": "Pending",
+  "intake.statusAccepted": "Accepted",
+  "intake.statusRejected": "Rejected",
+  "intake.sourceEmail": "Email",
+  "intake.sourceUpload": "Upload"
 }

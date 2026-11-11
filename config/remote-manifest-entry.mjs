@@ -11,7 +11,7 @@ const version = (process.env.BUILD_VERSION || pkg.version).replace(/^v/, '')
 const entry = readFileSync(new URL('../dist/remoteEntry.js', import.meta.url))
 
 const manifestEntry = {
-  tenders: { entry: 'remoteEntry.js', version, ownerDomain: 'portal', integrity: integrityOf(entry) },
+  tenders: { entry: 'remoteEntry.js', version, ownerDomain: 'tender_management', integrity: integrityOf(entry) },
 }
 writeFileSync(new URL('../dist/remote-manifest-entry.json', import.meta.url), `${JSON.stringify(manifestEntry, null, 2)}\n`)
 console.log(`remote-manifest-entry.json: tenders ${version} ${manifestEntry.tenders.integrity}`)

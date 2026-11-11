@@ -4,7 +4,14 @@ classDiagram
         getTender(id)
         listIntake()
         savePatch(id, patch)
+        readPatches()
+        subscribePatches(listener)
         saveRows(key, rows)
+    }
+    class TenderTelemetry {
+        recordAction(action, outcome)
+        recordStepUpRequired(action)
+        loadStarted(resource)
     }
     class TenderDetail {
         id, title, lifecycle
@@ -14,9 +21,13 @@ classDiagram
         fields the screens may change
     }
     class FixtureAdapter {
-        reads src/mocks
+        reads api/tender-fixtures.ts
         writes SDK storage
     }
+    class MetricsAdapter {
+        SDK getServiceMeter
+    }
     TenderRepository <|.. FixtureAdapter
+    TenderTelemetry <|.. MetricsAdapter
     FixtureAdapter --> TenderDetail
     TenderRepository --> TenderPatch

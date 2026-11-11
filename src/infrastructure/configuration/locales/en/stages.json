@@ -27,5 +27,14 @@
   "stages.reasonPlaceholder": "Resource availability",
   "stages.overrideRequired": "Override requires assignee and reason.",
   "stages.overrideApplied": "Override applied: {assignee} — {reason}",
-  "stages.applyOverride": "Apply override"
+  "stages.applyOverride": "Apply override",
+  "stages.instanceRunning": "Running",
+  "stages.instanceComplete": "Complete",
+  "stages.instancePending": "Pending",
+  "stages.instanceWaiting": "Waiting",
+  "stages.stepLegal": "Legal Review",
+  "stages.stepCommercial": "Commercial Review",
+  "stages.stepTechnical": "Technical Approval",
+  "stages.stepExecutive": "Executive Signoff",
+  "stages.stageClosed": "{stage} is complete or abandoned; its workflow cannot be started again."
 }

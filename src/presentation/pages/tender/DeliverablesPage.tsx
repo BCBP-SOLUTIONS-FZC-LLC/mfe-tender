@@ -9,15 +9,16 @@ import {
   ProgressBar,
   SecondaryButton,
   TextArea,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listDeliverables, planDeliverableAbandon } from '../../../application/tender'
-import { DeleteOnly, UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { recordAction } from '../../../metrics'
-import { APP_ID } from '../../../i18n'
+} from '../../components/ui'
+import { listDeliverables, planDeliverableAbandon } from '../../../application/use-cases/tender'
+import { DeleteOnly, UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function DeliverablesPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/deliverables')
   const t = useT(APP_ID)
   const [items, setItems] = useEditableList('deliverables', () => listDeliverables(tenderRepository))

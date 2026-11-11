@@ -13,7 +13,7 @@ npm run test:ci
 
 ## What usually dropped it
 
-- A new branch in a page or layout without an assertion in `src/tests/e2e`.
+- A new branch in a page or layout without an assertion in `test/e2e`.
 - `vitest.config.ts` must stay separate from `rsbuild.config.ts`. The test runner does not load the federation plugin.
 
 ## Fix

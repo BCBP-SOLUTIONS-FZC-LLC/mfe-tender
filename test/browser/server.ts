@@ -36,6 +36,10 @@ const TYPES: Record<string, string> = {
 }
 
 const HASHED = /^\/[0-9a-z_-]+\.[0-9a-f]{16}\.(js|css)$/
+/** nginx/default.conf's SPA rule (platform-reactcommon examples/cloudfront/spa-rewrite.js). */
+const DOTFILE = /\/\./
+const PASS_THROUGH = /^\/(api|otel|csp-report|config|remotes)(\/|$)/
+const STATIC = /\.(js|mjs|css|json|png|jpg|jpeg|gif|svg|webp|avif|ico|woff|woff2|ttf|txt|xml|webmanifest|html|htm)$/i
 
 /** The document Content-Security-Policy, read from nginx/document-headers.conf so the suite and the image share one line. */
 export function documentPolicy(): string {
@@ -122,6 +126,7 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
       'content-type': TYPES['.js'],
       'cache-control': 'no-cache',
       'access-control-allow-origin': '*',
+      'cross-origin-resource-policy': 'cross-origin',
     })
     return
   }
@@ -137,6 +142,7 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
       'content-type': typed(pathname),
       'cache-control': 'public, max-age=31536000, immutable',
       'access-control-allow-origin': '*',
+      'cross-origin-resource-policy': 'cross-origin',
     })
     return
   }
@@ -148,6 +154,22 @@ function handle(req: IncomingMessage, res: ServerResponse): void {
       return
     }
     send(res, 200, body, { ...SECURITY, 'content-type': TYPES['.json'], 'cache-control': 'no-cache' })
+    return
+  }
+
+  // The platform's SPA rule (nginx/default.conf): dotfiles are never routes; the pass-through
+  // prefixes and a path ending in a static-asset extension are the file or 404, never index.html.
+  if (DOTFILE.test(pathname)) {
+    notFound(res)
+    return
+  }
+  if (PASS_THROUGH.test(pathname) || STATIC.test(pathname)) {
+    const body = readIfFile(pathname)
+    if (!body) {
+      notFound(res)
+      return
+    }
+    send(res, 200, body, { ...SECURITY, 'content-type': typed(pathname), 'cache-control': 'no-cache' })
     return
   }
 

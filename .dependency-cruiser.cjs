@@ -8,9 +8,9 @@
 // repeats the domain, application and infrastructure rules for editor feedback and adds the
 // browser globals a dependency graph cannot see.
 //
-// Pages still call the SDK and the composition root directly (web-shell's pages do not). Those
-// edges are declared here, so a new one still has to be added on purpose. Tests are not part of
-// the runtime architecture.
+// Presentation takes the repository and telemetry from TenderServicesProvider (presentation/features/
+// tender/services.tsx), which app/routes/index.tsx mounts with app/providers/composition.ts's adapters. No presentation
+// file imports app/ or infrastructure/. Tests are not part of the runtime architecture.
 
 /** The platform SDK's subpaths, as resolved in node_modules. */
 const sdk = (...subpaths) => `^node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/dist/(${subpaths.join('|')})/`
@@ -20,29 +20,24 @@ const ROUTER = '^node_modules/react-router(-dom)?/'
 
 /** Where each component lives: a directory, or one file. */
 const components = {
-  // Pure contracts and rules. No framework, no browser, nothing else in the remote.
+  // Entities, rules, events and the repository/telemetry ports. No framework, no browser.
   domain: { in: ['src/domain/'] },
-  // Use cases. Their repository is injected by the composition root.
+  // Use cases. Their repository is injected.
   application: { in: ['src/application/'] },
-  // Fixture adapter, workspace storage, the catalog, and the metric contract.
+  // Fixture adapter and its samples, workspace storage, the message catalog, and the metric contract.
   infrastructure: { in: ['src/infrastructure/'] },
-  // Bundled samples. Only the fixture adapter reads them.
-  mocks: { in: ['src/mocks/'] },
-  // Re-export of the domain model, so callers do not import domain/ for a type.
-  types: { in: ['src/types/'] },
-  // Re-export of workspace storage.
-  data: { in: ['src/data/'] },
-  // Re-exports of the catalog and the metric contract (src/i18n.ts, src/metrics.ts).
-  facades: { in: ['src/i18n.ts', 'src/metrics.ts'] },
-  lib: { in: ['src/lib/'] },
+  // Constants and pure helpers any layer may use.
+  'shared-kernel': { in: ['src/shared/constants/', 'src/shared/utilities/'] },
+  // Domain-free React hooks and the theme.
+  shared: { in: ['src/shared/hooks/', 'src/shared/ui/'] },
   // UI that stays here until platform-design-system exists.
-  ui: { in: ['src/components/'] },
-  theme: { in: ['src/theme/'] },
-  hooks: { in: ['src/hooks/'] },
-  pages: { in: ['src/presentation/'] },
+  components: { in: ['src/presentation/components/'] },
+  // Tender hooks and the services context pages read the ports from.
+  features: { in: ['src/presentation/features/'] },
+  pages: { in: ['src/presentation/pages/'] },
   layouts: { in: ['src/app/layouts/'] },
-  routes: { in: ['src/app/routes.tsx'] },
-  composition: { in: ['src/app/composition.ts'] },
+  routes: { in: ['src/app/routes/'] },
+  composition: { in: ['src/app/providers/'] },
   bootstrap: { in: ['src/app/bootstrap/'] },
   // Federation expose. The shell loads this file; it only re-exports the routes.
   entry: { in: ['src/App.tsx'] },
@@ -59,31 +54,39 @@ const deps = {
   domain: { typeOnlyVendors: [ANY_SDK] },
   // The SDK's error classes (/problem) are values a use case may test for (instanceof).
   application: { mayDependOn: ['domain'], vendors: [sdk('problem')], typeOnlyVendors: [ANY_SDK] },
-  infrastructure: { mayDependOn: ['domain', 'mocks'], vendors: [ANY_SDK, REACT] },
-  mocks: { typeOnlyDependOn: ['types'] },
-  types: { typeOnlyDependOn: ['domain'] },
-  data: { mayDependOn: ['infrastructure'] },
-  facades: { mayDependOn: ['infrastructure'] },
-  lib: {},
-  ui: { mayDependOn: ['facades', 'lib', 'theme'], typeOnlyDependOn: ['types'], vendors: [REACT, sdk('i18n', 'problem', 'react')] },
-  theme: { mayDependOn: ['facades'], vendors: [sdk('storage'), '^node_modules/daisyui/'] },
-  hooks: {
-    mayDependOn: ['composition', 'application', 'data', 'facades'],
-    typeOnlyDependOn: ['types'],
-    vendors: [REACT, ROUTER, sdk('logging', 'problem', 'react', 'storage')],
+  // No React: presentation subscribes to storage through the repository port.
+  infrastructure: { mayDependOn: ['domain', 'shared-kernel'], vendors: [ANY_SDK] },
+  'shared-kernel': {},
+  shared: { mayDependOn: ['shared-kernel'], vendors: [REACT, ROUTER, sdk('react', 'storage'), '^node_modules/daisyui/'] },
+  components: {
+    mayDependOn: ['shared', 'shared-kernel'],
+    typeOnlyDependOn: ['domain'],
+    vendors: [REACT, sdk('i18n', 'problem', 'react')],
   },
-  // Pages take the repository and the use cases from the composition root. web-shell passes those
-  // in as props; this remote still imports them. The SDK hooks (useT, useStepUp) are the same gap.
+  features: {
+    mayDependOn: ['application', 'shared-kernel'],
+    typeOnlyDependOn: ['domain'],
+    vendors: [REACT, ROUTER, sdk('logging', 'problem', 'react')],
+  },
   pages: {
-    mayDependOn: ['composition', 'application', 'ui', 'hooks', 'facades', 'lib'],
-    typeOnlyDependOn: ['types', 'layouts'],
+    mayDependOn: ['application', 'components', 'features', 'shared', 'shared-kernel'],
+    typeOnlyDependOn: ['domain', 'layouts'],
     vendors: [REACT, ROUTER, sdk('react', 'i18n')],
   },
-  layouts: { mayDependOn: ['hooks', 'ui', 'theme', 'facades'], vendors: [REACT, ROUTER, sdk('config', 'i18n', 'react')] },
-  routes: { mayDependOn: ['layouts', 'pages', 'facades'], vendors: [REACT, ROUTER, sdk('auth', 'config', 'react')] },
+  layouts: {
+    mayDependOn: ['components', 'features', 'shared', 'shared-kernel'],
+    typeOnlyDependOn: ['domain'],
+    vendors: [REACT, ROUTER, sdk('config', 'i18n', 'react')],
+  },
+  // The one place presentation meets the adapters: TenderServicesProvider gets composition's services.
+  // The catalog is imported for its side effect (registering the namespace).
+  routes: {
+    mayDependOn: ['layouts', 'pages', 'features', 'composition', 'infrastructure'],
+    vendors: [REACT, ROUTER, sdk('auth', 'config', 'react')],
+  },
   composition: { mayDependOn: ['infrastructure'], typeOnlyDependOn: ['domain'] },
   // Standalone bootstrap wires React, the fonts and the SDK. The remote entry is empty.
-  bootstrap: { mayDependOn: ['entry', 'facades', 'theme'], anyVendorDeps: true },
+  bootstrap: { mayDependOn: ['entry', 'shared', 'shared-kernel'], anyVendorDeps: true },
   entry: { mayDependOn: ['routes'] },
 }
 
@@ -115,7 +118,7 @@ const allowed = Object.entries(deps).flatMap(([name, d]) => {
   ]
 })
 
-// Styles and images are not a component. The design-system package replaces src/components when it exists.
+// Styles and images are not a component. The design-system package replaces src/presentation/components when it exists.
 allowed.push(
   { from: { path: '^src/' }, to: { path: '\\.(css|png|jpe?g|gif|svg|webp|avif)$' } },
   { from: { path: '^src/' }, to: { path: '^src/env\\.d\\.ts$' } },
@@ -125,9 +128,41 @@ allowed.push(
 module.exports = {
   allowed,
   allowedSeverity: 'error',
+  // Named rules, as mfe-dashboard's: the allow-list above already refuses most of these, but a named
+  // rule says why, and still holds for bootstrap (anyVendorDeps) and infrastructure (any SDK subpath).
+  // The package rules match the bare name too, so they fire before the package is even installed.
   forbidden: [
     { name: 'no-circular', severity: 'error', comment: 'A cycle hides which side owns the dependency.', from: {}, to: { circular: true } },
     { name: 'not-to-unresolvable', severity: 'error', comment: 'An import that resolves to nothing.', from: {}, to: { couldNotResolve: true } },
+    {
+      name: 'presentation-no-sdk-data-access',
+      severity: 'error',
+      comment:
+        "Presentation never touches the SDK's storage, metrics or runtime config: those are infrastructure (storage/, telemetry/, configuration/), reached through TenderServicesProvider's ports.",
+      from: { path: '^src/presentation/' },
+      to: { path: sdk('storage', 'metrics', 'config') },
+    },
+    {
+      name: 'no-telemetry-libraries',
+      severity: 'error',
+      comment: 'Metrics, traces and vitals go through the platform SDK only (docs/observability.md), never OpenTelemetry, a Prometheus client or web-vitals directly.',
+      from: { path: '^src/' },
+      to: { path: '(^|node_modules/)(@opentelemetry|prom-client|web-vitals)(/|$)' },
+    },
+    {
+      name: 'no-server-state-libraries',
+      severity: 'error',
+      comment: "Server state is the platform SDK's (useApi); tender data comes through the TenderRepository port: no TanStack Query, SWR, axios or ky.",
+      from: { path: '^src/' },
+      to: { path: '(^|node_modules/)(@tanstack|swr|axios|ky)(/|$)' },
+    },
+    {
+      name: 'src-not-to-test',
+      severity: 'error',
+      comment: 'Production code never imports tests or their fixtures.',
+      from: { path: '^src/' },
+      to: { path: '^test/' },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
@@ -139,7 +174,7 @@ module.exports = {
       conditionNames: ['import', 'types', 'default'],
       extensions: ['.ts', '.tsx', '.d.ts', '.js', '.json', '.css'],
     },
-    // Tests and ambient declarations are not a component.
-    exclude: { path: '^(src/tests|dist|coverage)/|^src/env\\.d\\.ts$' },
+    // Ambient declarations are not a component (tests live in test/, outside src/).
+    exclude: { path: '^(dist|coverage)/|^src/env\\.d\\.ts$' },
   },
 }

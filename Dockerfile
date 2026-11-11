@@ -15,14 +15,9 @@ COPY . .
 
 ARG BUILD_VERSION=dev
 ARG SOURCE_DATE_EPOCH=0
-# Logout target for the standalone page (config/app1Url.ts). Empty means http://localhost:5001.
-ARG PUBLIC_APP1_URL=
-# The standalone page's identity environment (src/standalone.ts), as web-shell's image.
-ARG PLATFORM_ENVIRONMENT=prod
-
-ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH} \
-    PUBLIC_APP1_URL=${PUBLIC_APP1_URL} \
-    PLATFORM_ENVIRONMENT=${PLATFORM_ENVIRONMENT}
+# Nothing environment-specific is a build arg: the standalone page reads its environment and
+# sign-in URL from the /config/runtime.json each deployment mounts (build once, deploy everywhere).
+ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
 
 # Source maps are not served: they are deleted here (no upload yet).
 RUN npm run build && find dist -name '*.map' -delete
@@ -39,8 +34,8 @@ LABEL org.opencontainers.image.title="mfe-tender" \
 
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/security-headers.conf nginx/document-headers.conf /etc/nginx/
-# 101 is the nginx user in nginxinc/nginx-unprivileged. A name fails Hadolint DL3066.
-COPY --from=builder --chown=101:101 /app/dist /usr/share/nginx/html
+# Root-owned and read-only to the nginx user (101): a compromised worker cannot rewrite what it serves.
+COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 8080
 

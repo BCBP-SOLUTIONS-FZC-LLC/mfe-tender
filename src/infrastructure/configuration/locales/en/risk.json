@@ -1,6 +1,6 @@
 {
   "risk.choiceRequired": "Recommendation is advisory only — you must explicitly choose Bid, No-Bid or Reject.",
-  "risk.rationaleRequired": "Rationale and named decider are required.",
+  "risk.rationaleRequired": "A decision rationale is required.",
   "risk.recorded": "{choice} recorded by {decider}.",
   "risk.title": "Risk & Bid / No-Bid",
   "risk.subtitle": "Advisory recommendation only — never pre-selected.",
@@ -14,7 +14,21 @@
   "risk.decisionSection": "Decision Section",
   "risk.rationaleLabel": "Decision Rationale (Required)",
   "risk.rationalePlaceholder": "Decision rationale…",
-  "risk.decider": "Decider",
-  "risk.deciderPlaceholder": "Jane Smith",
-  "risk.submit": "Submit Decision"
+  "risk.decider": "Decider:",
+  "risk.submit": "Submit Decision",
+  "risk.choiceBid": "Bid",
+  "risk.choiceNoBid": "No-Bid",
+  "risk.choiceReject": "Reject",
+  "risk.advisoryBid": "BID",
+  "risk.advisoryNoBid": "NO-BID",
+  "risk.advisoryReject": "REJECT",
+  "risk.severityCritical": "Critical",
+  "risk.severityHigh": "High",
+  "risk.severityMedium": "Medium",
+  "risk.severityLow": "Low",
+  "risk.categoryCommercial": "Commercial",
+  "risk.categoryContractual": "Contractual",
+  "risk.categoryDelivery": "Delivery",
+  "risk.currentDecision": "Recorded decision: {choice}",
+  "risk.decidedBy": "By {decider} · {at}"
 }

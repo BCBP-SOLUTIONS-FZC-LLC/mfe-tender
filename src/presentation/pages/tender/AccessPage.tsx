@@ -14,19 +14,28 @@ import {
   Select,
   TextArea,
   TextInput,
+  formatDate,
   formatWhen,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listGrants, planAccessGrant, restrictTender } from '../../../application/tender'
-import { DeleteOnly, UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import { newId, useActorName } from '../../../hooks/useActor'
-import { recordAction, recordStepUpRequired } from '../../../metrics'
-import { APP_ID } from '../../../i18n'
-import type { AccessGrant, TenderDetail } from '../../../types/tender'
+} from '../../components/ui'
+import { listGrants, planAccessGrant, planGrantExpiry, restrictTender } from '../../../application/use-cases/tender'
+import { addCalendarDays, todayCalendarDate } from '../../../shared/utilities/dates'
+import { DeleteOnly, UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { newId, useActorName } from '../../../shared/hooks/useActor'
+import { APP_ID } from '../../../shared/constants/app'
+import type { AccessGrant, TenderDetail } from '../../../domain/entities/tender'
+import type { StepUpAction } from '../../../domain/events/tender-events'
+
+/** Days a new grant lasts unless the grantor picks another expiry. */
+const DEFAULT_GRANT_DAYS = 90
+/** The stored expiry of a grant with no end date. */
+const NEVER = 'Never'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function AccessPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction, recordStepUpRequired } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/access')
   const t = useT(APP_ID)
   const stepUp = useStepUp()
@@ -38,10 +47,26 @@ export default function AccessPage() {
   const [user, setUser] = useDraft('access.grantUser', '')
   const [level, setLevel] = useState<AccessGrant['level']>('View')
   const [reason, setReason] = useDraft('access.grantReason', '')
-  const [expiresAt, setExpiresAt] = useState('2026-12-31')
+  const [today] = useState(() => todayCalendarDate())
+  const [expiresAt, setExpiresAt] = useState(() => addCalendarDays(today, DEFAULT_GRANT_DAYS))
   const [message, setMessage] = useState<string | null>(null)
   const [expiryEdit, setExpiryEdit] = useState<{ id: string; value: string } | null>(null)
   const actor = useActorName()
+
+  /** Approver actions on access need a fresh MFA login: false (and re-authentication starts) when it is too old. */
+  function freshLogin(action: StepUpAction): boolean {
+    if (!stepUp.needed) return true
+    recordStepUpRequired(action)
+    setMessage(t('access.stepUpRequired'))
+    void stepUp.reauthenticate()
+    return false
+  }
+
+  function levelLabel(value: AccessGrant['level']): string {
+    if (value === 'Approve') return t('access.levelApprove')
+    if (value === 'Edit') return t('access.levelEdit')
+    return t('access.levelView')
+  }
 
   return (
     <div className="space-y-4">
@@ -98,11 +123,7 @@ export default function AccessPage() {
           <div className="mt-3 flex gap-2">
             <PrimaryButton
               onClick={() => {
-                if (stepUp.needed) {
-                  recordStepUpRequired('access_restrict')
-                  void stepUp.reauthenticate()
-                  return
-                }
+                if (!freshLogin('access_restrict')) return
                 const decision = restrictTender(tenderRepository, tender.id, {
                   reason: restrictReason,
                   actor,
@@ -141,13 +162,14 @@ export default function AccessPage() {
             <tr key={g.id} className="border-b border-aura-border/70 last:border-0">
               <td className="px-2 py-3">{g.user}</td>
               <td className="px-2 py-3">
-                <Badge tone={g.level === 'Approve' ? 'pink' : 'neutral'}>{g.level}</Badge>
+                <Badge tone={g.level === 'Approve' ? 'pink' : 'neutral'}>{levelLabel(g.level)}</Badge>
               </td>
               <td className="px-2 py-3 text-xs">
                 {expiryEdit?.id === g.id ? (
                   <div className="flex flex-wrap items-center gap-1">
                     <TextInput
                       type="date"
+                      min={today}
                       label={t('access.newExpiry', { user: g.user })}
                       value={expiryEdit.value}
                       onChange={(value) => setExpiryEdit({ id: g.id, value })}
@@ -155,8 +177,14 @@ export default function AccessPage() {
                     <SecondaryButton
                       disabled={!expiryEdit.value}
                       onClick={() => {
+                        const change = planGrantExpiry(expiryEdit.value, today)
+                        if (!change.ok) {
+                          setMessage(t('access.expiryInvalid'))
+                          return
+                        }
+                        if (!freshLogin('access_grant')) return
                         setGrants((prev) =>
-                          prev.map((row) => (row.id === g.id ? { ...row, expiresAt: expiryEdit.value } : row)),
+                          prev.map((row) => (row.id === g.id ? { ...row, expiresAt: change.expiresAt } : row)),
                         )
                         setExpiryEdit(null)
                         setMessage(t('access.expiryUpdated', { user: g.user }))
@@ -166,8 +194,10 @@ export default function AccessPage() {
                     </SecondaryButton>
                     <SecondaryButton onClick={() => setExpiryEdit(null)}>{t('access.cancel')}</SecondaryButton>
                   </div>
+                ) : g.expiresAt === NEVER ? (
+                  t('access.never')
                 ) : (
-                  g.expiresAt
+                  formatDate(g.expiresAt)
                 )}
               </td>
               <td className="px-2 py-3 text-xs">{g.grantor}</td>
@@ -182,12 +212,13 @@ export default function AccessPage() {
                 <div className="flex flex-wrap gap-1">
                   {!g.revoked ? (
                     <UpdateOnly>
-                      <SecondaryButton onClick={() => setExpiryEdit({ id: g.id, value: g.expiresAt })}>
+                      <SecondaryButton onClick={() => setExpiryEdit({ id: g.id, value: g.expiresAt === NEVER ? '' : g.expiresAt })}>
                         {t('access.modifyExpiry')}
                       </SecondaryButton>
                       <DeleteOnly>
                       <SecondaryButton
                         onClick={() => {
+                          if (!freshLogin('access_revoke')) return
                           recordAction('access_revoke', 'success')
                           setGrants((prev) =>
                             prev.map((row) => (row.id === g.id ? { ...row, revoked: true } : row)),
@@ -220,7 +251,7 @@ export default function AccessPage() {
             </Select>
           </Field>
           <Field label={t('access.expiry')}>
-            <TextInput type="date" value={expiresAt} onChange={setExpiresAt} />
+            <TextInput type="date" min={today} value={expiresAt} onChange={setExpiresAt} />
           </Field>
           <Field label={t('access.reason')}>
             <TextArea value={reason} onChange={setReason} rows={2} />
@@ -230,24 +261,15 @@ export default function AccessPage() {
         <UpdateOnly>
           <PrimaryButton
             onClick={() => {
-              const decision = planAccessGrant(user, reason)
+              const decision = planAccessGrant({ user, reason, level, expiresAt, grantor: actor, today })
               if (!decision.ok) {
                 recordAction('access_grant', 'failure')
-                setMessage(t('access.userReasonRequired'))
+                setMessage(decision.failure === 'expiry-invalid' ? t('access.expiryInvalid') : t('access.userReasonRequired'))
                 return
               }
+              if (!freshLogin('access_grant')) return
               recordAction('access_grant', 'success')
-              setGrants((prev) => [
-                {
-                  id: newId('acc'),
-                  user: decision.user,
-                  level,
-                  grantor: actor,
-                  reason: decision.reason,
-                  expiresAt,
-                },
-                ...prev,
-              ])
+              setGrants((prev) => [{ id: newId('acc'), ...decision.grant }, ...prev])
               setUser('')
               setReason('')
               setMessage(t('access.grantAdded'))

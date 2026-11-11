@@ -10,17 +10,18 @@ import {
   TextArea,
   TextInput,
   formatWhen,
-} from '../../../components/tender/ui'
-import { tenderRepository } from '../../../app/composition'
-import { listDecisions, planDecision } from '../../../application/tender'
-import { UpdateOnly } from '../../../hooks/useTenderAccess'
-import { useEditableList } from '../../../hooks/useTenderData'
-import { useDraft } from '../../../hooks/useDraft'
-import { newId } from '../../../hooks/useActor'
-import { recordAction } from '../../../metrics'
-import { APP_ID } from '../../../i18n'
+} from '../../components/ui'
+import { listDecisions, planDecision } from '../../../application/use-cases/tender'
+import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { useEditableList } from '../../features/tender/useTenderData'
+import { useDraft } from '../../../shared/hooks/useDraft'
+import { newId, useActorName } from '../../../shared/hooks/useActor'
+import { APP_ID } from '../../../shared/constants/app'
+import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 export default function DecisionsPage() {
+  const tenderRepository = useTenderRepository()
+  const { recordAction } = useTenderTelemetry()
   useRouteTemplate('/t/:slug/tenders/:tenderId/decisions')
   const t = useT(APP_ID)
   const [rows, setRows] = useEditableList('decisions', () => listDecisions(tenderRepository))
@@ -33,6 +34,7 @@ export default function DecisionsPage() {
   const [inputs, setInputs] = useDraft('decision.inputs', '')
   const [newStage, setNewStage] = useState('Bid/No-Bid')
   const [message, setMessage] = useState<string | null>(null)
+  const actor = useActorName()
 
   const filtered = useMemo(() => {
     return rows.filter((row) => {
@@ -101,6 +103,9 @@ export default function DecisionsPage() {
               <p className="m-0 mt-1 text-sm font-semibold text-aura-text">{row.decision}</p>
               <p className="m-0 mt-1 text-sm text-aura-muted">
                 {t('decisions.by', { decider: row.decider })}
+                {row.recordedBy && row.recordedBy !== row.decider
+                  ? ` · ${t('decisions.recordedBy', { name: row.recordedBy })}`
+                  : null}
               </p>
               <p className="m-0 mt-1 text-sm">
                 {t('decisions.reason')} <span className="text-aura-text">{row.rationale}</span>
@@ -151,6 +156,7 @@ export default function DecisionsPage() {
                   inputs: recorded.inputs,
                   timestamp: new Date().toISOString(),
                   kind: 'Manual',
+                  recordedBy: actor,
                 },
                 ...prev,
               ])

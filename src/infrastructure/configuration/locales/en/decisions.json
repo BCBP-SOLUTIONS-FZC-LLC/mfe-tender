@@ -16,5 +16,6 @@
   "decisions.rationale": "Required rationale",
   "decisions.required": "Decision, decider and rationale are required.",
   "decisions.recorded": "Decision recorded.",
-  "decisions.create": "Create decision"
+  "decisions.create": "Create decision",
+  "decisions.recordedBy": "recorded by {name}"
 }
