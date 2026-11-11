@@ -10,6 +10,15 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ## [Unreleased]
 
+### Changed (2026-11-11 — dependency updates)
+
+- **One pull request for every pending update** (Dependabot #3–#7, plus the npm packages):
+  - Builder image `node:26-bookworm` digest `fa52d16…` → `a546d3f…`.
+  - Actions: `docker/login-action` 4.7.0 → 4.8.0, `sigstore/cosign-installer` 4.1.2 → 4.1.3, `github/codeql-action/upload-sarif` 4.39.1 → 4.39.3, `actions/setup-go` 6.5.0 → 7.0.0 (`validate-metrics.yml`).
+  - npm: `@playwright/test` 1.64.1 → 1.65.0 (with the browser job's container `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:6e3fb709…`), `dependency-cruiser` 18.7.0 → 18.7.2, `@rsbuild/core` 2.3.2, `tailwindcss` and `@tailwindcss/postcss` 4.3.5 (one shared copy in the lockfile now), `@vitejs/plugin-react` 6.3.0, `@testing-library/user-event` 14.6.9, `typescript-eslint` 8.72.2.
+- **Kept:** the three `@bcbp-solutions-fzc-llc/*` packages stay on web-shell's `1.0.0-alpha.6` (they move by hand, together); `typescript` stays `~6.0.2` because `typescript-eslint` 8.72.2 supports TypeScript `<6.1.0`.
+- Checked locally: lint, arch-lint, metrics-check, typecheck, `test:ci` (442 tests; coverage unchanged), build, budget; the browser suite in CI's Playwright 1.65 Linux container (Chromium, Firefox, WebKit: 60 passed over two repeats); the linux/amd64 image with Hadolint, Trivy (0 CRITICAL/HIGH/UNKNOWN) and smoke (24 passed, 1 skipped).
+
 ### Fixed (2026-11-11 — review follow-up: decisions, access, rules and labels)
 
 - **A bid decision is saved.** `planBidDecision` now returns a tender patch (`bidDecision`, `bidRationale`, `bidDecidedBy`, `bidDecidedAt`, new optional `TenderDetail` fields) and the new command `recordBidDecision` saves it; the Risk & Bid page shows the recorded decision. The decider is the signed-in approver (`useActorName`), not a typed name. With no advisory on the tender the page shows `—`. *(Previously: success was counted and a confirmation shown, but nothing was saved; anyone could be typed as the decider; a missing advisory showed an invented "BID" at "83%".)*
