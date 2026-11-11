@@ -45,6 +45,7 @@ Each gap names what is missing, what it costs today, and who owns closing it. Th
 ### Fixed (2026-11-11 — release tooling, found by the first release)
 
 - **The release-changelog test no longer breaks once a version is cut.** `test/unit/claude/hooks.test.ts` ("accepts the real CHANGELOG.md") always cut `0.1.0` from the real file, so `npm run test:ci` failed as soon as this section existed. It now cuts the next patch after the newest released section. The release skill records it under *Notes from past runs*. *(Previously: the first `/release` run failed step 3.)*
+- **The release-tag guard no longer refuses a CHANGELOG that has the section.** `.claude/hooks/guard-release-tag.sh` runs under `set -o pipefail`; `git show …:CHANGELOG.md | grep -qF` stopped reading at the first match, `git show` died of SIGPIPE (141) on a file longer than a pipe buffer, and the hook reported the `0.1.0` section missing. It now reads all of grep's input. New test in `test/unit/claude/hooks.test.ts` (fails without the fix). *(Previously: tagging `v0.1.0` would have been refused.)*
 
 ### Changed (2026-11-11 — documentation to iam-org-membership's depth)
 

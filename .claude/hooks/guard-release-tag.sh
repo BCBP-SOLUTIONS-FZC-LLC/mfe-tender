@@ -25,7 +25,9 @@ check() { # tag, commit-ish
   sha=$(git -C "$root" rev-parse --verify -q "${rev}^{commit}") || block "$tag: '$rev' is not a commit in this repository"
   got=$(git -C "$root" show "$sha:package.json" 2>/dev/null | jq -r '.version // empty')
   [ "$got" = "$version" ] || block "$tag on ${sha:0:7}: package.json version is ${got:-missing}, not $version. Tag the release PR's merge commit, after it merges (/release, VERSIONING.md)."
-  git -C "$root" show "$sha:CHANGELOG.md" 2>/dev/null | grep -qF "## [$version] - " ||
+  # grep reads all of it (no -q): with pipefail, grep -q exiting at the first match makes git show die of
+  # SIGPIPE (141) on a CHANGELOG longer than one pipe buffer, and the check would refuse a present section.
+  git -C "$root" show "$sha:CHANGELOG.md" 2>/dev/null | grep -F "## [$version] - " >/dev/null ||
     block "$tag on ${sha:0:7}: CHANGELOG.md has no '## [$version] - YYYY-MM-DD' section (verify-changelog-entry.sh would fail the release)."
   git -C "$root" merge-base --is-ancestor "$sha" origin/main 2>/dev/null ||
     block "$tag on ${sha:0:7}: the commit is not on origin/main. Merge the release PR first, then git fetch."
