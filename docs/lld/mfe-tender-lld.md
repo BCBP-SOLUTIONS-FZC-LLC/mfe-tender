@@ -6,7 +6,7 @@
 |---|---|
 | Repository | `BCBP-SOLUTIONS-FZC-LLC/mfe-tender` (private) |
 | Deliverables | Container image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` and, from the first tag, the release `dist` tarball. `package.json` is private (`0.0.0`); nothing is published to npm |
-| Version | Merged to `main` (PR #2, `a444a93`; `main`'s CI green, image pushed and signed); nothing tagged yet (`0.0.0`), every change under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md). Pending: the dependency update [PR #8](https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/pull/8) (CI green). SemVer rules, the runtime contract and the first-tag checklist in [VERSIONING.md](../../VERSIONING.md) |
+| Version | `0.1.0`, the first release (2026-11-11; [CHANGELOG.md](../../CHANGELOG.md)), prepared on `release/v0.1.0`; the `v0.1.0` tag is pushed after that pull request merges. SemVer rules and the runtime contract in [VERSIONING.md](../../VERSIONING.md) |
 | Host | `web-shell`, which mounts this remote at `/t/<slug>/tenders/*` from [web-shell `v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0) (2026-11-11, SDK `1.0.0-alpha.6`), its first release with the route (PR #67): `RemoteBoundary remote="tenders"`, no props, `ownerDomain: tender_management`. web-shell `v0.3.0` has no tenders route (`/tenders` redirects to the dashboard). §15 item 2 |
 | Platform SDK | `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` (peer `^1.0.0-alpha.6`, provided by the shell); `webpack-preset` and `eslint-plugin` `1.0.0-alpha.6` (§12) |
 | Runtime | React 19, React Router 7, Tailwind 4 + daisyUI 5; built with Rsbuild 2 (Rspack); served by nginx 1.31 on port 8080 |
@@ -17,6 +17,7 @@
 
 | Version | Date | Change |
 |---|---|---|
+| 1.5 | 2026-11-11 | Release `0.1.0` prepared (Version row, §15 #3); the tag follows the release pull request |
 | 1.4 | 2026-11-11 | Dependency update (PR #8): `@playwright/test` 1.65.0 with its CI container, `dependency-cruiser` 18.7.2, the `node` builder digest, four Actions (§12.2, §12.5). Documentation to iam-org-membership's depth: the Narrative row points at the new ARCHITECTURE flows, the README catalogue and CONTRIBUTING; §7 links each flow's diagram. §15 #9 adds the unchecked `package.json` version; new #14 (macOS WebKit flake under Playwright 1.65) |
 | 1.3 | 2026-11-11 | web-shell `v0.4.0` released, its first release with the tenders route: Host line, §15 #2 (now deployment and mfe-tender's first release) and #8 name the release instead of PR #67 |
 | 1.2 | 2026-11-11 | web-shell PR #67 merged into its `main` as `9b62254`, unreleased (Host line, §15 #2 and #8) |
@@ -520,7 +521,7 @@ Laid out as mfe-dashboard's `test/` ([test/README.md](../../test/README.md)). Th
 | `test/browser` | `npm run test-browser` (after a build) | The production standalone page in Chromium, Firefox and WebKit: journeys, nested reload, CSP violations, axe WCAG 2.1 AA in light and dark |
 | `test/smoke` | `npm run test-smoke`; CI `smoke` | The image or a deployment: document, SPA rule (404 paths, dotted routes), root-absolute scripts, `remoteEntry.js` (CORS, CORP, gzip), manifest integrity, the SDK-validated runtime file, headers |
 
-The gate is 95% on statements, branches, functions and lines, plus every `src/domain/` file above 95% (`.github/scripts/coverage-gate.mjs`). Today: 99.12% / 98.02% / 99.81% / 99.18% with 442 tests in 47 files. The image smoke run has 24 passed and 1 skipped; the browser suite has 30 passed.
+The gate is 95% on statements, branches, functions and lines, plus every `src/domain/` file above 95% (`.github/scripts/coverage-gate.mjs`). Today: 99.12% / 98.02% / 99.81% / 99.18% with 448 tests in 47 files. The image smoke run has 24 passed and 1 skipped; the browser suite has 30 passed.
 
 ## 15. Open Items
 
@@ -528,7 +529,7 @@ The gate is 95% on statements, branches, functions and lines, plus every `src/do
 |---|---|---|
 | 1 | No tenders API: rows, registers and intake are fixtures, and edits live in SDK storage. When an API exists, an HTTP `TenderRepository` on the SDK's `createApiClient` replaces the fixture adapter in `app/providers/composition.ts`, and only there. Uploads need an upload API (today only the name and hash are kept) | mfe-tender, Tender Service |
 | 2 | Deployment. [web-shell `v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0) has the `/t/:slug/tenders/*` route. What remains: mfe-tender's own first release (item 3); each environment's shell manifest needs the `tenders` entry with `ownerDomain: tender_management` (or the metrics stay silent) and, until CloudFront, an ingress route for `/remotes/tenders/`. Deploy the pair together on SDK `1.0.0-alpha.6` (web-shell `v0.4.0` or later with mfe-tender's first tag) | platform deployment, mfe-tender |
-| 3 | Nothing is tagged; `0.0.0`. The first tag needs a `## [X.Y.Z]` CHANGELOG section ([runbook-release](../runbook-release.md)) | mfe-tender |
+| 3 | The first release `0.1.0` is prepared (CHANGELOG section, `package.json`); the `v0.1.0` tag and `release.yml`'s GitHub Release follow the release pull request ([runbook-release](../runbook-release.md)) | mfe-tender |
 | 4 | Several controls only show a message: Upload Enquiry and bulk assignment on the list, Translate and Compare on documents, Preview Steps on stages, Request generation and Open Sections (a mock deep link to Drafting) on deliverables, and Download on submission. Parse status never advances after upload. They need the document, workflow, drafting and intake services | mfe-tender, product |
 | 5 | Every screen is in one chunk: no route-level lazy loading. It is within the bundle budget, but the remote could load each workspace tab on demand | mfe-tender |
 | 6 | Only an English catalogue. Layout is logical (RTL-ready), but the shell must set `<html dir>`, and directional icons need a check | mfe-tender, web-shell |

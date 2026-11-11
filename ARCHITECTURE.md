@@ -4,7 +4,7 @@ This document describes the internal structure, dependency direction, browser fl
 
 `mfe-tender` is a **private Rsbuild application** (`github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`, Node.js 26 in CI, React 19.3) built on the platform SDK (`@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6`). The npm package name is `mfe-tender` and `"private": true`. Nothing installs it. What ships is a static bundle: a Module Federation remote (`tenders`, container `__platform_mfe_tenders`, expose `./App`) and a standalone page for opening the same screens without the shell. The production process is nginx on port **8080**, uid **101**. There is no API server, database, or message bus in this repository. Tender rows are fixtures until a tenders API exists.
 
-Nothing is tagged yet. `package.json` `version` is `0.0.0`. Image tags, the SemVer contract, and how to cut a release are in [VERSIONING.md](./VERSIONING.md). The contract, rules, flows and open items are in detail in the [LLD](docs/lld/mfe-tender-lld.md); the decisions are in the [ADRs](docs/adr/README.md).
+The first release is `0.1.0` (tag pending). Image tags, the SemVer contract, and how to cut a release are in [VERSIONING.md](./VERSIONING.md). The contract, rules, flows and open items are in detail in the [LLD](docs/lld/mfe-tender-lld.md); the decisions are in the [ADRs](docs/adr/README.md).
 
 | This remote owns | Lives elsewhere |
 |---|---|
@@ -18,7 +18,7 @@ Drafting screens C9–C11 are another remote. This one links away; it does not r
 
 **Does not own:** sign-in, MFA, tokens, session, sign-out and the workspace slug (web-shell and the SDK's `/auth`); roles and the role → permission map (web-shell `src/domain/rules/permissions.ts`); authorisation (the APIs; every check here is a UI hint); a tenders API, an upload API and durable writes (not built: the fixture adapter stands in); the remote manifest, SRI enforcement and the kill switch (web-shell and the SDK's `/mfe`); Tier 1 browser metrics and the `/otel` export (the SDK, started by the shell); hosting in an environment (platform deployment).
 
-**Status (2026-11-11):** PR #2 merged into `main` (`a444a93`; CI green, image pushed and signed); the dependency update PR #8 is open (CI green); nothing tagged (`0.0.0`). Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release with `/t/<slug>/tenders/*`. Gates: 442 tests, coverage 99.12 / 98.02 / 99.81 / 99.18, browser suite in three engines, image smoke and Trivy green. Open items: [LLD §15](docs/lld/mfe-tender-lld.md#15-open-items).
+**Status (2026-11-11):** PR #2 merged into `main` (`a444a93`; CI green, image pushed and signed); dependencies (PR #8) and docs (PR #9) merged; release `0.1.0` prepared, tag `v0.1.0` pending. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release with `/t/<slug>/tenders/*`. Gates: 448 tests, coverage 99.12 / 98.02 / 99.81 / 99.18, browser suite in three engines, image smoke and Trivy green. Open items: [LLD §15](docs/lld/mfe-tender-lld.md#15-open-items).
 
 Only `BUILD_VERSION` is compiled into the standalone bundle (build once, deploy everywhere). Everything the page needs from an environment, including its `environment` and `auth.signInUrl`, is `/config/runtime.json`. Inside the shell, the shell has already loaded that file and this remote does not.
 

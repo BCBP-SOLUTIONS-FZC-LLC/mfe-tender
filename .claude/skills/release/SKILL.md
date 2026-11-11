@@ -70,3 +70,7 @@ Then `gh release view v$ARGUMENTS`: `mfe-tender_v$ARGUMENTS_dist.tar.gz`, the ma
 ## 7. After
 
 Run `/release-status $ARGUMENTS`, delete the merged release branch, and tell the shell's operators what to change in `/remotes/manifest.json` (absolute `entry`, the new `integrity` from the release's `remote-manifest-entry.json`, `ownerDomain: tender_management`), and whether the SDK pin, the expose, the props or the routes changed.
+
+## Notes from past runs
+
+- **v0.1.0 (2026-11-11), the first run.** Step 3's `npm run test:ci` failed: `test/unit/claude/hooks.test.ts` ("accepts the real CHANGELOG.md") always cut `0.1.0` from the real file, so it broke as soon as that section existed. It now cuts the next patch after the newest released section. Also check, in step 2, that the status lines outside the four named here say the release is prepared: ARCHITECTURE's intro and status, the LLD's Version row and §15 #3, README's `BUILD_VERSION` row and manifest example, the new `[Unreleased]` copy of *Known gaps* (Pre-v1, Deployment). Never write the literal heading text `## [<version>]` for the version being cut anywhere else in `CHANGELOG.md`: `release-changelog.mjs` refuses it.

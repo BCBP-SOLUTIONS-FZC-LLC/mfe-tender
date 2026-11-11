@@ -39,7 +39,7 @@ Business-rule failure codes (`already-decided`, `expiry-invalid` …) are intern
 
 ### Guarantees
 
-- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. Nothing is tagged. `package.json` `version` is `0.0.0`; `main` carries the full remote (PR #2) and its images are published from `ci.yml`. The table above still says what would be more disruptive than what within `v0.x`. A host should not assume `v0.x` compatibility across a MINOR bump the way it could once `v1.0.0` ships.
+- **Pre-`v1.0.0` (current status):** per [SemVer §4](https://semver.org/#spec-item-4), anything may change at any time while the major version is `0`. The first release is `0.1.0` (`package.json` `0.1.0`; the `v0.1.0` tag is pushed after the release pull request merges); `main`'s images are also published from `ci.yml`. The table above still says what would be more disruptive than what within `v0.x`. A host should not assume `v0.x` compatibility across a MINOR bump the way it could once `v1.0.0` ships.
 - **MAJOR (once `v1` ships):** breaking changes to the runtime contract ship as `v2.0.0` with migration notes in the CHANGELOG.
 - **MINOR:** safe to roll the image forward without changing the shell's import of `tenders` `./App`, unless you opt into a new capability. The shell still has to serve a manifest entry whose `integrity` matches the new `remoteEntry.js`.
 - **PATCH:** drop-in image replacement, with that same manifest update. Upgrade recommended for security fixes. Every image is CVE-scanned (see below).
@@ -48,10 +48,10 @@ Business-rule failure codes (`already-decided`, `expiry-invalid` …) are intern
 
 | Version | Status | Image tag | Notes |
 |---------|--------|-----------|-------|
-| `main` | **Unreleased** | `main`, `sha-<short>` (Cosign-signed by `ci.yml`) | [CHANGELOG.md](CHANGELOG.md) is entirely under `[Unreleased]`. `package.json` `version` is `0.0.0`. Platform packages `1.0.0-alpha.6`. Host: web-shell `v0.4.0` or later. Not deployed to any environment |
-| `< v0.1.0` | — | — | No tagged Git releases |
+| `v0.1.0` | **Current** (tag pending: pushed after the release pull request merges) | `0.1.0`, `0.1`, `0`, `latest` (from `release.yml`) | The first release: the full remote (C1–C8, C12–C17), the domain rules, the four Tier 3 metrics, the nginx image. Platform packages `1.0.0-alpha.6`. Host: web-shell `v0.4.0` or later. Not deployed to any environment yet. Rollback: none (first release) |
+| `main` | Unreleased | `main`, `sha-<short>` (Cosign-signed by `ci.yml`) | What `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) lists since `0.1.0` |
 
-No support window has started: nothing tagged is running in an environment. Once a `v1.0.0` ships, this section will name the current tag, its rollback, and how long a superseded major line receives security-only fixes (the platform convention: security fixes only, for a period the platform team sets).
+No support window has started: `v0.1.0` is pre-`v1`, and nothing is running in an environment yet. Once a `v1.0.0` ships, this section will name the current tag, its rollback, and how long a superseded major line receives security-only fixes (the platform convention: security fixes only, for a period the platform team sets).
 
 ### Before the first tag
 
@@ -222,7 +222,7 @@ None of these packages is re-exported: a host depends on the federation contract
 
 | File | Purpose |
 |------|---------|
-| [CHANGELOG.md](./CHANGELOG.md) | What is true of the tree. Nothing is tagged, so it is all under `[Unreleased]` |
+| [CHANGELOG.md](./CHANGELOG.md) | `0.1.0` (the first release) and what has changed since under `[Unreleased]`, with the known gaps |
 | [docs/lld/mfe-tender-lld.md](./docs/lld/mfe-tender-lld.md) | The runtime contract in full (§4), SDK usage, rules, failure handling (§11), release (§12.5), open items (§15) |
 | [docs/observability.md](./docs/observability.md), [monitoring/](./monitoring) | The metric contract (names, labels, closed values) and the rules, SLOs and dashboard that key off it |
 | [docs/runbook-image-scan.md](./docs/runbook-image-scan.md) | A red Hadolint, digest-pin, Trivy or smoke job |

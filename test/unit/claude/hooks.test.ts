@@ -183,8 +183,13 @@ describe('release-changelog.mjs', () => {
 
   it('accepts the real CHANGELOG.md (without writing it)', async () => {
     const { readFileSync } = await import('node:fs')
-    const out = releaseChangelog(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), '0.1.0', '2026-11-12')
+    const text = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+    // The next patch after the newest released section (0.1.0 before the first release): a fixed
+    // version would already be cut once that release exists, and the script rightly refuses it.
+    const latest = /^## \[(\d+)\.(\d+)\.(\d+)\]/m.exec(text)
+    const next = latest ? `${latest[1]}.${latest[2]}.${Number(latest[3]) + 1}` : '0.1.0'
+    const out = releaseChangelog(text, next, '2099-01-01')
     expect(out).toMatch(/## \[Unreleased\]\n\n### Known gaps\n/)
-    expect(out).toContain('## [0.1.0] - 2026-11-12\n')
+    expect(out).toContain(`## [${next}] - 2099-01-01\n`)
   })
 })
