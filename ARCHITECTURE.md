@@ -212,7 +212,7 @@ Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment
 
 ## Routing
 
-`useInRouterContext()` is the branch, but `react-router-dom` is not shared, so under web-shell's router the remote's own copy reports no router. Inside web-shell (PR #67, merged as `9b62254` and unreleased, mounts `/t/:slug/tenders/*`) and standalone alike, the remote mounts its own `BrowserRouter`; its basename is the SDK workspace prefix and slug (`workspaceBasename`, e.g. `/t/acme`) when the URL is under a workspace, and it sends `/` and unknown paths to `/tenders`. Relative routes (`index`, `intake`, `:tenderId/*`) under the host's router apply only to a host that shares this remote's `react-router-dom`: none today. The two routers share the URL but not navigation ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)).
+`useInRouterContext()` is the branch, but `react-router-dom` is not shared, so under web-shell's router the remote's own copy reports no router. Inside web-shell (`v0.4.0` and later mount `/t/:slug/tenders/*`) and standalone alike, the remote mounts its own `BrowserRouter`; its basename is the SDK workspace prefix and slug (`workspaceBasename`, e.g. `/t/acme`) when the URL is under a workspace, and it sends `/` and unknown paths to `/tenders`. Relative routes (`index`, `intake`, `:tenderId/*`) under the host's router apply only to a host that shares this remote's `react-router-dom`: none today. The two routers share the URL but not navigation ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)).
 
 > Source: [`docs/architecture/mermaid/routing.mmd`](docs/architecture/mermaid/routing.mmd)
 

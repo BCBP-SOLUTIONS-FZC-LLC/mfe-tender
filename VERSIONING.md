@@ -181,7 +181,7 @@ Both match the `v[0-9]*.[0-9]*.[0-9]*-*` tag trigger and produce a signed, scann
 
 | mfe-tender | Node | React | Platform SDK | Shell |
 |------------|------|-------|--------------|-------|
-| Unreleased (`main`) | 26 (image builder `node:26-bookworm`, CI `node-version: 26`) | `^19.3.0` in this repo. When the shell loads the remote, React comes from the shell's share scope | `@bcbp-solutions-fzc-llc/*` `1.0.0-alpha.6`, all three on one version | A web-shell whose shared SDK satisfies `^1.0.0-alpha.6` and is not older than this pin. Container `__platform_mfe_tenders`, expose `./App`. The shell does not mount `/tenders` until that route exists there |
+| Unreleased (`main`) | 26 (image builder `node:26-bookworm`, CI `node-version: 26`) | `^19.3.0` in this repo. When the shell loads the remote, React comes from the shell's share scope | `@bcbp-solutions-fzc-llc/*` `1.0.0-alpha.6`, all three on one version | A web-shell whose shared SDK satisfies `^1.0.0-alpha.6` and is not older than this pin. Container `__platform_mfe_tenders`, expose `./App`. web-shell `v0.4.0` (SDK `1.0.0-alpha.6`) is the first release that mounts `/t/:slug/tenders/*`; `v0.3.0` and earlier have no tenders route |
 
 Keycloak is not a dependency of this image. Sign-in stays in the shell. The standalone page reads `auth.signInUrl` from `/config/runtime.json` when a deployment sets it, and otherwise reloads its root. The runtime process is nginx and the static files.
 

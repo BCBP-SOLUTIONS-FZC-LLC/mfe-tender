@@ -6,7 +6,7 @@ The flows a change most often touches, in order. Diagrams: [`ARCHITECTURE.md`](.
 
 1. The shell reads `/remotes/manifest.json`, then `loadRemote('tenders', './App')`: `remoteEntry.js` (with `integrity`) defines `var __platform_mfe_tenders`; the shell calls `init(shareScope)` with its React, `react/jsx-runtime` and the SDK subpaths (`auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage`), then `get('./App')`.
 2. Importing the routes module registers the `tenders` catalogue (`infrastructure/configuration/messages.ts`) and the CSS.
-3. The shell (web-shell PR #67, merged as `9b62254`, ships after `v0.3.0`) renders `<App />` with no props under its router at `/t/:slug/tenders/*` inside its `RemoteBoundary`. `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: `App` mounts its own `BrowserRouter` with `workspaceBasename(pathname)` and routes `/tenders/*`. The shell's router changing the URL does not re-render it (LLD §15 item 13).
+3. The shell (web-shell `v0.4.0` and later) renders `<App />` with no props under its router at `/t/:slug/tenders/*` inside its `RemoteBoundary`. `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: `App` mounts its own `BrowserRouter` with `workspaceBasename(pathname)` and routes `/tenders/*`. The shell's router changing the URL does not re-render it (LLD §15 item 13).
 4. `TenderServicesProvider` hands presentation `composition.ts`'s fixture repository and metrics telemetry; `AppShellLayout` wraps each page in `MFEErrorBoundary` (`resetKeys` = path).
 5. Nothing here calls `initializeCore`, loads `runtime.json`, starts telemetry or signs in: the shell already did.
 
