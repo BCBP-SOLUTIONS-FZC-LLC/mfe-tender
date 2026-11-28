@@ -445,7 +445,7 @@ The preset's `SdkVersionPlugin` fails the build unless the installed SDK is the 
 | `@bcbp-solutions-fzc-llc/frontend-sdk` | dev `1.0.0-alpha.6`, peer `^1.0.0-alpha.6` | web-shell's version; never a runtime dependency |
 | `@bcbp-solutions-fzc-llc/webpack-preset`, `eslint-plugin` | `1.0.0-alpha.6` | Same as web-shell |
 | `react-router-dom` | 7 | The remote's own router, not shared |
-| `@fontsource-variable/geist`, `inter` | — | Standalone page only (`font-src 'self'`) |
+| `@fontsource-variable/inter` | — | Standalone page only (`font-src 'self'`) |
 | `dependency-cruiser` | `18.7.2` (exact) | `npm run arch-lint` |
 | `@playwright/test` | `1.65.0` (exact), dev | `npm run test-browser` |
 | `axe-core` | `^4.14.0`, dev | WCAG 2.1 AA checks in `test/browser` |

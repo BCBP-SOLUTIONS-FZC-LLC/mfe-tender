@@ -725,7 +725,7 @@ Two different pages enforce a policy.
 | Standalone image | `nginx/document-headers.conf` on `/` and the SPA fallback: `default-src 'self'`; script, style, font and connect `'self'`; `img-src 'self' data:`; `frame-ancestors 'none'`; `X-Frame-Options: DENY`; `X-Robots-Tag: noindex`. No Trusted Types policy. The image sends this itself; it is not waiting on CloudFront |
 | `remoteEntry.js` and hashed chunks | Security headers (`nosniff`, referrer policy) and CORS. Not the document CSP |
 
-`rsbuild.config.ts` sets `inlineScripts` and `inlineStyles` to false. Fonts for the standalone page come from `@fontsource-variable/geist` and `@fontsource-variable/inter`, the same packages as the shell, bundled under `/assets/`.
+`rsbuild.config.ts` sets `inlineScripts` and `inlineStyles` to false. Fonts for the standalone page come from `@fontsource-variable/inter`, the same package as the shell, bundled under `/assets/`.
 
 `test/browser` serves the production build with the document policy from `nginx/document-headers.conf`, so a real engine runs under that policy. `test/smoke` checks the image itself: gzip, `/healthz`, and that `*.map` was deleted before the image was packed.
 
