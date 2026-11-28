@@ -10,6 +10,10 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ## [Unreleased]
 
+### Changed (2026-11-28 — Inter only)
+
+- **One typeface, as in web-shell:** `font-sans` in `tailwind.config.js` is `Inter Variable` then the system fonts, and `@fontsource-variable/geist` is removed (`package.json`, `package-lock.json`, the import in `main.tsx`). The remote draws in the same typeface standalone and inside the shell. *(Previously: Geist first, Inter second.)*
+
 ### Known gaps
 
 Each gap names what is missing, what it costs today, and who owns closing it. The same list, numbered, is [LLD §15](docs/lld/mfe-tender-lld.md#15-open-items).

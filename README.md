@@ -252,7 +252,7 @@ Details: [ARCHITECTURE.md](./ARCHITECTURE.md) § Browser storage and § Cache st
 | `react`, `react-dom` | 19.3 | Taken from the shell when loaded as a remote. Bundled in the standalone page |
 | `react-router-dom` | 7 | This remote's own router. Not shared with the shell |
 | `@opentelemetry/api` | `1.10.0` (exact) | Shared singleton. The SDK's telemetry runs on it |
-| Tailwind 4, daisyUI, `@fontsource-variable/*` | — | Local UI and self-hosted Geist and Inter |
+| Tailwind 4, daisyUI, `@fontsource-variable/*` | — | Local UI and self-hosted Inter |
 | `dependency-cruiser` | `18.7.2` (dev, exact) | `npm run arch-lint` |
 | `@playwright/test` | `1.65.0` (dev, exact) | `npm run test-browser` |
 
@@ -537,7 +537,7 @@ The image takes `BUILD_VERSION` and `SOURCE_DATE_EPOCH` as build args. Nothing e
 | **Storage** | Theme and edits go through `storage('tenders')`, which the SDK namespaces and clears on logout. Anonymous writes are ignored |
 | **Logout target** | `auth.signInUrl` from the deployment's `/config/runtime.json`, else `/`. An open navigation, so the deployment sets it |
 | **Remote code** | The shell executes `./App` in the shell origin. `remoteEntry.js` is pinned by `integrity` outside local, dev and test |
-| **CSP** | The standalone image sends `script-src 'self'` and `font-src 'self'` on the document (self-hosted Geist and Inter, no inline script or style). No Trusted Types policy. Inside the shell, the shell's CSP applies |
+| **CSP** | The standalone image sends `script-src 'self'` and `font-src 'self'` on the document (self-hosted Inter, no inline script or style). No Trusted Types policy. Inside the shell, the shell's CSP applies |
 | **Source maps** | Hidden at build, deleted from the image, `404` if requested. A release keeps `sourcemaps-<tag>` as a workflow artifact |
 | **Fixture data** | Names and emails in `src/infrastructure/api/tender-fixtures.ts` are sample rows |
 | **Permissions** | UI hints (`Can`, `useReadOnly`). The bid decision and every access change also need a fresh MFA login (`useStepUp`). Standalone is anonymous. The gateway still decides |

@@ -953,7 +953,7 @@ The accepted records are [docs/adr](docs/adr/README.md). The ones that shape thi
 
 10. **Source maps are hidden, then removed from the image.** The build emits them so a release can upload `sourcemaps-<tag>`. The image and the Release tarball do not contain them, and nginx 404s a request for one.
 
-11. **Fonts are self-hosted on the standalone page.** Geist and Inter come from Fontsource, the same packages as the shell, so `font-src 'self'` holds. Inside the shell, the shell's document provides them.
+11. **Fonts are self-hosted on the standalone page.** Inter comes from Fontsource, the same package as the shell, so `font-src 'self'` holds. Inside the shell, the shell's document provides them.
 
 12. **Business rules are pure `plan*` functions in the domain.** Pages never decide an outcome themselves: each check (intake already decided, a past expiry, a closed stage, an unquarantined document) is a rule that takes "today" or "now" as input and is tested both ways (`test/unit/domain/rule-paths.test.ts`).
 

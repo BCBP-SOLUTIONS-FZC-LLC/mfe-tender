@@ -163,7 +163,7 @@ The 18 values of `TENDER_ACTIONS` are a closed label set on `tender_management_t
 
 1. `src/presentation/components/` for UI that stays here until `platform-design-system` exists. `src/presentation/features/tender/` for tender hooks. `src/shared/hooks/` for hooks with no tender rules (drafts, actor name). `src/shared/ui/theme/` for the theme. `src/shared/utilities/` for pure helpers.
 2. A component may import `shared/`, `domain/` as types, React, and SDK `/i18n`, `/problem` and `/react`. A tender hook may also import application and SDK `/logging`, and reads adapters from `TenderServicesProvider`. Neither imports `infrastructure/` or `app/`.
-3. Tailwind classes for styling. Fonts on the standalone page come from Fontsource (Geist and Inter), so `font-src 'self'` holds. No inline script in `index.html`.
+3. Tailwind classes for styling. Fonts on the standalone page come from Fontsource (Inter), so `font-src 'self'` holds. No inline script in `index.html`.
 
 ### Changing the fixture
 
