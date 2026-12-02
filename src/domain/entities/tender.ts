@@ -1,3 +1,4 @@
+import type { StageRun } from './stage-run'
 export type LifecycleState =
   | 'Intake'
   | 'Qualification'
@@ -97,16 +98,16 @@ export type RiskItem = {
   departmentInput?: string
 }
 
+/** `id` is the Stage key: what Tender sends the workflow engine as `business_key`. */
 export type StageWorkflow = {
   id: string
   stageName: string
   workflowBinding: string
   stageState: StageState
-  workflowInstanceState: string
-  progress: number
+  /** Every workflow run started for this Stage (its `business_key`), live or finished; see `runForStage`. */
+  runs: StageRun[]
+  /** Fixture-only until C7b: the free-text assignee override (LLD §7.13). */
   assignees: string[]
-  pausedReason?: string
-  steps?: string[]
 }
 
 export type DeliverableItem = {

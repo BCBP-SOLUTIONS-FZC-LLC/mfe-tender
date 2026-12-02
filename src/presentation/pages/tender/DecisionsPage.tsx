@@ -18,6 +18,7 @@ import { useDraft } from '../../../shared/hooks/useDraft'
 import { newId, useActorName } from '../../../shared/hooks/useActor'
 import { APP_ID } from '../../../shared/constants/app'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { card } from '../../components/styles'
 
 export default function DecisionsPage() {
   const tenderRepository = useTenderRepository()
@@ -58,7 +59,7 @@ export default function DecisionsPage() {
 
       {message ? <MessageBanner tone="info">{message}</MessageBanner> : null}
 
-      <div className="grid gap-3 rounded-xl border border-aura-border bg-aura-surface p-3 sm:grid-cols-3">
+      <div className={`${card} grid gap-3 p-3 sm:grid-cols-3`}>
         <Field label={t('decisions.decisionType')}>
           <Select value={kind} onChange={setKind}>
             <option value="all">{t('decisions.all')}</option>

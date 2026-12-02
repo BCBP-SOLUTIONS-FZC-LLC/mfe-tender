@@ -1,9 +1,8 @@
-// TenderServicesProvider, the data hooks' load-failure and edit paths, and App's user label.
+// TenderServicesProvider, the data hooks' load-failure and edit paths, and the edit paths.
 import { StrictMode, type ReactNode } from 'react'
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import App from '../../../src/App'
 import type { TenderRepository } from '../../../src/domain/repositories/tender-repository'
 import {
   useEditableList,
@@ -109,19 +108,5 @@ describe('data hooks', () => {
     await waitFor(() => expect(load).toHaveBeenCalled())
     await act(async () => {})
     expect(result.current[0]).toEqual([])
-  })
-})
-
-describe('App user label', () => {
-  it('falls back to the signed-in name when the user has no email', async () => {
-    startPlatform({ user: { sub: 'u-9', name: 'Named Person' } })
-    render(
-      <MemoryRouter basename="/t/demo" initialEntries={['/t/demo/tenders']}>
-        <Routes>
-          <Route path="/tenders/*" element={<App />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    expect((await screen.findAllByText(/Named Person/)).length).toBeGreaterThan(0)
   })
 })

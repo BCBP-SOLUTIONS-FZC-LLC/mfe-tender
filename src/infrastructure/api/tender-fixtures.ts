@@ -1,3 +1,4 @@
+import type { StageRun, VersionNode } from '../../domain/entities/stage-run'
 import type {
   AccessGrant,
   ActivityItem,
@@ -432,54 +433,103 @@ export const MOCK_RISKS: RiskItem[] = [
   },
 ]
 
+const WORKFLOW_ID = 'wf-government-review'
+const VERSION_ID = 'wfv-government-review-5'
+const FIXTURE_STARTER = { userId: 'u-fixture-admin', name: 'Tender Admin' }
+
+const STEP = (nodeKey: string, name: string, roleLevel: string): VersionNode => ({
+  nodeKey,
+  nodeId: nodeKey,
+  name,
+  stageType: roleLevel === 'approver' ? 'approve' : roleLevel === 'reviewer' ? 'review' : 'prep',
+  roleLevel,
+  departmentLabel: 'Tender Management',
+  iamDepartmentId: 'dept-tender-management',
+  defaultUserIds: [],
+})
+
+function fixtureRun(
+  stageId: string,
+  status: StageRun['status'],
+  steps: VersionNode[],
+  doneKeys: string[],
+  people: string[],
+  extra: Partial<StageRun> = {},
+): StageRun {
+  const open = steps.find((n) => !doneKeys.includes(n.nodeKey))
+  return {
+    id: `run-${stageId}`,
+    workflowId: WORKFLOW_ID,
+    workflowVersionId: VERSION_ID,
+    workflowName: 'Government Tender Review',
+    versionNumber: 5,
+    businessKey: stageId,
+    status,
+    currentNodeKeys: status === 'RUNNING' && open ? [open.nodeKey] : [],
+    savedNodeKeys: [],
+    startedBy: FIXTURE_STARTER,
+    startedAt: '2026-10-01T09:00:00Z',
+    completedAt: status === 'COMPLETED' ? '2026-10-20T15:00:00Z' : undefined,
+    recordVersion: 1,
+    versionNodes: steps,
+    // As the engine does: a task exists for each finished step and the open one, none for a step not reached yet.
+    tasks: steps.flatMap((n, i) => (doneKeys.includes(n.nodeKey) || n === open ? [n] : []).map(() => ({
+      id: `task-${stageId}-${i}`,
+      nodeKey: n.nodeKey,
+      status: doneKeys.includes(n.nodeKey) ? 'COMPLETED' : n === open ? 'IN_PROGRESS' : 'READY',
+      assigneeMode: 'single',
+      assigneeCount: 1,
+      recordVersion: 1,
+      assignees: people.map((name) => ({ userId: `u-${name}`, name })),
+    }))),
+    ...extra,
+  }
+}
+
+const QUALIFICATION_STEPS = [STEP('eligibility', 'Eligibility check', 'preparator'), STEP('completeness', 'Document completeness', 'reviewer'), STEP('conflict', 'Conflict check', 'approver')]
+const BID_STEPS = [STEP('risk', 'Risk review', 'reviewer'), STEP('decision', 'Decision record', 'approver')]
+const DRAFTING_STEPS = [STEP('legal', 'Legal Review', 'reviewer'), STEP('commercial', 'Commercial Review', 'reviewer'), STEP('technical', 'Technical Approval', 'approver'), STEP('executive', 'Executive Signoff', 'approver')]
+
 export const MOCK_STAGES: StageWorkflow[] = [
   {
     id: 'st-1',
     stageName: 'Qualification',
     workflowBinding: 'Government Tender Review V5',
     stageState: 'Complete',
-    workflowInstanceState: 'Complete',
-    progress: 100,
     assignees: ['Tender Admin'],
-    steps: ['Eligibility check', 'Document completeness', 'Conflict check'],
+    runs: [fixtureRun('st-1', 'COMPLETED', QUALIFICATION_STEPS, QUALIFICATION_STEPS.map((n) => n.nodeKey), ['Tender Admin'])],
   },
   {
     id: 'st-2',
     stageName: 'Bid/No-Bid',
     workflowBinding: 'Government Tender Review V5',
     stageState: 'Complete',
-    workflowInstanceState: 'Complete',
-    progress: 100,
     assignees: ['Tender Admin', 'Commercial'],
-    steps: ['Risk review', 'Decision record'],
+    runs: [fixtureRun('st-2', 'COMPLETED', BID_STEPS, BID_STEPS.map((n) => n.nodeKey), ['Tender Admin', 'Commercial'])],
   },
   {
     id: 'st-3',
     stageName: 'Drafting',
     workflowBinding: 'Government Tender Review V5',
     stageState: 'In progress',
-    workflowInstanceState: 'Running',
-    progress: 65,
     assignees: ['Civil Lead', 'HSE'],
-    steps: ['Legal Review', 'Commercial Review', 'Technical Approval', 'Executive Signoff'],
+    runs: [fixtureRun('st-3', 'RUNNING', DRAFTING_STEPS, ['legal', 'commercial'], ['Civil Lead', 'HSE'])],
   },
   {
     id: 'st-4',
     stageName: 'Review',
     workflowBinding: 'Government Tender Review V5',
     stageState: 'Not started',
-    workflowInstanceState: 'Pending',
-    progress: 0,
     assignees: ['Commercial'],
+    runs: [],
   },
   {
     id: 'st-5',
     stageName: 'Submission',
     workflowBinding: 'Government Tender Review V5',
     stageState: 'Not started',
-    workflowInstanceState: 'Waiting',
-    progress: 0,
     assignees: [],
+    runs: [],
   },
 ]
 

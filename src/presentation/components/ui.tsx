@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { formatDate as formatLocaleDate, formatNumber, problemMessage, t } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { isProblemError, type ApiError } from '@bcbp-solutions-fzc-llc/frontend-sdk/problem'
 import { APP_ID } from '../../shared/constants/app'
+import { btnOutline, btnPrimary, card, cardBody, cardHeader, cardTitle, input, th } from './styles'
 import { calendarDate } from '../../shared/utilities/dates'
 import type { EvidenceStatus, LifecycleStep } from '../../domain/entities/tender'
 
@@ -50,16 +51,14 @@ export function Panel({
   className?: string
 }) {
   return (
-    <section
-      className={`rounded-xl border border-aura-border bg-aura-surface p-4 shadow-sm ${className}`}
-    >
+    <section className={`${card} ${className}`}>
       {title || actions ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title ? <h2 className="m-0 text-sm font-semibold text-aura-text">{title}</h2> : <span />}
+        <div className={cardHeader}>
+          {title ? <h2 className={cardTitle}>{title}</h2> : <span />}
           {actions}
         </div>
       ) : null}
-      {children}
+      <div className={cardBody}>{children}</div>
     </section>
   )
 }
@@ -84,7 +83,7 @@ export function MetricTile({
           ? 'text-emerald-700'
           : 'text-aura-text'
   return (
-    <div className="rounded-xl border border-aura-border bg-aura-surface px-4 py-3 shadow-sm">
+    <div className={`${card} px-4 py-3`}>
       <p className="m-0 text-[0.65rem] font-semibold uppercase tracking-wide text-aura-muted">
         {label}
       </p>
@@ -134,7 +133,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="cursor-pointer rounded-lg border-0 bg-[linear-gradient(90deg,#ff4fa3_0%,#8b5cf6_100%)] px-3.5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+      className={btnPrimary}
     >
       {children}
     </button>
@@ -155,7 +154,7 @@ export function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="cursor-pointer rounded-lg border border-aura-border bg-aura-surface px-3.5 py-2 text-sm font-medium text-aura-text hover:bg-aura-hover disabled:cursor-not-allowed disabled:opacity-60"
+      className={btnOutline}
     >
       {children}
     </button>
@@ -190,7 +189,7 @@ export function Select({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-md border border-aura-border bg-aura-surface px-2.5 py-2 text-sm text-aura-text outline-none focus:border-[#ff2d9a]"
+      className={input}
     >
       {children}
     </select>
@@ -221,7 +220,7 @@ export function TextInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full rounded-md border border-aura-border bg-aura-surface px-2.5 py-2 text-sm text-aura-text outline-none focus:border-[#ff2d9a]"
+      className={input}
     />
   )
 }
@@ -243,7 +242,7 @@ export function TextArea({
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={rows}
-      className="w-full rounded-md border border-aura-border bg-aura-surface px-2.5 py-2 text-sm text-aura-text outline-none focus:border-[#ff2d9a]"
+      className={input}
     />
   )
 }
@@ -261,9 +260,9 @@ export function DataTable({
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-start text-sm" style={{ minWidth }}>
         <thead>
-          <tr className="border-b border-aura-border text-xs uppercase tracking-wide text-aura-muted">
+          <tr className="border-b border-aura-border">
             {headers.map((h) => (
-              <th key={h} className="px-2 py-2 font-medium">
+              <th key={h} className={th}>
                 {h}
               </th>
             ))}

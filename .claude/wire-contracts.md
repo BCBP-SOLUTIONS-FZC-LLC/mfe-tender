@@ -9,9 +9,9 @@ What crosses this remote's boundary: to the shell, the browser, storage, telemet
 | Remote name / manifest key | `tenders` (`APP_ID`, `shared/constants/app.ts`) | `test/integration/remote-entry.test.tsx` |
 | Container global | `var __platform_mfe_tenders`, defined synchronously (preset `containerName('tenders')`) | same; `smoke-tests.sh` |
 | Expose | `./App` → `src/App.tsx` | same |
-| Consumed shared modules | `react`, `react/jsx-runtime`, SDK `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage`; never `core`; `react-router-dom` bundled, not shared | same |
-| SDK pin | `frontend-sdk`, `webpack-preset`, `eslint-plugin` all `1.0.0-alpha.6` exactly (web-shell's); peer `^1.0.0-alpha.6`; never bundled (`import: false`) | `SdkVersionPlugin`, `test/unit/sdk/dependency-rules.test.ts` |
-| Props | `userLabel?: string`, `onLogout?: () => void` | `test/unit/app/remote.test.tsx`, `shell-layout.test.tsx` |
+| Consumed shared modules | `react`, `react/jsx-runtime`, SDK `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`; never `core`; `react-router-dom` bundled, not shared | same |
+| SDK pin | `frontend-sdk`, `webpack-preset`, `eslint-plugin` all `1.0.0-alpha.10` exactly (web-shell's); peer `^1.0.0-alpha.10`; never bundled (`import: false`) | `SdkVersionPlugin`, `test/unit/sdk/dependency-rules.test.ts` |
+| Props | `userLabel?: string`, `onLogout?: () => void` | `test/unit/app/remote.test.tsx` (accepted, ignored) |
 | Routes | `/t/:slug/tenders/*` (screens in [`api-reference.md`](api-reference.md)) | `test/e2e/app-flows.test.tsx` |
 | Lazy chunks | JS and CSS pinned by sha384 (`integrity`), loaded from the remote's public path (`__webpack_require__.p`) | integration test |
 
@@ -52,7 +52,7 @@ Through the SDK only (`getServiceMeter`, `getLogger`); export is the shell's (`/
 |---|---|
 | `tender_management_tenders_actions_total` | `action` ∈ `TENDER_ACTIONS` (18), `outcome` ∈ `success`, `failure` |
 | `tender_management_tenders_step_up_required_total` | `action` ∈ `bid_decision`, `access_restrict`, `access_grant`, `access_revoke` |
-| `tender_management_tenders_loads_total`, `…_load_duration_seconds` (histogram, `request_duration` buckets) | `resource` ∈ `tender_list`, `tender_detail`, `intake`, `workspace_register`; `outcome` ∈ `success`, `error` |
+| `tender_management_tenders_loads_total`, `…_load_duration_seconds` (histogram, `request_duration` buckets) | `resource` ∈ `tender_list`, `tender_detail`, `intake`, `workspace_register`, `stage_runs`, `stage_activity`; `outcome` ∈ `success`, `error` |
 
 The SDK adds `domain`, `service`, `environment`. Logs: `warn` `tender data failed to load` (`{ error }`), `warn` `tender metrics disabled` (once per cause), the standalone `runtime config unavailable…` warning. Inventory, SLOs and runbooks: [`docs/observability.md`](../docs/observability.md); rules, SLOs and dashboard: `monitoring/`. Pinned by `test/unit/metrics`, `test/unit/monitoring`, `npm run metrics-check`, `npm run rules-check` / `dashboards-check`, `Validate / Metrics`.
 

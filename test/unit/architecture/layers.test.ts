@@ -12,8 +12,6 @@ const ROOT = resolve(__dirname, '../../..')
 const SRC = join(ROOT, 'src')
 const LAYERS = ['app', 'presentation', 'application', 'domain', 'infrastructure', 'shared'] as const
 type Layer = (typeof LAYERS)[number]
-/** Not a layer: bundled images, imported by the components that show them. */
-const ASSETS = 'assets'
 /** Top-level files: the federation expose, ambient types and the global stylesheet. */
 const ROOT_FILES = ['App.tsx', 'env.d.ts', 'index.css']
 
@@ -25,7 +23,7 @@ const ROOT_FILES = ['App.tsx', 'env.d.ts', 'index.css']
 const ALLOWED: Record<Layer, readonly string[]> = {
   // …and src/App (the federation expose, which main.tsx renders) and the global stylesheet.
   app: ['presentation', 'application', 'domain', 'infrastructure', 'shared', 'App', 'index.css'],
-  presentation: ['app', 'application', 'domain', 'shared', ASSETS],
+  presentation: ['app', 'application', 'domain', 'shared'],
   application: ['domain'],
   domain: [],
   infrastructure: ['domain', 'shared'],
@@ -44,9 +42,9 @@ const layerOf = (file: string) => relative(SRC, file).split('/')[0]!
 const imports = (text: string) => [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]!)
 
 describe('src/ layout', () => {
-  it('has exactly the constitution\'s top-level layers, plus bundled assets', () => {
+  it('has exactly the constitution\'s top-level layers', () => {
     const top = readdirSync(SRC).filter((n) => statSync(join(SRC, n)).isDirectory()).sort()
-    expect(top).toEqual([...LAYERS, ASSETS].sort())
+    expect(top).toEqual([...LAYERS].sort())
   })
 
   it('keeps tests out of src/ (they live in test/)', () => {

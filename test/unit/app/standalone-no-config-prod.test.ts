@@ -27,7 +27,7 @@ describe('production standalone page without a runtime config', () => {
   })
 
   it('warns on the console once, through the SDK logger (no second copy from src/)', () => {
-    const lines = seen.warnings.filter((w) => w.includes('runtime config unavailable; logout returns to the page root'))
+    const lines = seen.warnings.filter((w) => w.includes('runtime config unavailable; the page starts without one'))
     expect(lines).toHaveLength(1)
   })
 })

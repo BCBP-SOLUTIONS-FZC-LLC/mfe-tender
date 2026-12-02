@@ -13,7 +13,7 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     // Lazy routes and the first catalog load are slow under v8 coverage on shared CI runners.
     testTimeout: 20_000,
-    include: ['test/{unit,integration,e2e}/**/*.test.{ts,tsx}'],
+    include: ['test/{unit,integration,e2e,contract}/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],

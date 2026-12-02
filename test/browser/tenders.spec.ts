@@ -1,5 +1,5 @@
 // Critical journeys of the standalone tenders page in a real browser (production build).
-// The page is anonymous: the signed-out banner is shown. The host's contract stays in web-shell.
+// The page is anonymous and draws no frame (web-shell does). The host's contract stays in web-shell.
 import { expect, test, type Page } from '@playwright/test'
 import { wcagViolations } from './axe'
 
@@ -50,7 +50,7 @@ async function watch(page: Page): Promise<{ violations: () => Promise<Violation[
   return { violations, foreign }
 }
 
-test('lists tenders under the document policy and says the page is signed out', async ({ page }) => {
+test('lists tenders under the document policy, with no frame of its own', async ({ page }) => {
   const seen = await watch(page)
   const fonts: string[] = []
   page.on('response', (response) => {
@@ -61,7 +61,9 @@ test('lists tenders under the document policy and says the page is signed out', 
   expect(response?.headers()['x-frame-options'] ?? '').toBe('DENY')
   await expect(page.getByRole('heading', { name: /All tenders/ })).toBeVisible()
   await expect(page.getByText('T-482')).toBeVisible()
-  await expect(page.getByRole('status')).toContainText('signed out')
+  // No sidebar, header search, user menu, theme picker or sign-out: the shell's frame owns them.
+  await expect(page.getByRole('button', { name: 'Choose theme' })).toHaveCount(0)
+  await expect(page.getByRole('searchbox', { name: 'Search tenders' })).toHaveCount(0)
   expect(fonts.length, 'self-hosted font files').toBeGreaterThan(0)
   expect(fonts.filter((path) => !path.startsWith('/assets/'))).toEqual([])
   expect(seen.foreign, 'third-party requests').toEqual([])
@@ -102,6 +104,42 @@ test('opens a tender from the list and moves through its workspace tabs', async 
   expect(await seen.violations(), 'CSP violations').toEqual([])
 })
 
+// The read-only BPMN progress graph (bpmn-js, a lazy chunk) under the document policy `style-src 'self'`: it must
+// draw, mark the steps, keep the bpmn.io watermark visible, and raise no CSP violation in any engine (LLD §15 item 24).
+test('draws the run progress graph under the document policy with the watermark visible', async ({ page }) => {
+  const seen = await watch(page)
+  await page.goto(`${APP}/tenders/tnd-1001/stages`)
+  const graph = page.getByRole('img', { name: /Progress of Government Tender Review/ })
+  await expect(graph).toBeVisible()
+  await expect(graph.locator('svg .djs-element').first()).toBeVisible()
+  await expect(graph.locator('.run-step-badge', { hasText: 'Current' })).toHaveCount(1)
+  await expect(graph.locator('.run-step-badge', { hasText: 'Done' })).toHaveCount(2)
+  await expect(graph.locator('.run-step-badge', { hasText: 'Waiting' })).toHaveCount(1)
+  const watermark = graph.locator('a.bjs-powered-by')
+  await expect(watermark).toBeVisible()
+  await expect(watermark).toHaveAttribute('href', 'http://bpmn.io')
+  // The same steps as a keyboard-usable list.
+  await expect(page.getByRole('button', { name: 'Open task' })).toHaveCount(1)
+  expect(await seen.violations(), 'CSP violations').toEqual([])
+  expect(seen.foreign, 'requests to other origins').toEqual([])
+})
+
+// C7 and C7a: the Stage run page and its activity page are routes of their own, reachable from the Stages tab and by a
+// reload of the nested route.
+test('opens a Stage run from the Stages tab, then its activity, and survives a reload', async ({ page }) => {
+  const seen = await watch(page)
+  await page.goto(`${APP}/tenders/tnd-1001/stages`)
+  await page.getByRole('link', { name: 'View run' }).first().click()
+  await expect(page).toHaveURL(/\/tenders\/tnd-1001\/stages\/st-1$/)
+  await expect(page.getByRole('heading', { name: /Qualification/ })).toBeVisible()
+  await page.getByRole('link', { name: 'View activity' }).click()
+  await expect(page).toHaveURL(/\/stages\/st-1\/activity$/)
+  await expect(page.getByText('No activity has been recorded for this run yet.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /Qualification/ })).toBeVisible()
+  expect(await seen.violations(), 'CSP violations').toEqual([])
+})
+
 // WCAG 2.1 A and AA with axe-core (the constitution's accessibility standard), on each main screen,
 // the open popups and the dark theme. Any violation fails, with its rule and the failing nodes.
 test.describe('WCAG 2.1 AA (axe-core)', () => {
@@ -110,6 +148,9 @@ test.describe('WCAG 2.1 AA (axe-core)', () => {
     ['the intake inbox', '/tenders/intake', /Intake inbox/],
     ['a tender overview', '/tenders/tnd-1001', 'Digital Transformation Program'],
     ['the documents tab', '/tenders/tnd-1001/documents', 'Documents & Addenda'],
+    ['the stages tab with its progress graph', '/tenders/tnd-1001/stages', 'Stages & Workflows'],
+    ['a Stage run page', '/tenders/tnd-1001/stages/st-3', 'Drafting'],
+    ['a run activity page', '/tenders/tnd-1001/stages/st-3/activity', 'Drafting'],
   ] as const) {
     test(`${name} has no violations`, async ({ page }) => {
       await page.goto(`${APP}${path}`)
@@ -118,23 +159,20 @@ test.describe('WCAG 2.1 AA (axe-core)', () => {
     })
   }
 
-  test('the open user menu and theme picker have no violations', async ({ page }) => {
-    await page.goto(`${APP}/tenders`)
-    await page.getByRole('button', { name: 'Choose theme' }).click()
-    await expect(page.getByRole('menu', { name: 'Themes' })).toBeVisible()
-    expect(await wcagViolations(page)).toEqual([])
-    await page.keyboard.press('Escape')
-    // The anonymous user's menu trigger (its name is the catalogue's default user label).
-    await page.locator('[data-user-menu-trigger]').click()
-    await expect(page.getByRole('menu')).toBeVisible()
+  test('the start preview with a workflow chosen has no violations', async ({ page }) => {
+    await page.goto(`${APP}/tenders/tnd-1001/stages`)
+    await page.locator('select').filter({ has: page.locator('option', { hasText: 'Choose a workflow' }) }).selectOption({ label: 'Government Tender Review, version 5' })
+    // The page is anonymous: it may read the preview, but Change and Start (update:tender) are not offered.
+    await expect(page.getByText('Steps', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Tender Management, /).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Change' })).toHaveCount(0)
     expect(await wcagViolations(page)).toEqual([])
   })
 
   test('the dark theme has no violations', async ({ page }) => {
     await page.goto(`${APP}/tenders`)
-    await page.getByRole('button', { name: 'Choose theme' }).click()
-    await page.getByRole('menuitemradio', { name: 'Dark mode' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    // The shell sets the page theme; the remote's own styles must still pass in dark.
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
     expect(await wcagViolations(page)).toEqual([])
   })
 })

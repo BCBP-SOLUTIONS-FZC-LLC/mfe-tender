@@ -13,9 +13,10 @@ import { formatNumber } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import { APP_ID } from '../../shared/constants/app'
 import { useTenderDetail } from '../../presentation/features/tender/useTenderData'
+import { card } from '../../presentation/components/styles'
 
 function tabClass({ isActive }: { isActive: boolean }) {
-  return `whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium no-underline transition-colors ${
+  return `whitespace-nowrap rounded-full px-2.5 py-1.5 text-[0.8rem] font-medium no-underline transition-colors ${
     isActive
       ? 'bg-aura-primary-soft text-[color:var(--aura-primary-on-soft)]'
       : 'text-aura-muted hover:bg-aura-hover hover:text-aura-text'
@@ -48,7 +49,7 @@ export default function TenderWorkspaceLayout() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-aura-border bg-aura-surface p-8 text-center text-sm text-aura-muted">
+      <div className={`${card} p-8 text-center text-sm text-aura-muted`}>
         {t('workspace.loading')}
       </div>
     )
@@ -60,7 +61,7 @@ export default function TenderWorkspaceLayout() {
 
   if (missing || !tender) {
     return (
-      <div className="rounded-xl border border-aura-border bg-aura-surface p-8 text-center text-sm text-aura-muted">
+      <div className={`${card} p-8 text-center text-sm text-aura-muted`}>
         {t('workspace.notFound')}
       </div>
     )
@@ -72,7 +73,7 @@ export default function TenderWorkspaceLayout() {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-aura-border bg-aura-surface shadow-sm">
+      <div className={`${card} overflow-hidden`}>
         <div className="border-b border-aura-border px-4 py-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -131,20 +132,16 @@ export default function TenderWorkspaceLayout() {
         </div>
       </div>
 
-      <nav className="flex flex-wrap items-center gap-1 overflow-x-auto pb-1" aria-label={t('workspace.navLabel')}>
-        {primaryNav.map((item) => (
+      {/* The tender's screens as horizontal tabs, headed by its reference; the row wraps on a narrow screen. */}
+      <nav className="flex flex-wrap items-center gap-1 border-b border-aura-border pb-2" aria-label={t('workspace.navLabel')}>
+        <span className="me-2 whitespace-nowrap font-mono text-xs font-semibold uppercase tracking-wide text-aura-muted">{tender.reference}</span>
+        {[...primaryNav, ...trackingNav].map((item) => (
           <NavLink
             key={item.label}
             to={item.to === '' ? base : `${base}/${item.to}`}
-            end={item.end}
+            end={(item as { end?: boolean }).end}
             className={tabClass}
           >
-            {item.label}
-          </NavLink>
-        ))}
-        <span className="mx-1 hidden h-5 w-px bg-aura-border sm:inline-block" aria-hidden />
-        {trackingNav.map((item) => (
-          <NavLink key={item.label} to={`${base}/${item.to}`} className={tabClass}>
             {item.label}
           </NavLink>
         ))}

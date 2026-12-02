@@ -23,10 +23,9 @@ export const RUNTIME_CONFIG_TIMEOUT_MS = 5000
  * web-shell's bootstrap does, in the SDK's order (1.0.0-alpha.6): load /config/runtime.json, set the
  * page identity with the file's `environment` (else FALLBACK_ENVIRONMENT), then set the config. The SDK
  * refuses a config whose environment differs from the identity, so the identity must come second.
- * The config gives `auth.signInUrl`, where defaultLogout sends the user. A missing or invalid file is
+ * A missing or invalid file is
  * a `warn` through the SDK logger, which writes warnings to the console while logging is off in every
- * environment (this page never starts logging); the page still renders, and logout falls back to the
- * page root (no auth.signInUrl). Never rejects. Inside web-shell this never runs: the shell owns both.
+ * environment (this page never starts logging); the page still renders without a config. Never rejects. Inside web-shell this never runs: the shell owns both.
  */
 export async function startStandalone(): Promise<void> {
   let config: RuntimeConfig | undefined = tryGetConfig()
@@ -45,6 +44,6 @@ export async function startStandalone(): Promise<void> {
     failure = error
   }
   if (failure !== undefined) {
-    getLogger({ mfe: APP_ID }).warn('runtime config unavailable; logout returns to the page root', { error: failure })
+    getLogger({ mfe: APP_ID }).warn('runtime config unavailable; the page starts without one', { error: failure })
   }
 }

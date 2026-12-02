@@ -50,7 +50,12 @@ describe('the SDK is used, not reimplemented', () => {
   })
 
   it('calls APIs through the SDK (useApi / ApiClient), not fetch or XHR', () => {
-    expect(offenders(/\bfetch\(|XMLHttpRequest|from ['"](axios|ky|swr|@tanstack\/react-query)['"]/)).toEqual([])
+    expect(offenders(/\bfetch\(|XMLHttpRequest|from ['"](axios|ky|swr)['"]/)).toEqual([])
+  })
+
+  it('imports TanStack Query only in presentation and app (ADR 0007), never in domain, application, infrastructure or shared', () => {
+    const tanstack = sources.filter(({ text }) => /from ['"]@tanstack\//.test(text)).map(({ file }) => file.replaceAll('\\', '/'))
+    expect(tanstack.filter((f) => !/^src\/(presentation|app)\//.test(f))).toEqual([])
   })
 
   it('reads the user, roles and tokens from the SDK, never from the token or cookies itself', () => {
@@ -58,7 +63,12 @@ describe('the SDK is used, not reimplemented', () => {
   })
 
   it('checks access with useHasPermission / useReadOnly / useStepUp, not role names', () => {
-    expect(offenders(/['"](tenant_admin|tenant_owner|tender_admin|preparator|reviewer|approver)['"]/)).toEqual([])
+    expect(offenders(/['"](tenant_admin|tenant_owner|tender_admin|preparator|reviewer|approver)['"]/, {
+      'src/infrastructure/api/tender-fixtures.ts': 'fixture workflow steps carry the Definition service\'s role_level data; it is not an access check',
+      'src/infrastructure/api/fixture-workflow.ts': 'IAM P-9 department levels (preparator, reviewer, approver) are data, not an access check',
+      'src/infrastructure/api/workflow-mappers.ts': 'IAM P-9 department levels (preparator, reviewer, approver) are read as data, not an access check',
+      'src/domain/entities/workflow.ts': 'IAM P-9 department levels (preparator, reviewer, approver) are a type of data, not an access check',
+    })).toEqual([])
   })
 
   it('keeps per-app state in frontend-sdk/storage, not browser storage or IndexedDB', () => {

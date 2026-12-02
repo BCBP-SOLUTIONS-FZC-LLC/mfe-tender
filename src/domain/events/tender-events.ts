@@ -33,8 +33,8 @@ export type ActionOutcome = (typeof ACTION_OUTCOMES)[number]
 export const STEP_UP_ACTIONS = ['bid_decision', 'access_restrict', 'access_grant', 'access_revoke'] as const
 export type StepUpAction = (typeof STEP_UP_ACTIONS)[number]
 
-/** What a screen loads: the tender list, one tender, the intake inbox, or a workspace register. */
-export const LOAD_RESOURCES = ['tender_list', 'tender_detail', 'intake', 'workspace_register'] as const
+/** What a screen loads: the tender list, one tender, the intake inbox, a workspace register, a tender's workflow runs, or a run's activity. */
+export const LOAD_RESOURCES = ['tender_list', 'tender_detail', 'intake', 'workspace_register', 'stage_runs', 'stage_activity'] as const
 export type LoadResource = (typeof LOAD_RESOURCES)[number]
 
 /** How a load ended: success, or error (an API, network or timeout fault, or a throw). */

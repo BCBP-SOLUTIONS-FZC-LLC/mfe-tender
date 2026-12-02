@@ -19,6 +19,7 @@ import { useEditableList } from '../../features/tender/useTenderData'
 import { newId } from '../../../shared/hooks/useActor'
 import { APP_ID } from '../../../shared/constants/app'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { tr } from '../../components/styles'
 
 export default function DocumentsPage() {
   const tenderRepository = useTenderRepository()
@@ -206,7 +207,7 @@ export default function DocumentsPage() {
               ]}
             >
               {visible.map((doc) => (
-                <tr key={doc.id} className="border-b border-aura-border/70 last:border-0">
+                <tr key={doc.id} className={tr}>
                   <td className="px-2 py-3 font-medium">{doc.name}</td>
                   <td className="px-2 py-3">{doc.version}</td>
                   <td className="px-2 py-3">{doc.language}</td>

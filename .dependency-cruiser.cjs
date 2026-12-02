@@ -16,6 +16,10 @@
 const sdk = (...subpaths) => `^node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/dist/(${subpaths.join('|')})/`
 const ANY_SDK = '^node_modules/@bcbp-solutions-fzc-llc/frontend-sdk/'
 const REACT = '^node_modules/(react|react-dom)/'
+// TanStack Query: only presentation and app import it (ADR 0007).
+const TANSTACK = '^node_modules/@tanstack/'
+// The read-only BPMN viewer (the Stages progress graph), a lazy chunk (LLD §15 item 24).
+const BPMN = '^node_modules/bpmn-js/'
 const ROUTER = '^node_modules/react-router(-dom)?/'
 
 /** Where each component lives: a directory, or one file. */
@@ -61,30 +65,31 @@ const deps = {
   components: {
     mayDependOn: ['shared', 'shared-kernel'],
     typeOnlyDependOn: ['domain'],
-    vendors: [REACT, sdk('i18n', 'problem', 'react')],
+    vendors: [REACT, BPMN, sdk('i18n', 'problem', 'react')],
   },
   features: {
     mayDependOn: ['application', 'shared-kernel'],
     typeOnlyDependOn: ['domain'],
-    vendors: [REACT, ROUTER, sdk('logging', 'problem', 'react')],
+    vendors: [REACT, ROUTER, TANSTACK, sdk('logging', 'problem', 'react')],
   },
   pages: {
     mayDependOn: ['application', 'components', 'features', 'shared', 'shared-kernel'],
     typeOnlyDependOn: ['domain', 'layouts'],
-    vendors: [REACT, ROUTER, sdk('react', 'i18n')],
+    vendors: [REACT, ROUTER, sdk('react', 'i18n', 'nav')],
   },
   layouts: {
     mayDependOn: ['components', 'features', 'shared', 'shared-kernel'],
     typeOnlyDependOn: ['domain'],
-    vendors: [REACT, ROUTER, sdk('config', 'i18n', 'react')],
+    vendors: [REACT, ROUTER, sdk('config', 'i18n', 'nav', 'react')],
   },
   // The one place presentation meets the adapters: TenderServicesProvider gets composition's services.
   // The catalog is imported for its side effect (registering the namespace).
   routes: {
-    mayDependOn: ['layouts', 'pages', 'features', 'composition', 'infrastructure'],
-    vendors: [REACT, ROUTER, sdk('auth', 'config', 'react')],
+    mayDependOn: ['layouts', 'pages', 'features', 'composition', 'infrastructure', 'application'],
+    vendors: [REACT, ROUTER, TANSTACK, sdk('auth', 'config', 'react')],
   },
-  composition: { mayDependOn: ['infrastructure'], typeOnlyDependOn: ['domain'] },
+  // The SDK's HTTP client is made here (lazily) and handed to the API adapters.
+  composition: { mayDependOn: ['infrastructure', 'shared-kernel'], typeOnlyDependOn: ['domain'], vendors: [sdk('http')] },
   // Standalone bootstrap wires React, the fonts and the SDK. The remote entry is empty.
   bootstrap: { mayDependOn: ['entry', 'shared', 'shared-kernel'], anyVendorDeps: true },
   entry: { mayDependOn: ['routes'] },
@@ -152,9 +157,16 @@ module.exports = {
     {
       name: 'no-server-state-libraries',
       severity: 'error',
-      comment: "Server state is the platform SDK's (useApi); tender data comes through the TenderRepository port: no TanStack Query, SWR, axios or ky.",
+      comment: 'No SWR, axios or ky anywhere: HTTP goes through the SDK ApiClient (ADR 0002, 0007).',
       from: { path: '^src/' },
-      to: { path: '(^|node_modules/)(@tanstack|swr|axios|ky)(/|$)' },
+      to: { path: '(^|node_modules/)(swr|axios|ky)(/|$)' },
+    },
+    {
+      name: 'tanstack-query-only-in-presentation-and-app',
+      severity: 'error',
+      comment: 'TanStack Query owns caching for the Workflow reads (ADR 0007), and only presentation hooks and the composition root import it. Domain, application, infrastructure and ports never do.',
+      from: { path: '^src/', pathNot: '^src/(presentation|app)/' },
+      to: { path: '(^|node_modules/)@tanstack(/|$)' },
     },
     {
       name: 'src-not-to-test',

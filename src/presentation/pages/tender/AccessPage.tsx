@@ -32,6 +32,7 @@ const DEFAULT_GRANT_DAYS = 90
 /** The stored expiry of a grant with no end date. */
 const NEVER = 'Never'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { tr } from '../../components/styles'
 
 export default function AccessPage() {
   const tenderRepository = useTenderRepository()
@@ -159,7 +160,7 @@ export default function AccessPage() {
           ]}
         >
           {grants.map((g) => (
-            <tr key={g.id} className="border-b border-aura-border/70 last:border-0">
+            <tr key={g.id} className={tr}>
               <td className="px-2 py-3">{g.user}</td>
               <td className="px-2 py-3">
                 <Badge tone={g.level === 'Approve' ? 'pink' : 'neutral'}>{levelLabel(g.level)}</Badge>

@@ -19,6 +19,7 @@ import { useEditableList } from '../../features/tender/useTenderData'
 import { useDraft } from '../../../shared/hooks/useDraft'
 import { APP_ID } from '../../../shared/constants/app'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { card, tr } from '../../components/styles'
 
 const OUTCOMES: GapResolution[] = [
   'Re-extract',
@@ -55,7 +56,7 @@ export default function GapsPage() {
       {message ? <MessageBanner tone="info">{message}</MessageBanner> : null}
 
       <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-        <div className="rounded-xl border border-aura-border bg-aura-surface p-2">
+        <div className={`${card} p-2`}>
           {gaps.length === 0 ? (
             <EmptyState message={t('gaps.emptyMessage')} title={t('gaps.emptyTitle')} />
           ) : (
@@ -71,7 +72,7 @@ export default function GapsPage() {
               {gaps.map((gap) => (
                 <tr
                   key={gap.id}
-                  className={`cursor-pointer border-b border-aura-border/70 last:border-0 ${
+                  className={`cursor-pointer ${tr} ${
                     gap.id === selectedId ? 'bg-aura-primary-soft/40' : ''
                   }`}
                   onClick={() => setSelectedId(gap.id)}

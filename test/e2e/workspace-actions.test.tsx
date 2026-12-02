@@ -53,10 +53,19 @@ describe('workspace actions', { timeout: 20_000 }, () => {
   it('covers stages overrides and deliverable abandon', async () => {
     go('/t/demo/tenders/tnd-1001/stages')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Manage' }))[2]!)
-    fireEvent.click(screen.getByRole('button', { name: 'Preview Steps' }))
-    expect(screen.getByText(/Step preview/)).toBeInTheDocument()
+    // The picker lists the active workflows; the one needing attention cannot be picked.
+    const picker = await screen.findByLabelText('Workflow')
+    expect(screen.queryByRole('option', { name: /Technical Deep Dive/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Open in designer')).toBeInTheDocument()
+    fireEvent.change(picker, { target: { value: 'wf-government-review' } })
+    expect((await screen.findAllByText(/Legal Review/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Tender Management, Reviewer/)).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change' })[0]!)
+    fireEvent.change(await screen.findByLabelText('Person for Legal Review'), { target: { value: 'u-Civil Lead' } })
+    expect(await screen.findByText('Changed to Civil Lead')).toBeInTheDocument()
+    expect(screen.getByText('Starting is not live yet: nothing is sent to the workflow engine.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Start workflow' }))
-    expect(screen.getByText(/Started workflow/)).toBeInTheDocument()
+    expect(screen.getByText(/Started Government Tender Review on Drafting \(not sent to the workflow engine\). Steps given to someone else: 1\./)).toBeInTheDocument()
     fireEvent.change(screen.getByPlaceholderText('Senior Counsel'), {
       target: { value: 'S. Chen' },
     })
@@ -124,13 +133,10 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     expect(screen.getByText(/Download started/)).toBeInTheDocument()
   })
 
-  it('covers list new enquiry and theme controls', async () => {
+  it('covers list new enquiry', async () => {
     go('/t/demo/tenders')
     fireEvent.click(await screen.findByRole('button', { name: /\+ Upload Enquiry/i }))
     expect(screen.getByText(/Enquiry upload dialog ready/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Choose theme' }))
-    expect(screen.getByRole('menu', { name: 'Themes' })).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('menuitemradio')[0]!)
   })
 
   it('covers quarantined replace and risk validation paths', async () => {

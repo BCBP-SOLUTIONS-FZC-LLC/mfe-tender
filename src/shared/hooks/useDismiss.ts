@@ -1,4 +1,4 @@
-// Popup behaviour for the shell chrome (user menu, account dialogs, theme picker), as mfe-dashboard's
+// Popup behaviour for popups (the tender list's filter drawer), as mfe-dashboard's
 // shared/hooks/useDismiss: the platform SDK has no popup primitive, so each remote keeps this one hook
 // rather than a document listener per component.
 import { useEffect, type RefObject } from 'react'

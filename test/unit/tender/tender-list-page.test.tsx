@@ -76,14 +76,6 @@ describe('tender list (C1)', () => {
     expect(screen.getByText('No tenders match the current filters.')).toBeInTheDocument()
   })
 
-  it('takes the shell header search into the page search', async () => {
-    renderAt(LIST)
-    await opened()
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tenders' }), { target: { value: 'water' } })
-    expect(screen.getByRole('searchbox', { name: 'Smart search' })).toHaveValue('water')
-    expect(shown()).toEqual(['TN-2026-033'])
-  })
-
   it.each([
     ['Restricted only', ['T-482', 'TN-2026-019']],
     ['My assignments', ['T-482', 'T-483', 'TN-2026-019']],

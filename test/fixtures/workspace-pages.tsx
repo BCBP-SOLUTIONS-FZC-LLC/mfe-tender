@@ -10,7 +10,9 @@ import type { LoadOutcome, LoadResource, TenderTelemetry } from '../../src/domai
 import type { TenderRepository } from '../../src/domain/repositories/tender-repository'
 import { fixtureTenderRepository } from '../../src/infrastructure/api/fixture-tender-repository'
 import { getTenderDetail } from '../../src/infrastructure/api/tender-fixtures'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TenderServicesProvider } from '../../src/presentation/features/tender/services'
+import { WorkflowServicesProvider, type WorkflowReadServices } from '../../src/presentation/features/workflow/services'
 
 /** A stable snapshot: the port promises the same object until the next write (useSyncExternalStore needs it). */
 const NO_PATCHES = {}
@@ -43,6 +45,10 @@ export function tenderDetail(id = 'tnd-1001', over: Partial<TenderDetail> = {}):
   return { ...getTenderDetail(id)!, ...over }
 }
 
+function withWorkflow(children: ReactElement, workflow?: WorkflowReadServices) {
+  return workflow ? <WorkflowServicesProvider services={workflow}>{children}</WorkflowServicesProvider> : children
+}
+
 /** Renders `page` at /<tender.id> with the outlet context the workspace layout provides. */
 export function renderPage(
   page: ReactElement,
@@ -50,6 +56,10 @@ export function renderPage(
     repository?: TenderRepository
     tender?: TenderDetail
     telemetry?: TenderTelemetry
+    /** Render the page at a nested route under `/:tenderId` instead of its index (`path` as in the router, `location` as visited). */
+    route?: { path: string; location: string }
+    /** Workflow read ports; without them the page keeps the runs the repository gives each Stage. */
+    workflow?: WorkflowReadServices
     /** The SDK's PlatformProvider (createTestPlatform's Wrapper), for session-aware hooks such as useStepUp. */
     wrapper?: ComponentType<{ children: ReactNode }>
   } = {},
@@ -58,13 +68,18 @@ export function renderPage(
   const telemetry = o.telemetry ?? recordingTelemetry()
   const tender = o.tender ?? tenderDetail()
   const view = render(
-    <MemoryRouter initialEntries={[`/${tender.id}`]}>
+    <MemoryRouter initialEntries={[o.route ? `/${tender.id}/${o.route.location}` : `/${tender.id}`]}>
       <TenderServicesProvider services={{ repository, telemetry }}>
-        <Routes>
-          <Route path="/:tenderId" element={<Outlet context={{ tender }} />}>
-            <Route index element={page} />
-          </Route>
-        </Routes>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          {withWorkflow(
+            <Routes>
+              <Route path="/:tenderId" element={<Outlet context={{ tender }} />}>
+                {o.route ? <Route path={o.route.path} element={page} /> : <Route index element={page} />}
+              </Route>
+            </Routes>,
+            o.workflow,
+          )}
+        </QueryClientProvider>
       </TenderServicesProvider>
     </MemoryRouter>,
     o.wrapper ? { wrapper: o.wrapper } : {},

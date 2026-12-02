@@ -6,7 +6,7 @@ sequenceDiagram
     participant Entry as remoteEntry.js (tenders)
     participant App as ./App (src/App.tsx)
     participant Router as the remote's BrowserRouter
-    participant Layout as AppShellLayout + MFEErrorBoundary
+    participant Layout as TenderLayout + MFEErrorBoundary
     participant Page as a page (C1–C17)
 
     Browser->>Shell: GET /t/acme/tenders/tnd-1001/documents (signed in, workspace acme)

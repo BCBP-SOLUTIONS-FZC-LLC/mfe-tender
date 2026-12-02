@@ -27,7 +27,7 @@ describe('App inside the shell', () => {
     window.history.replaceState({}, '', '/t/acme/tenders/intake')
     render(<App userLabel="Ada" />)
     expect(await screen.findByRole('heading', { name: /Intake inbox/ })).toBeInTheDocument()
-    const tendersLink = screen.getByRole('link', { name: 'All tenders' })
-    expect(tendersLink).toHaveAttribute('href', '/t/acme/tenders')
+    // The section switch moved to the shell's sidebar.
+    expect(screen.queryByRole('link', { name: 'All tenders' })).not.toBeInTheDocument()
   })
 })

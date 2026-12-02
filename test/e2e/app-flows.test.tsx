@@ -21,12 +21,11 @@ describe('tender app flows', () => {
     vi.restoreAllMocks()
   })
 
-  it('lists tenders, filters, opens intake, and logs out when embedded', async () => {
-    const onLogout = vi.fn()
-    renderEmbedded('/t/demo/tenders', {
-      userLabel: 'tender.admin@bcbp.example',
-      onLogout,
-    })
+  it('lists tenders, filters and opens intake, with no frame of its own (the shell draws it)', async () => {
+    renderEmbedded('/t/demo/tenders')
+    // No sidebar, header search, user menu, theme picker or logout: web-shell owns them (LLD §15 item 17).
+    for (const name of ['Logout', 'Choose theme']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: 'Search tenders' })).not.toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: /Tenders\s+All tenders/ })).toBeInTheDocument()
     expect(await screen.findByText('T-482')).toBeInTheDocument()
@@ -40,8 +39,13 @@ describe('tender app flows', () => {
     fireEvent.click(screen.getByRole('button', { name: /\+ Upload Enquiry/i }))
     expect(screen.getByText(/Enquiry upload dialog ready/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Intake inbox' }))
-    expect(screen.getByRole('heading', { name: /Tenders\s+Intake inbox/ })).toBeInTheDocument()
+    // The section tabs are gone (the shell's sidebar links the list and the inbox).
+    expect(screen.queryByRole('link', { name: 'Intake inbox' })).not.toBeInTheDocument()
+  }, 20_000)
+
+  it('accepts and rejects in the intake inbox', async () => {
+    renderEmbedded('/t/demo/tenders/intake')
+    expect(await screen.findByRole('heading', { name: /Tenders\s+Intake inbox/ })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument()
     expect(screen.getAllByText(/Open Procurement/).length).toBeGreaterThan(0)
 
@@ -56,9 +60,6 @@ describe('tender app flows', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
     expect(screen.getByText(/Rejected Enquiry Package/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Logout' }))
-    expect(onLogout).toHaveBeenCalled()
   }, 20_000)
 
   it('opens workspace screens from the tender overview', async () => {
@@ -134,13 +135,4 @@ describe('tender app flows', () => {
     expect(window.location.pathname).toBe('/tenders/tnd-1001')
   })
 
-  it('uses default logout navigation when onLogout is omitted', async () => {
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign, pathname: '/t/demo/tenders' })
-    renderEmbedded('/t/demo/tenders')
-    fireEvent.click(screen.getByRole('button', { name: 'Logout' }))
-    // useSignOut rejects without a shell provider; the fallback runs on the rejection. The test
-    // platform's runtime config names no auth.signInUrl, so the page reloads at its root.
-    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/'))
-  })
 })

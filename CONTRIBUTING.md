@@ -33,6 +33,7 @@ npm run test:ci           # unit, integration and e2e, then the 95% coverage gat
 npm run test-unit         # test/unit
 npm run test-integration  # test/integration (the built remote)
 npm run test-e2e          # test/e2e
+npm run test-contract     # test/contract: the Workflow and IAM adapters against the pinned Swagger (contracts:check, contracts:pin)
 npm run build             # tsc and the production bundle
 ```
 
@@ -57,7 +58,7 @@ src/
     bootstrap/remote.ts       ← Empty Rsbuild entry. The shell loads remoteEntry.js, not this file
     routes/index.tsx          ← Routes, workspaceBasename, the remote's own BrowserRouter, TenderServicesProvider
     providers/composition.ts  ← The only wiring of the repository and telemetry adapters
-    layouts/                  ← AppShellLayout (chrome, MFEErrorBoundary per page), TenderWorkspaceLayout
+    layouts/                  ← TenderLayout (page outlet, MFEErrorBoundary per page), TenderWorkspaceLayout
   presentation/
     pages/                    ← C1, C2; tender/<Screen>Page.tsx for C3–C8, C12–C17
     features/tender/          ← services.tsx (TenderServicesProvider), useTenderData, useTenderAccess (UpdateOnly, DeleteOnly)
@@ -270,7 +271,7 @@ These tests pin behavior the shell and the standalone page depend on. Change the
 - **`test/unit/docs/diagrams.test.ts`** — each diagram fence equals its `.mmd` source.
 - **`test/unit/app/remote.test.tsx`** — the standalone basename comes from the SDK's workspace slug.
 - **`test/unit/i18n/catalog.test.ts`** — every catalogue key is used, prefixed, and present.
-- **`test/unit/sdk/dependency-rules.test.ts`** — no reimplemented SDK (no raw storage, no `fetch` client, no TanStack Query, Zustand or i18next).
+- **`test/unit/sdk/dependency-rules.test.ts`** — no reimplemented SDK (no raw storage, no `fetch` client, no SWR, axios, ky, Zustand or i18next, and TanStack Query only in `presentation` and `app`, ADR 0007).
 - **`test/unit/architecture/layer-rules.test.ts`** and **`test/unit/architecture/arch-lint.test.ts`** — each layer rule and each architecture rule fires.
 - **`test/unit/metrics/metrics.test.tsx`** — the counters match the inventory.
 - **`test/unit/metrics/metrics-check.test.ts`** — the metrics-check script finds literal meters, reports the SDK's verdict, and ignores label names in the vocabulary table.
@@ -329,7 +330,7 @@ The text report prints uncovered lines. Cover the branch you changed. The gate i
 
 ### Architecture lint
 
-`npm run arch-lint` is this remote's counterpart of web-shell's architecture lint. `.dependency-cruiser.cjs` declares the **components** (where each lives) and the **deps** (`mayDependOn`, `typeOnlyDependOn`, `vendors`, `typeOnlyVendors`, `anyVendorDeps`), and dependency-cruiser checks every import in `src/` in allowed mode. An undeclared dependency fails, and so does a file in no component, a cycle or an unresolvable import. Four named rules, as mfe-dashboard's, say why a dependency is refused and hold even where the allow-list is wide (bootstrap's `anyVendorDeps`, infrastructure's whole SDK): `presentation-no-sdk-data-access` (no SDK storage, metrics or config in `src/presentation/`), `no-telemetry-libraries` (no OpenTelemetry, prom-client or web-vitals), `no-server-state-libraries` (no TanStack, SWR, axios or ky, installed or not) and `src-not-to-test`. Tests are excluded. `test/unit/architecture/arch-lint.test.ts` proves every rule fires on probe files.
+`npm run arch-lint` is this remote's counterpart of web-shell's architecture lint. `.dependency-cruiser.cjs` declares the **components** (where each lives) and the **deps** (`mayDependOn`, `typeOnlyDependOn`, `vendors`, `typeOnlyVendors`, `anyVendorDeps`), and dependency-cruiser checks every import in `src/` in allowed mode. An undeclared dependency fails, and so does a file in no component, a cycle or an unresolvable import. Five named rules, as mfe-dashboard's, say why a dependency is refused and hold even where the allow-list is wide (bootstrap's `anyVendorDeps`, infrastructure's whole SDK): `presentation-no-sdk-data-access` (no SDK storage, metrics or config in `src/presentation/`), `no-telemetry-libraries` (no OpenTelemetry, prom-client or web-vitals), `no-server-state-libraries` (no SWR, axios or ky, installed or not) and `tanstack-query-only-in-presentation-and-app` (TanStack Query only under `src/presentation` and `src/app`, ADR 0007) and `src-not-to-test`. Tests are excluded. `test/unit/architecture/arch-lint.test.ts` proves every rule fires on probe files.
 
 | Component | In | May depend on |
 |---|---|---|
@@ -338,12 +339,12 @@ The text report prints uncovered lines. Cover the branch you changed. The gate i
 | `infrastructure` | `src/infrastructure/` | `domain`, `shared-kernel`; the SDK. No React |
 | `shared-kernel` | `src/shared/constants/`, `src/shared/utilities/` | nothing else |
 | `shared` | `src/shared/hooks/`, `src/shared/ui/` | `shared-kernel`; React, react-router; SDK `/react`, `/storage`; daisyUI |
-| `components` | `src/presentation/components/` | `shared`, `shared-kernel`; `domain` as types; React; SDK `/i18n`, `/problem`, `/react` |
-| `features` | `src/presentation/features/` | `application`, `shared-kernel`; `domain` as types; React, react-router; SDK `/logging`, `/problem`, `/react` |
-| `pages` | `src/presentation/pages/` | `application`, `components`, `features`, `shared`, `shared-kernel`; `domain` and `layouts` as types; React, react-router; SDK `/react`, `/i18n` |
-| `layouts` | `src/app/layouts/` | `components`, `features`, `shared`, `shared-kernel`; `domain` as types; React, react-router; SDK `/config`, `/i18n`, `/react` |
-| `routes` | `src/app/routes/` | `layouts`, `pages`, `features`, `composition`, `infrastructure` (the catalog); React, react-router; SDK `/auth`, `/config`, `/react` |
-| `composition` | `src/app/providers/` | `infrastructure`; `domain` as types |
+| `components` | `src/presentation/components/` | `shared`, `shared-kernel`; `domain` as types; React; bpmn-js; SDK `/i18n`, `/problem`, `/react` |
+| `features` | `src/presentation/features/` | `application`, `shared-kernel`; `domain` as types; React, react-router, TanStack Query; SDK `/logging`, `/problem`, `/react` |
+| `pages` | `src/presentation/pages/` | `application`, `components`, `features`, `shared`, `shared-kernel`; `domain` and `layouts` as types; React, react-router; SDK `/react`, `/i18n`, `/nav` |
+| `layouts` | `src/app/layouts/` | `components`, `features`, `shared`, `shared-kernel`; `domain` as types; React, react-router; SDK `/config`, `/i18n`, `/nav`, `/react` |
+| `routes` | `src/app/routes/` | `layouts`, `pages`, `features`, `composition`, `infrastructure` (the catalog), `application` (read-failure); React, react-router, TanStack Query; SDK `/auth`, `/config`, `/react` |
+| `composition` | `src/app/providers/` | `infrastructure`, `shared-kernel`; `domain` as types; SDK `/http` |
 | `bootstrap` | `src/app/bootstrap/` | `entry`, `shared`, `shared-kernel`; any package (the standalone page loads the fonts) |
 | `entry` | `src/App.tsx` | `routes` |
 
@@ -353,7 +354,7 @@ Any file under `src/` may import CSS and images, and `src/env.d.ts`. A new folde
 
 ## Guardrails
 
-- Do not re-implement what the platform SDK exports. `test/unit/sdk/dependency-rules.test.ts` fails a hand-rolled HTTP client, raw storage, `Intl` formatting the SDK already does, and TanStack Query, Zustand or i18next.
+- Do not re-implement what the platform SDK exports. `test/unit/sdk/dependency-rules.test.ts` fails a hand-rolled HTTP client, raw storage, `Intl` formatting the SDK already does, and SWR, axios, ky, Zustand or i18next (TanStack Query is allowed only in `presentation` and `app`, ADR 0007).
 - Leave `.env` and `docker.local.env` untracked. Never commit `NODE_AUTH_TOKEN`. The image takes it as the BuildKit secret `npm_token` only.
 - Never write a token to storage. Theme and tender edits go through `storage('tenders')`. Those writes are ignored until someone is signed in.
 - The sign-in URL is `auth.signInUrl` in `/config/runtime.json`. Do not compile it in or read it from the query string.

@@ -5,6 +5,7 @@ import { listActivity } from '../../../application/use-cases/tender'
 import { useReadFixture } from '../../features/tender/useTenderData'
 import { APP_ID } from '../../../shared/constants/app'
 import { useTenderRepository } from '../../features/tender/services'
+import { card } from '../../components/styles'
 
 const FILTERS = ['All', 'Human', 'Automation', 'Uploads', 'Decisions', 'Approvals', 'AI Generation'] as const
 
@@ -78,7 +79,7 @@ export default function ActivityPage() {
           {rows.map((item) => (
             <li
               key={item.id}
-              className="rounded-xl border border-aura-border bg-aura-surface px-4 py-3"
+              className={`${card} px-4 py-3`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">

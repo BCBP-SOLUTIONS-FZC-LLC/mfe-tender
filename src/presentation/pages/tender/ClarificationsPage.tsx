@@ -28,6 +28,7 @@ import { useDraft } from '../../../shared/hooks/useDraft'
 import { newId } from '../../../shared/hooks/useActor'
 import { APP_ID } from '../../../shared/constants/app'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { card, tr } from '../../components/styles'
 
 export default function ClarificationsPage() {
   const tenderRepository = useTenderRepository()
@@ -81,7 +82,7 @@ export default function ClarificationsPage() {
 
       {message ? <MessageBanner tone="info">{message}</MessageBanner> : null}
 
-      <div className="rounded-xl border border-aura-border bg-aura-surface p-2">
+      <div className={`${card} p-2`}>
         <DataTable
           headers={[
             t('clarifications.colQuestion'),
@@ -93,7 +94,7 @@ export default function ClarificationsPage() {
           {rows.map((row) => (
             <tr
               key={row.id}
-              className={`border-b border-aura-border/70 last:border-0 ${
+              className={`${tr} ${
                 row.id === selectedId ? 'bg-aura-primary-soft/40' : ''
               }`}
             >

@@ -14,7 +14,7 @@ Read these first; they are the rules (do not restate them from memory):
 
 - `.claude/CLAUDE.md` § Critical Rules
 - `.dependency-cruiser.cjs` (13 components, `mayDependOn`, named rules)
-- `docs/adr/` 0001–0006
+- `docs/adr/` 0001–0007
 - `CONTRIBUTING.md` § Architecture lint and the "add a screen / rule / repository method" checklists
 - `test/README.md` (which test folder covers what)
 
