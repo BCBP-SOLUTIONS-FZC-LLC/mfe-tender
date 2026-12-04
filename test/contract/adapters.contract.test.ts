@@ -4,6 +4,7 @@
 import { createTestPlatform } from '@bcbp-solutions-fzc-llc/frontend-sdk/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPeopleAdapter } from '../../src/infrastructure/api/iam-people'
+import { createTenderAccessAdapter } from '../../src/infrastructure/api/iam-tender-acl'
 import { createWorkflowCatalogAdapter } from '../../src/infrastructure/api/workflow-definition'
 import { createWorkflowRunAdapter } from '../../src/infrastructure/api/workflow-execution'
 import { MappingError } from '../../src/infrastructure/api/readers'
@@ -175,6 +176,62 @@ describe('IAM', () => {
   it('does not call IAM with no workspace', async () => {
     const server = stubServer()
     await expect(createPeopleAdapter(scope(() => undefined)).levelLabels()).rejects.toThrow('no tenant ID')
+    expect(server.calls).toHaveLength(0)
+  })
+})
+
+describe('IAM Tender ACL (C16)', () => {
+  const access = () => createTenderAccessAdapter(scope())
+  const ACL = `/api/v1/tenants/${TENANT}/tenders/${f.TENDER}/acl`
+
+  it('lists the grants (TAC-1) with offset paging up to 500, mapping levels and expiry, and names the users', async () => {
+    const { result, calls } = await run(
+      [
+        { status: 200, body: f.aclPage([f.aclEntries[0]!], true) },
+        { status: 200, body: f.aclPage([f.aclEntries[1]!], false, 1) },
+        { status: 200, body: f.userBatch },
+      ],
+      () => access().list(f.TENDER),
+    )
+    expect(calls.slice(0, 2).map((c) => `${c.method} ${c.pathname}?${new URLSearchParams(c.query)}`)).toEqual([`GET ${ACL}?limit=500&offset=0`, `GET ${ACL}?limit=500&offset=1`])
+    expect(result.map((g) => [g.user, g.level, g.expiresAt, g.grantor, g.recordVersion, g.reason])).toEqual([
+      ['Ada Lovelace', 'Edit', '2026-12-31', 'Ada Lovelace', 3, 'Package lead'],
+      [f.ID.user2, 'Approve', 'Never', 'Ada Lovelace', 3, ''],
+    ])
+  })
+
+  it('grants access (TAC-2) with a lower-case level, an optional expiry and reason, and nothing else', async () => {
+    const { calls } = await run([{ status: 201, body: f.aclCreated }, { status: 201, body: f.aclCreated }], async () => {
+      await access().grant(f.TENDER, { userId: f.ID.user2, level: 'View' })
+      await access().grant(f.TENDER, { userId: f.ID.user2, level: 'Approve', expiresAt: '2027-01-31', reason: 'Cover' })
+    })
+    expect(calls[0]!.pathname).toBe(ACL)
+    expect(calls[0]!.body).toEqual({ user_id: f.ID.user2, access_level: 'view' })
+    expect(calls[1]!.body).toEqual({ user_id: f.ID.user2, access_level: 'approve', expires_at: '2027-01-31T23:59:59Z', reason: 'Cover' })
+  })
+
+  it('revokes (TAC-3) by user id with the record_version it read', async () => {
+    const { calls } = await run([{ status: 204 }], () => access().revoke(f.TENDER, { userId: f.ID.user, recordVersion: 3 }))
+    expect(`${calls[0]!.method} ${calls[0]!.pathname}`).toBe(`DELETE ${ACL}/${f.ID.user}`)
+    expect(calls[0]!.body).toEqual({ record_version: 3 })
+  })
+
+  it('picks from active members only (P-4, cursor paged) and names them', async () => {
+    const { result, calls } = await run(
+      [
+        { status: 200, body: f.memberPage([{ user_id: f.ID.user, status: 'active' }, { user_id: f.ID.user2, status: 'suspended' }], 'c2') },
+        { status: 200, body: f.memberPage([{ user_id: f.ID.user2, status: 'active' }]) },
+        { status: 200, body: f.userBatch },
+      ],
+      () => access().members(),
+    )
+    expect(calls.slice(0, 2).map((c) => `${c.pathname}?${new URLSearchParams(c.query)}`)).toEqual([`/api/v1/tenants/${TENANT}/members?limit=200`, `/api/v1/tenants/${TENANT}/members?limit=200&cursor=c2`])
+    expect(result).toEqual([{ userId: f.ID.user, displayName: 'Ada Lovelace' }, { userId: f.ID.user2, displayName: f.ID.user2 }])
+  })
+
+  it('does not call IAM with no workspace', async () => {
+    const server = stubServer()
+    await expect(createTenderAccessAdapter(scope(() => undefined)).list(f.TENDER)).rejects.toThrow('no tenant ID')
     expect(server.calls).toHaveLength(0)
   })
 })

@@ -21,7 +21,7 @@ Vitest 5, happy-dom and Testing Library, laid out like mfe-dashboard's and platf
 | `infrastructure/` | The fixture adapter through the query use cases, patch subscription, and storage or meters that refuse; the Workflow adapters' problem reader, fixtures, polling event source and composition switch (`workflow-adapters`) |
 | `app/` | `main.tsx`, the standalone host page (`standalone-*.test.ts`), the shipped and the dev `runtime.json` against the SDK schema, `workspaceBasename` and routing under `/t/<slug>/tenders` (`remote`), `TenderWorkspaceLayout` (`workspace-layout`) |
 | `authz/` | `read:tender` / `update:tender` as the shell grants them: a viewer and a read-only tenant see no writes; the bid decision asks for step-up (`useStepUp`) when the login is too old |
-| `tender/` | The pages: list, intake, access, activity (through `App`, with one repository method overridden), the other workspace pages and their data hooks (with a fake repository), and the load-failed state |
+| `tender/` | The pages: list, intake, access (fixture and, with an injected port, IAM's live grants), activity (through `App`, with one repository method overridden), the other workspace pages and their data hooks (with a fake repository), and the load-failed state |
 | `components/` | The UI kit and icons (`presentational`); the unreadable-diagram path of the bpmn-js graph (`run-progress-graph`; drawing is checked in `browser/`) |
 | `hooks/` | `useActorName` and `useDraft` |
 | `theme/` | Stored and applied theme mode and app theme, and the tender UI helpers (deadlines, lifecycle tones) |

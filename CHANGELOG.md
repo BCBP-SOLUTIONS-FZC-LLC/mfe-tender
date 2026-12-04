@@ -10,6 +10,19 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ## [Unreleased]
 
+### Changed (2026-12-04 — Start and the Stage override gated by their Workflow permissions)
+
+- **Start and the Change pickers need `start:workflows`; the Stage override needs `manage:workflow-runs`** (`StartWorkflowOnly`, `ManageRunsOnly` in `useTenderAccess.tsx`; a read-only tenant gets neither). A user holding only `update:tender` no longer sees them. web-shell's map grants `start:workflows` to `tender_admin` and above and `manage:workflow-runs` to `tenant_admin` and `tenant_owner`. Test: `start-preview.test.tsx` ("hides Change and Start from someone without start:workflows"); the shared test grant carries both. README, CONTRIBUTING, `.claude/CLAUDE.md` and `test/README.md` now describe these gates and the live access grants. *(Previously: both used `update:tender`.)*
+
+### Added (2026-12-04 — C16 on IAM's Tender ACL routes (LLD §15 item 25))
+
+- **The Access page can read and write grants through IAM TAC-1/2/3**, behind `TENDER_ACCESS_ADAPTER` (default `fixture`, so nothing changes until it is flipped). `TenderAccessPort`, `iam-tender-acl.ts`, `access-mappers.ts`, `fixture-tender-access.ts`; live panels (`LiveGrantsPanels`) gated by `manage:tender-access` (`ManageAccessOnly`); levels `view`/`edit`/`approve` on the wire; optional expiry; revoke sends `record_version`; 409/422/403 map to page messages. The IAM Tender ACL Swagger is vendored and pinned (`test/contract/swagger/iam-tender-acl.yaml`, `PIN.json`, `contracts:*` reads `TENDER_ACL_SWAGGER_DIR`). Tests: `tender-access.test.ts`, `access-page-live.test.tsx`, the "IAM Tender ACL (C16)" contract block. `typecheck`, `lint`, `arch-lint`, `test:ci` pass (564 tests); `test-browser` not run.
+- **Not done:** no modify-expiry on the live panel (TAC has no such route); the end-of-day UTC expiry needs IAM's confirmation; going live needs the tenant id wired in the composition root; the picker reads every active member on mount; `.claude/CLAUDE.md`, README, CONTRIBUTING and `test/README.md` still describe the access page as fixture-only.
+
+### Changed (2026-12-04 — LLD §15 item 16 brought up to date)
+
+- **Documentation only.** web-shell's role map now holds `act:tasks`, `read:workflows`, `start:workflows` and `manage:workflow-runs`, so the LLD no longer says they are missing. C7's read stays gated on `read:tender` (a plain member has no `read:workflows`); no code change.
+
 ### Changed (2026-12-02 — one look across every tender page: buttons, fields, rows (admin theme)
 
 - **The rest of the admin theme is applied everywhere, so no page differs.** `presentation/components/styles.ts` also carries mfe-admin's `input`, `btnPrimary`, `btnOutline` and `tr`. `PrimaryButton` is the solid brand fill with its soft shadow (it was a pink-to-violet gradient) and `SecondaryButton` the admin outline button; `Select`, `TextInput` and `TextArea`, the tender list's search box, saved-view select and filter selects, the overview's outcome select all use the admin field (a brand-coloured border and ring on focus, a lighter placeholder); the filters drawer's buttons and rule use the same buttons and theme colours instead of grey; the Stages, Gaps, Clarifications, Documents, Submission and Access table rows use the admin row (a top rule and a hover tint); the intake inbox's package cards use the card radius and shadow. *(Previously: gradient buttons, grey-bordered fields in three different sizes, a pink focus border, and rows with a bottom rule.)*

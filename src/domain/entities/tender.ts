@@ -196,6 +196,9 @@ export type AccessGrant = {
   reason: string
   expiresAt: string
   revoked?: boolean
+  /** Set by the IAM adapter: the grantee's user id and the row's `record_version` (a revoke sends it back). */
+  userId?: string
+  recordVersion?: number
 }
 
 export type ActivityItem = {

@@ -61,7 +61,7 @@ src/
     layouts/                  ← TenderLayout (page outlet, MFEErrorBoundary per page), TenderWorkspaceLayout
   presentation/
     pages/                    ← C1, C2; tender/<Screen>Page.tsx for C3–C8, C12–C17
-    features/tender/          ← services.tsx (TenderServicesProvider), useTenderData, useTenderAccess (UpdateOnly, DeleteOnly)
+    features/tender/          ← services.tsx (TenderServicesProvider), useTenderData, useTenderAccess (UpdateOnly, DeleteOnly, StartWorkflowOnly, ManageRunsOnly, ManageAccessOnly)
     components/               ← ui.tsx and the chrome until platform-design-system exists
   application/
     commands/tender-commands.ts ← Rule, then savePatch (recordBidDecision, restrictTender …); re-exports plan*
@@ -156,7 +156,7 @@ The 18 values of `TENDER_ACTIONS` are a closed label set on `tender_management_t
 ### Adding an infrastructure adapter
 
 1. Put it under `src/infrastructure/` and implement a domain port. It may import `domain/`, `shared/constants`, `shared/utilities` and the SDK. No React: expose a subscribe function on the port, and let presentation read it with `useSyncExternalStore`. It never imports presentation, application or `app/`.
-2. There is no tenders API. The fixture adapter (`infrastructure/api/fixture-tender-repository.ts`) reads `infrastructure/api/tender-fixtures.ts` and writes edits through SDK `storage('tenders')`. A future HTTP adapter replaces that one export in `app/providers/composition.ts`. Do not add a local stand-in server.
+2. There is no tenders API (the access grants are the exception: IAM's Tender ACL adapter, `infrastructure/api/iam-tender-acl.ts`, behind `TENDER_ACCESS_ADAPTER`, default `fixture`; its Swagger is pinned in `test/contract`, read from `TENDER_ACL_SWAGGER_DIR` by `contracts:*`). The fixture adapter (`infrastructure/api/fixture-tender-repository.ts`) reads `infrastructure/api/tender-fixtures.ts` and writes edits through SDK `storage('tenders')`. A future HTTP adapter replaces that one export in `app/providers/composition.ts`. Do not add a local stand-in server.
 3. Raw `localStorage` and `sessionStorage` are rejected by the platform ESLint rules. Per-workspace values use `storage('tenders')`. Drafts use the SDK's session storage through `useDraft`.
 4. Pages reach storage through `useTenderRepository()`, metrics through `useTenderTelemetry()`, and the namespace through `APP_ID` in `shared/constants/app.ts`. They do not import `infrastructure/`. A new adapter is added to `TenderServices` and to `tenderServices` in `app/providers/composition.ts`.
 
@@ -366,7 +366,7 @@ Any file under `src/` may import CSS and images, and `src/env.d.ts`. A new folde
 - The fixture adapter is replaced in `app/providers/composition.ts` when a tenders API exists. Do not add a local API.
 - No inline script or style in `index.html`. Fonts on the standalone page are self-hosted.
 - Do not edit `web-shell` or `platform-reactcommon` from this repository. Change them in their own pull requests.
-- Buttons follow the SDK's permission gates (`UpdateOnly`, `DeleteOnly`: `Can` and `useReadOnly`) and step-up. Never compare a role name. The gateway still decides. Standalone is anonymous, so stored writes are dropped.
+- Buttons follow the SDK's permission gates (`UpdateOnly`, `DeleteOnly`, `StartWorkflowOnly`, `ManageRunsOnly`, `ManageAccessOnly`: `Can` and `useReadOnly`) and step-up. Never compare a role name. The gateway still decides. Standalone is anonymous, so stored writes are dropped.
 - Never decide an outcome in a page: write a `plan*` rule. Never read the clock inside a rule. Never take an audit field (decider, grantor) from a text box: use `useActorName()`.
 - Never use `toISOString()` for a calendar day or `new Date('YYYY-MM-DD')` to format one: `todayCalendarDate()`, `calendarDate()` for arithmetic, `formatDate` for display.
 - Never show a stored code as text: map it through the catalogue.

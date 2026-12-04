@@ -246,6 +246,25 @@ describe('StagesPage', () => {
     ],
   }
 
+  it('hides the Stage override from someone without manage:workflow-runs, even one who can update tenders', async () => {
+    const platform = startPlatform({ permissions: ['read:tender', 'update:tender', 'start:workflows'] })
+    renderPage(<StagesPage />, {
+      repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),
+      wrapper: platform.Wrapper,
+    })
+    expect(await screen.findByText('Paused: Waiting on client')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apply override' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Stage override to someone holding manage:workflow-runs', async () => {
+    const platform = startPlatform({ permissions: ['read:tender', 'manage:workflow-runs'] })
+    renderPage(<StagesPage />, {
+      repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),
+      wrapper: platform.Wrapper,
+    })
+    expect(await screen.findByRole('button', { name: 'Apply override' })).toBeInTheDocument()
+  })
+
   it('selects the first of two stages, shows its pause and default steps, and refuses an empty override', async () => {
     const { telemetry } = renderPage(<StagesPage />, {
       repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),

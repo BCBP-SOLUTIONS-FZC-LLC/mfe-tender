@@ -19,7 +19,7 @@ import { failedBranches, instanceStatusLabel, listStages, pauseReason, planStage
 import type { StageRun } from '../../../domain/entities/stage-run'
 import type { TenderDetail } from '../../../domain/entities/tender'
 import { APP_ID } from '../../../shared/constants/app'
-import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { ManageRunsOnly } from '../../features/tender/useTenderAccess'
 import RunGraphPanel from './RunGraphPanel'
 import StartPreviewPanel from './StartPreviewPanel'
 import { useWorkflowServices } from '../../features/workflow/services'
@@ -239,7 +239,7 @@ export default function StagesPage() {
                 />
               </Field>
             </div>
-            <UpdateOnly>
+            <ManageRunsOnly>
             <div className="mt-3">
               <PrimaryButton
                 onClick={() => {
@@ -259,7 +259,7 @@ export default function StagesPage() {
                 {t('stages.applyOverride')}
               </PrimaryButton>
             </div>
-            </UpdateOnly>
+            </ManageRunsOnly>
           </Panel>
         </div>
       ) : null}

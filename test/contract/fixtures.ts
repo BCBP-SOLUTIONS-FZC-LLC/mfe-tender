@@ -123,3 +123,29 @@ export const problem = (status: number, code: string, extra: Record<string, unkn
   code,
   ...extra,
 })
+
+const aclEntry = (id: string, userId: string, level: string, over: Record<string, unknown> = {}) => ({
+  id,
+  tenant_id: T,
+  tender_id: 'a1b2c3d4-0000-4000-8000-000000000001',
+  user_id: userId,
+  access_level: level,
+  granted_by: ID.user,
+  reason: 'Package lead',
+  record_version: 3,
+  created_at: '2026-11-03T09:00:00Z',
+  updated_at: '2026-11-03T09:00:00Z',
+  ...over,
+})
+
+export const TENDER = 'a1b2c3d4-0000-4000-8000-000000000001'
+export const aclPage = (entries: ReturnType<typeof aclEntry>[], hasMore = false, offset = 0) => ({ entries, has_more: hasMore, limit: 500, offset })
+export const aclEntries = [
+  aclEntry(ID.task, ID.user, 'edit', { expires_at: '2026-12-31T23:59:59Z' }),
+  aclEntry(ID.instance, ID.user2, 'approve', { reason: undefined }),
+]
+export const aclCreated = aclEntry(ID.task, ID.user2, 'view', { record_version: 1 })
+export const memberPage = (items: { user_id: string; status: string }[], next?: string) => ({
+  items: items.map((m) => ({ ...m, record_version: 1, tenant_roles: ['member'], departments: [], updated_at: '2026-11-03T09:00:00Z' })),
+  ...(next ? { next_cursor: next } : {}),
+})

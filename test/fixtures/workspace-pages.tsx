@@ -7,6 +7,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import type { TenderDetail } from '../../src/domain/entities/tender'
 import type { LoadOutcome, LoadResource, TenderTelemetry } from '../../src/domain/events/tender-events'
+import type { TenderAccessPort } from '../../src/domain/repositories/tender-access-port'
 import type { TenderRepository } from '../../src/domain/repositories/tender-repository'
 import { fixtureTenderRepository } from '../../src/infrastructure/api/fixture-tender-repository'
 import { getTenderDetail } from '../../src/infrastructure/api/tender-fixtures'
@@ -56,6 +57,8 @@ export function renderPage(
     repository?: TenderRepository
     tender?: TenderDetail
     telemetry?: TenderTelemetry
+    /** IAM's grants port; without it the page keeps the repository's fixture grants. */
+    access?: TenderAccessPort
     /** Render the page at a nested route under `/:tenderId` instead of its index (`path` as in the router, `location` as visited). */
     route?: { path: string; location: string }
     /** Workflow read ports; without them the page keeps the runs the repository gives each Stage. */
@@ -69,7 +72,7 @@ export function renderPage(
   const tender = o.tender ?? tenderDetail()
   const view = render(
     <MemoryRouter initialEntries={[o.route ? `/${tender.id}/${o.route.location}` : `/${tender.id}`]}>
-      <TenderServicesProvider services={{ repository, telemetry }}>
+      <TenderServicesProvider services={{ repository, telemetry, ...(o.access ? { access: o.access } : {}) }}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           {withWorkflow(
             <Routes>

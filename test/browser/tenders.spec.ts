@@ -162,7 +162,7 @@ test.describe('WCAG 2.1 AA (axe-core)', () => {
   test('the start preview with a workflow chosen has no violations', async ({ page }) => {
     await page.goto(`${APP}/tenders/tnd-1001/stages`)
     await page.locator('select').filter({ has: page.locator('option', { hasText: 'Choose a workflow' }) }).selectOption({ label: 'Government Tender Review, version 5' })
-    // The page is anonymous: it may read the preview, but Change and Start (update:tender) are not offered.
+    // The page is anonymous: it may read the preview, but Change and Start (start:workflows) are not offered.
     await expect(page.getByText('Steps', { exact: true })).toBeVisible()
     await expect(page.getByText(/Tender Management, /).first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Change' })).toHaveCount(0)

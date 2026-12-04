@@ -6,7 +6,7 @@ import { planStartOverrides } from '../../../application/use-cases/tender'
 import type { VersionNode } from '../../../domain/entities/stage-run'
 import type { WorkflowSummary } from '../../../domain/entities/workflow'
 import { APP_ID } from '../../../shared/constants/app'
-import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { StartWorkflowOnly } from '../../features/tender/useTenderAccess'
 import { useWorkflowServices } from '../../features/workflow/services'
 import { useActiveWorkflows, useDepartmentMembers, useLevelLabels, usePersonNames, useVersionPlan } from '../../features/workflow/useStartPlan'
 
@@ -135,7 +135,7 @@ export default function StartPreviewPanel({ onStart }: Props) {
                         ? t('stages.defaultPeople', { people: node.defaultUserIds.map(nameOf).join(', ') })
                         : t('stages.noDefault')}
                   </div>
-                  <UpdateOnly>
+                  <StartWorkflowOnly>
                     <div className="mt-1 flex flex-wrap items-end gap-2">
                       {changing === node.nodeKey ? (
                         <StepPicker node={node} value={picked} onChange={(userId) => setPicks((p) => ({ ...p, [node.nodeKey]: userId }))} />
@@ -146,7 +146,7 @@ export default function StartPreviewPanel({ onStart }: Props) {
                       )}
                       {picked ? <SecondaryButton onClick={() => setPicks((p) => ({ ...p, [node.nodeKey]: undefined }))}>{t('stages.resetPerson')}</SecondaryButton> : null}
                     </div>
-                  </UpdateOnly>
+                  </StartWorkflowOnly>
                 </li>
               )
             })}
@@ -165,14 +165,14 @@ export default function StartPreviewPanel({ onStart }: Props) {
       ) : null}
 
       {message ? <div className="mt-3"><MessageBanner tone="info">{message}</MessageBanner></div> : null}
-      <UpdateOnly>
+      <StartWorkflowOnly>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <PrimaryButton onClick={start} disabled={!selected || !plan.data}>
             {t('stages.startWorkflow')}
           </PrimaryButton>
           <span className="text-xs text-aura-muted">{t('stages.startNotLive')}</span>
         </div>
-      </UpdateOnly>
+      </StartWorkflowOnly>
     </Panel>
   )
 }

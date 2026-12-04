@@ -133,8 +133,8 @@ describe('the start preview', () => {
     expect(screen.getByRole('button', { name: 'Start workflow' })).toBeDisabled()
   })
 
-  it('hides Change and Start from someone who cannot update tenders', async () => {
-    const platform = startPlatform({ permissions: ['read:tender'] })
+  it('hides Change and Start from someone without start:workflows, even one who can update tenders', async () => {
+    const platform = startPlatform({ permissions: ['read:tender', 'update:tender'] })
     renderPage(<StagesPage />, { repository: fakeRepository({ stages: () => [{ ...MOCK_STAGES[3]!, id: 'a', stageName: 'Alpha' }] }), workflow: services(), wrapper: platform.Wrapper })
     await choose()
     expect(await screen.findByText(/Legal, Manager/)).toBeInTheDocument()

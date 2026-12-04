@@ -21,3 +21,9 @@ export const stageRunKeys = {
   /** Whether a cached key is one a poll tick or a live event should re-read: a tender's runs and a run's activity. */
   isRefreshable: (workspace: string | undefined, key: readonly unknown[]) => key[0] === 'stage-runs' && key[1] === workspace && (key[2] === 'tender' || key[2] === 'activity'),
 }
+
+/** A tender's access grants and the member picker (IAM Tender ACL), keyed by workspace like every other query. */
+export const accessKeys = {
+  grants: (workspace: string, tenderId: string) => ['tender-access', workspace, 'grants', tenderId] as const,
+  members: (workspace: string) => ['tender-access', workspace, 'members'] as const,
+}

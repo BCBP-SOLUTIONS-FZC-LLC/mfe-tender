@@ -21,7 +21,7 @@ interface Doc {
   components?: { schemas?: Record<string, Schema>; parameters?: Record<string, Json>; responses?: Record<string, Json> }
 }
 
-export const SERVICES = ['workflow-definition-service', 'workflow-execution-service', 'workflow-stream-gateway', 'iam-org-membership', 'iam-user-profile'] as const
+export const SERVICES = ['workflow-definition-service', 'workflow-execution-service', 'workflow-stream-gateway', 'iam-org-membership', 'iam-tender-acl', 'iam-user-profile'] as const
 export type Service = (typeof SERVICES)[number]
 
 /** OpenAPI 3.0's `nullable` without a `type` (an allOf) is invalid for Ajv: rewrite it as `null` or the schema. */

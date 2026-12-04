@@ -1,13 +1,16 @@
 import { createApiClient, type ApiClient } from '@bcbp-solutions-fzc-llc/frontend-sdk/http'
 import { fixtureTenderRepository } from '../../infrastructure/api/fixture-tender-repository'
 import { fixtureEventSource, fixturePeople, fixtureStageStart, fixtureWorkflowCatalog, fixtureWorkflowRuns } from '../../infrastructure/api/fixture-workflow'
+import { fixtureTenderAccess } from '../../infrastructure/api/fixture-tender-access'
 import { createPeopleAdapter } from '../../infrastructure/api/iam-people'
+import { createTenderAccessAdapter } from '../../infrastructure/api/iam-tender-acl'
 import { createPollingEventSource } from '../../infrastructure/api/polling-event-source'
 import { createWorkflowCatalogAdapter } from '../../infrastructure/api/workflow-definition'
 import { createWorkflowRunAdapter } from '../../infrastructure/api/workflow-execution'
 import type { ApiScope } from '../../infrastructure/api/scope'
 import { tenderTelemetry } from '../../infrastructure/telemetry/metrics'
 import type { TenderTelemetry } from '../../domain/events/tender-events'
+import type { TenderAccessPort } from '../../domain/repositories/tender-access-port'
 import type { TenderRepository } from '../../domain/repositories/tender-repository'
 import type { PeoplePort, RunEventSource, StageStartPort, WorkflowCatalogPort, WorkflowRunPort } from '../../domain/repositories/workflow-ports'
 import { APP_ID } from '../../shared/constants/app'
@@ -15,10 +18,14 @@ import { APP_ID } from '../../shared/constants/app'
 /** The repository this remote uses. Swap the adapter here when a tenders API exists. */
 export const tenderRepository: TenderRepository = fixtureTenderRepository
 
+/** Which adapter the Access page's grants use: fixtures until the IAM Tender ACL routes are switched on (LLD §15 item 25). */
+export const TENDER_ACCESS_ADAPTER: 'fixture' | 'api' = 'fixture'
+
 /** The adapters presentation is given, through TenderServicesProvider in app/routes/index.tsx. */
-export const tenderServices: { repository: TenderRepository; telemetry: TenderTelemetry } = {
+export const tenderServices: { repository: TenderRepository; telemetry: TenderTelemetry; access: TenderAccessPort } = {
   repository: tenderRepository,
   telemetry: tenderTelemetry,
+  access: createTenderAccess(),
 }
 
 export type WorkflowServices = {
@@ -74,3 +81,9 @@ export function createWorkflowServices(o: WorkflowCompositionOptions = {}): Work
 }
 
 export const workflowServices: WorkflowServices = createWorkflowServices()
+
+/** The grants adapter the choice names; the API one reads the tenant id at call time, like the Workflow adapters. */
+export function createTenderAccess(o: { adapter?: 'fixture' | 'api'; client?: ApiClient; tenantId?: () => string | undefined } = {}): TenderAccessPort {
+  if ((o.adapter ?? TENDER_ACCESS_ADAPTER) !== 'api') return fixtureTenderAccess
+  return createTenderAccessAdapter({ client: o.client ?? lazyApiClient(), tenantId: o.tenantId ?? (() => undefined) })
+}
