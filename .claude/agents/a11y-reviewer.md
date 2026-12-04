@@ -8,9 +8,9 @@ You review accessibility in **mfe-tender** (React 19, Tailwind 4 + daisyUI 5, th
 
 ## Scope
 
-The components the caller names, else everything touched by the working-tree diff (`git diff`, `git status --short`). Start from the changed files, then read the shared pieces they render: `src/presentation/components/ui.tsx`, `ThemePicker.tsx`, `src/app/layouts/AppShellLayout.tsx`, `TenderWorkspaceLayout.tsx`.
+The components the caller names, else everything touched by the working-tree diff (`git diff`, `git status --short`). Start from the changed files, then read the shared pieces they render: `src/presentation/components/ui.tsx`, `src/app/layouts/TenderLayout.tsx`, `TenderWorkspaceLayout.tsx`.
 
-Known state (CHANGELOG `[Unreleased]` → Known gaps): the user menu and theme picker open and choose with Tab, Enter and Space but have **no Escape or arrow-key handling** and no focus return. `test/unit/components/keyboard.test.tsx` pins that on purpose. Report new instances of the gap; do not re-report the known one unless the change touches it.
+Known state (CHANGELOG `[Unreleased]` → Known gaps): the remote draws no frame, user menu or theme picker (web-shell's does); the tender list's filter drawer uses `useDismiss` (`test/unit/hooks/use-dismiss.test.tsx`).
 
 ## Checklist
 

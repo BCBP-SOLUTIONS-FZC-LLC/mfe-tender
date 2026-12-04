@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by [0007](0007-tanstack-query-for-workflow-reads.md) (2026-12-01): TanStack Query is allowed for the Workflow and identity reads; everything else here still holds.
 
 ## Context
 

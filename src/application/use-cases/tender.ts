@@ -1,3 +1,5 @@
+export type { ActivityKind, StepState } from '../queries/stage-runs'
+export { activityKind, eventConcerns, failedBranches, instanceStatusLabel, openTaskOn, pauseReason, planStartOverrides, runForStage, stageProgress, stepStates } from '../queries/stage-runs'
 export {
   assignWorkflow,
   planAccessGrant,

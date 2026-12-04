@@ -10,3 +10,4 @@ Decisions for aligning `mfe-tender` with Frontend Architecture Constitution v1.0
 | [0004](0004-incremental-structure-migration.md) | Move the tree only after the ports exist |
 | [0005](0005-complete-tree-and-inject-adapters.md) | Finish the constitution tree and inject adapters into presentation |
 | [0006](0006-observability-telemetry-provider.md) | The constitution's TelemetryProvider is the shell's bootstrap, not a second provider here |
+| [0007](0007-tanstack-query-for-workflow-reads.md) | TanStack Query for the Workflow and identity reads (amends 0002) |

@@ -9,10 +9,9 @@ This remote publishes no npm package. Its SemVer surface is the **runtime contra
 | Export | Type | Behaviour |
 |---|---|---|
 | `default` (`App`) | `(props: TenderAppProps) => JSX.Element` | Inside a router (the shell's): renders the routes directly. Alone: its own `BrowserRouter` with `basename = workspaceBasename(location.pathname)`, `/tenders/*` → the routes, anything else → `/tenders` |
-| `TenderAppProps` | `{ userLabel?: string; onLogout?: () => void }` | Both optional (contract). `userLabel` defaults to the SDK user's email, then name. `onLogout` defaults to the SDK's `useSignOut()`; if that rejects (standalone), `defaultLogout` |
+| `TenderAppProps` | `{ userLabel?: string; onLogout?: () => void }` | Both optional (contract), accepted and ignored: web-shell's frame shows the user and signs out |
 | `workspaceBasename(pathname)` | `(string) => string` | `'<auth.workspacePathPrefix><slug>'` from the runtime config and `slugFromPath`, or `''` with no config or outside a workspace |
 
-`defaultLogout()` (`app/layouts/AppShellLayout.tsx`): `auth.signInUrl` from `/config/runtime.json` (trailing `/` removed), else `/`.
 
 ## Routes (under `/t/:slug/tenders` in the shell, `/tenders` standalone)
 
@@ -21,7 +20,7 @@ This remote publishes no npm package. Its SemVer surface is the **runtime contra
 | `` (index) | `TenderListPage` (C1) | `/t/:slug/tenders` |
 | `intake` | `IntakeInboxPage` (C2) | `/t/:slug/tenders/intake` |
 | `:tenderId` | `TenderWorkspaceLayout` → `TenderOverviewPage` (C3) | `/t/:slug/tenders/:tenderId` |
-| `:tenderId/documents`, `key-information`, `risk`, `stages`, `deliverables`, `gaps`, `clarifications`, `decisions`, `submission`, `access`, `activity` | `presentation/pages/tender/*Page` | `/t/:slug/tenders/:tenderId/<path>` |
+| `:tenderId/documents`, `key-information`, `risk`, `stages` (and `stages/:stageKey` → `StageRunPage`, `stages/:stageKey/activity` → `StageActivityPage`), `deliverables`, `gaps`, `clarifications`, `decisions`, `submission`, `access`, `activity` | `presentation/pages/tender/*Page` | `/t/:slug/tenders/:tenderId/<path>` |
 
 ## Domain
 
@@ -34,9 +33,9 @@ This remote publishes no npm package. Its SemVer surface is the **runtime contra
 | `savePatch(id, patch)`, `readPatches()`, `subscribePatches(listener)` | Per-tender edits. `readPatches()` returns the **same object until the next write** (`useSyncExternalStore` relies on it); `subscribePatches` returns the unsubscribe |
 | `readRows<T>(key)`, `saveRows<T>(key, rows)` | An edited list for the signed-in workspace; `undefined` when nothing is stored |
 
-**Rules** (`domain/rules/tender-rules.ts`, pure): `planWorkflowAssignment`, `planOwnerReassignment`, `planOutcome`, `planWithdrawal`, `planRestriction`, `planIntakeAcceptance`, `planIntakeRejection` (a decided package is refused: `already-decided`), `planAccessGrant`, `planGrantExpiry` (expiry from today: `expiry-invalid`), `planDecision`, `planGapResolution`, `planClarification`, `planClarificationResponse`, `planClarificationAcceptance`, `planClarificationFollowUp`, `planStageOverride`, `planWorkflowStart` (`stage-closed`), `planDocumentUpload`, `planDocumentReplacement` (`not-quarantined`), `planDeliverableAbandon`, `planBidDecision` (the decider is the signed-in approver; returns the tender patch), `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract`. A refusable one returns `{ ok: true, …, patch }` or `{ ok: false, failure }` (`<field>-required`, `already-decided`, `expiry-invalid`, `stage-closed`, `not-quarantined`); text input is trimmed. Rules take "today" and "now" as input; they never read the clock.
+**Rules** (`domain/rules/tender-rules.ts`, pure): `planWorkflowAssignment`, `planOwnerReassignment`, `planOutcome`, `planWithdrawal`, `planRestriction`, `planIntakeAcceptance`, `planIntakeRejection` (a decided package is refused: `already-decided`), `planAccessGrant`, `planGrantExpiry` (expiry from today: `expiry-invalid`), `planDecision`, `planGapResolution`, `planClarification`, `planClarificationResponse`, `planClarificationAcceptance`, `planClarificationFollowUp`, `planStageOverride`, `planWorkflowStart(stage, workflow, { runId, now, by })` (patches `runs`; the fixture start) (`stage-closed`), `planDocumentUpload`, `planDocumentReplacement` (`not-quarantined`), `planDeliverableAbandon`, `planBidDecision` (the decider is the signed-in approver; returns the tender patch), `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract`. A refusable one returns `{ ok: true, …, patch }` or `{ ok: false, failure }` (`<field>-required`, `already-decided`, `expiry-invalid`, `stage-closed`, `not-quarantined`); text input is trimmed. Rules take "today" and "now" as input; they never read the clock.
 
-**Telemetry port** (`domain/events/tender-events.ts`): `TenderTelemetry { recordAction(action, outcome); recordStepUpRequired(action); loadStarted(resource) → (outcome) => void }` over the closed sets `TENDER_ACTIONS` (18 actions), `ACTION_OUTCOMES` (`success`, `failure`), `STEP_UP_ACTIONS` (`bid_decision`, `access_restrict`, `access_grant`, `access_revoke`), `LOAD_RESOURCES` (`tender_list`, `tender_detail`, `intake`, `workspace_register`) and `LOAD_OUTCOMES` (`success`, `error`). A new value is a metric label value: add it here and in `docs/observability.md`.
+**Telemetry port** (`domain/events/tender-events.ts`): `TenderTelemetry { recordAction(action, outcome); recordStepUpRequired(action); loadStarted(resource) → (outcome) => void }` over the closed sets `TENDER_ACTIONS` (18 actions), `ACTION_OUTCOMES` (`success`, `failure`), `STEP_UP_ACTIONS` (`bid_decision`, `access_restrict`, `access_grant`, `access_revoke`), `LOAD_RESOURCES` (`tender_list`, `tender_detail`, `intake`, `workspace_register`, `stage_runs`, `stage_activity`) and `LOAD_OUTCOMES` (`success`, `error`). A new value is a metric label value: add it here and in `docs/observability.md`.
 
 ## Application (`application/use-cases/tender.ts`, the barrel pages import)
 
@@ -66,3 +65,16 @@ This remote publishes no npm package. Its SemVer surface is the **runtime contra
 | `renderAt(path, Wrapper?)`, `overrides`, `withOverrides(real)` | `App` under `/t/demo/tenders/*`; mock `app/providers/composition` with `withOverrides` and set `overrides.repo.<method>` |
 | `renderPage(page, { repository, tender, telemetry, wrapper })`, `fakeRepository(over)`, `recordingTelemetry()`, `tenderDetail(id, over)` | One workspace page with a fake repository and recording telemetry under the workspace outlet context |
 | `buildRemote(env?)` | The `remote` environment built into a temp dir (`read`, `files`, `remove`) |
+
+## Workflow reads (steps 2–7; fixtures until Tender's routes exist)
+
+| Piece | Where | What |
+|---|---|---|
+| Entities | `domain/entities/stage-run.ts`, `workflow.ts` | `StageRun`, `RunTask`, `RunEvent`, `VersionNode`, `VersionWait`, `RunPerson`, `InstanceStatus`, `TaskStatus`, `WorkflowSummary`, `DepartmentMember`, `LevelLabel`, `PersonName` (engine codes upper case) |
+| Rules | `domain/rules/stage-runs.ts` (re-exported by `application/use-cases/tender.ts`) | `runForStage`, `stageProgress`, `instanceStatusLabel`, `pauseReason`, `failedBranches`, `planStartOverrides`, `allowedInterventions`, `encodeWaitKey`, `stepStates`, `openTaskOn`, `activityKind`, `eventConcerns` |
+| Ports | `domain/repositories/workflow-ports.ts` | `WorkflowCatalogPort`, `WorkflowRunPort`, `StageStartPort` (fixture only), `PeoplePort`, `RunEventSource` |
+| Adapters | `infrastructure/api/` | `createWorkflowCatalogAdapter`, `createWorkflowRunAdapter`, `createPeopleAdapter`, `createPollingEventSource`, `fixture-workflow`, `workflow-mappers` (`MappingError`), `readWorkflowProblem` |
+| Use cases | `application/queries/` | `loadStageRuns`, `loadActivityPage`, `stageRunKeys`, `readFailure`, `isRetryableRead` |
+| Composition | `app/providers/composition.ts` | `createWorkflowServices`, `WORKFLOW_ADAPTERS`, `lazyApiClient`; `routes` mounts `QueryClientProvider` and `WorkflowServicesProvider` |
+| Hooks | `presentation/features/workflow/` | `useWorkflowServices`, `useStageRuns`, `useStageRunView`, `useRunActivity`, `useVersionBpmn`, `useActiveWorkflows`, `useVersionPlan`, `useDepartmentMembers`, `useLevelLabels`, `usePersonNames` |
+| Pages | `presentation/pages/tender/` | `StageRunPage` (C7), `StageActivityPage` (C7a), `RunGraphPanel`, `StartPreviewPanel`; `components/RunProgressGraph` (bpmn-js, lazy) |

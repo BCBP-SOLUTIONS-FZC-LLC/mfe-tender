@@ -21,6 +21,7 @@ import { APP_ID } from '../../../shared/constants/app'
 import { DeleteOnly, UpdateOnly } from '../../features/tender/useTenderAccess'
 import { useDraft } from '../../../shared/hooks/useDraft'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import { input } from '../../components/styles'
 
 export default function TenderOverviewPage() {
   const tenderRepository = useTenderRepository()
@@ -209,7 +210,7 @@ export default function TenderOverviewPage() {
                 id="tender-outcome"
                 value={outcome}
                 onChange={(e) => setOutcome(e.target.value)}
-                className="w-full rounded-md border border-aura-border px-2 py-1.5 text-sm"
+                className={input}
               >
                 <option value="">{t('overview.selectPlaceholder')}</option>
                 <option value="Awarded">{t('overview.outcomeAwarded')}</option>

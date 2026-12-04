@@ -13,9 +13,11 @@ import * as JsxRuntime from 'react/jsx-runtime'
 import * as ReactDom from 'react-dom'
 import * as Auth from '@bcbp-solutions-fzc-llc/frontend-sdk/auth'
 import * as Config from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
+import * as Http from '@bcbp-solutions-fzc-llc/frontend-sdk/http'
 import * as I18n from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import * as Logging from '@bcbp-solutions-fzc-llc/frontend-sdk/logging'
 import * as Metrics from '@bcbp-solutions-fzc-llc/frontend-sdk/metrics'
+import * as Nav from '@bcbp-solutions-fzc-llc/frontend-sdk/nav'
 import * as Problem from '@bcbp-solutions-fzc-llc/frontend-sdk/problem'
 import * as SdkReact from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import * as Storage from '@bcbp-solutions-fzc-llc/frontend-sdk/storage'
@@ -48,9 +50,11 @@ function shellScope(omit: string[] = []) {
     'react-dom': [React.version, ReactDom],
     [`${SDK}/auth`]: [sdkPackage.version, Auth],
     [`${SDK}/config`]: [sdkPackage.version, Config],
+    [`${SDK}/http`]: [sdkPackage.version, Http],
     [`${SDK}/i18n`]: [sdkPackage.version, I18n],
     [`${SDK}/logging`]: [sdkPackage.version, Logging],
     [`${SDK}/metrics`]: [sdkPackage.version, Metrics],
+    [`${SDK}/nav`]: [sdkPackage.version, Nav],
     [`${SDK}/problem`]: [sdkPackage.version, Problem],
     [`${SDK}/react`]: [sdkPackage.version, SdkReact],
     [`${SDK}/storage`]: [sdkPackage.version, Storage],
@@ -73,6 +77,8 @@ function shellScope(omit: string[] = []) {
 }
 
 let build: RemoteBuild
+/** Every script or stylesheet URL the container asked for. */
+const requested: string[] = []
 
 /** Answers the container's <script>/<link> requests from the build output. */
 function serveBuild() {
@@ -81,6 +87,7 @@ function serveBuild() {
     const el = node as unknown as HTMLScriptElement & HTMLLinkElement
     const url = el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' ? el.href : undefined
     if (!url?.startsWith(ORIGIN)) return append.call(this, node) as never
+    requested.push(url)
     queueMicrotask(() => {
       if (el.tagName === 'SCRIPT') (0, eval)(build.read(url.slice(ORIGIN.length)))
       el.onload?.(new Event('load'))
@@ -148,17 +155,11 @@ describe('remoteEntry.js', () => {
     for (const file of css) expect(entry, file).toContain(integrityOf(readFileSync(join(build.dir, file))))
   })
 
-  it('ships its images and loads them from its own public path, not the page origin', () => {
-    // Inside web-shell the page origin is the shell's: a root-relative '/image/…' URL would 404 there.
-    const images = build.files().filter((f) => /\.(png|jpe?g|gif|svg|webp|avif)$/.test(f))
-    expect(images.map((f) => f.replace(/\.[0-9a-f]+\.(\w+)$/, '.$1')).sort()).toEqual([
-      'assets/logo-main-black.png',
-      'assets/logo-main-white.png',
-      'assets/logo.png',
-    ])
-    const js = allJs(build)
-    for (const file of images) expect(js, file).toMatch(new RegExp(`\\.p\\+"${file.replace(/\./g, '\\.')}"`))
-    expect(js).not.toMatch(/["'`]\/image\//)
+  it('ships no image and has no root-relative image URL', () => {
+    // Inside web-shell the page origin is the shell's: a root-relative '/image/…' URL would 404 there. The remote draws
+    // no logo of its own any more (the shell's frame does), so it ships none.
+    expect(build.files().filter((f) => /\.(png|jpe?g|gif|svg|webp|avif)$/.test(f))).toEqual([])
+    expect(allJs(build)).not.toMatch(/["'`]\/image\//)
   })
 })
 
@@ -176,13 +177,31 @@ describe('./App loaded through the container', () => {
 
     render(<RemoteApp />, { wrapper: platform.Wrapper })
 
-    // The user comes from the shell's SDK session, the text from the catalog registered through it.
-    expect(await screen.findByRole('button', { name: /Ada L/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'All tenders' })).toHaveAttribute('href', '/t/test/tenders')
+    // No frame of its own (and no section tabs: the shell's sidebar has them): the page outlet, text from the catalog registered through the SDK.
+    expect(await screen.findByRole('heading', { name: /Tenders/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'All tenders' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Intake inbox' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ada L/ })).not.toBeInTheDocument()
     expect(consumed).toEqual(
-      new Set(['react', 'react/jsx-runtime', ...['auth', 'config', 'i18n', 'logging', 'metrics', 'problem', 'react', 'storage'].map((s) => `${SDK}/${s}`)]),
+      new Set(['react', 'react/jsx-runtime', ...['auth', 'config', 'http', 'i18n', 'logging', 'metrics', 'nav', 'problem', 'react', 'storage'].map((s) => `${SDK}/${s}`)]),
     )
   })
+
+  it('loads the lazy progress-graph chunk from its own public path, not the page origin', async () => {
+    serveBuild()
+    requested.length = 0
+    window.history.replaceState({}, '', '/t/test/tenders/tnd-1001/stages')
+    const platform = startPlatform()
+    const container = loadEntry()
+    await container.init(shellScope().scope)
+    const { default: RemoteApp } = (await container.get('./App'))() as { default: React.ComponentType }
+    render(<RemoteApp />, { wrapper: platform.Wrapper })
+    // The Stages tab shows the fixture run's graph: bpmn-js is its own chunk, fetched when the graph is first shown.
+    expect(await screen.findByRole('img', { name: /Progress of Government Tender Review/ }, { timeout: 15_000 })).toBeInTheDocument()
+    const lazy = requested.filter((u) => u.startsWith(`${ORIGIN}assets/async/`))
+    expect(lazy.length, requested.join('\n')).toBeGreaterThan(0)
+    expect(lazy.every((u) => /\.(js|css)$/.test(u))).toBe(true)
+  }, 30_000)
 
   it('fails to load when the shell does not provide the SDK (no fallback copy)', async () => {
     serveBuild()

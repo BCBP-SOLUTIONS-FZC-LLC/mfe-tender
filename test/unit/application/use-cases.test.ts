@@ -25,7 +25,7 @@ function memoryRepository() {
   const patches: Array<[string, TenderPatch]> = []
   const rows = new Map<string, unknown[]>()
   const intake = [{ id: 'in-1', packageLabel: 'Pkg', status: 'Pending' }] as unknown as IntakeItem[]
-  const stage = { id: 'st-1', assignees: ['Ann'] } as unknown as StageWorkflow
+  const stage = { id: 'st-1', assignees: ['Ann'], runs: [] } as unknown as StageWorkflow
   const deliverable = { id: 'dl-1', dependencies: ['dl-0'] } as unknown as DeliverableItem
   const repo: TenderRepository = {
     listTenders: () => [{ id: 'tnd-1' }] as unknown as TenderListItem[],

@@ -1,7 +1,7 @@
 // SDK 1.0.0-alpha.6 refuses to run a page as one environment with a config written for another. If
 // the page already has an identity (another host script set it) and /config/runtime.json names a
 // different environment, startStandalone must still resolve, keep the existing identity, set no
-// config and warn, so the page renders and logout reloads the page root. See
+// config and warn, so the page renders. See
 // standalone-config.test.ts for why this runs in beforeAll.
 import { getIdentity, initializeCore } from '@bcbp-solutions-fzc-llc/frontend-sdk/core'
 import { tryGetConfig } from '@bcbp-solutions-fzc-llc/frontend-sdk/config'
@@ -34,7 +34,7 @@ describe('standalone page whose runtime.json names another environment than the 
     expect(seen.config).toBeUndefined()
   })
 
-  it('warns once that logout returns to the page root', () => {
+  it('warns once that the page starts without a config', () => {
     expect(seen.warnings.filter((w) => w.includes('runtime config unavailable'))).toHaveLength(1)
   })
 })

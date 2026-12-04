@@ -1,0 +1,18 @@
+{
+  "stageRun.title": "Stage run",
+  "stageRun.subtitle": "The workflow run for this Stage.",
+  "stageRun.backToStages": "Back to Stages",
+  "stageRun.viewActivity": "View activity",
+  "stageRun.loading": "Loading the Stage…",
+  "stageRun.notFound": "This Stage was not found.",
+  "stageRun.forbidden": "You don't have access to this tender's workflow runs.",
+  "stageRun.unavailable": "Workflow runs are unavailable right now.",
+  "stageRun.noRun": "This Stage has no workflow run yet.",
+  "stageRun.status": "Status",
+  "stageRun.workflow": "Workflow",
+  "stageRun.progress": "Progress",
+  "stageRun.started": "Started",
+  "stageRun.startedBy": "Started by",
+  "stageRun.earlierRuns": "Earlier runs",
+  "stageRun.earlierRun": "{workflow}, {status}, {when}"
+}

@@ -1,0 +1,12 @@
+/* Step states drawn on the read-only BPMN viewer. Every state is also written as text in an overlay badge and in the
+   step list beside the graph, so colour is never the only cue. */
+.run-graph { height: 18rem; width: 100%; border: 1px solid var(--color-base-300, #d4d4d8); border-radius: 0.5rem; position: relative; overflow: hidden; background: var(--color-base-100, #fff); }
+.run-graph .djs-container { height: 100%; }
+.run-graph .run-step-current .djs-visual > :is(rect, circle, polygon, path) { stroke: #7c3aed !important; stroke-width: 3px !important; }
+.run-graph .run-step-done .djs-visual > :is(rect, circle, polygon, path) { stroke: #047857 !important; }
+.run-graph .run-step-sent-back .djs-visual > :is(rect, circle, polygon, path) { stroke: #b45309 !important; stroke-dasharray: 6 3; }
+.run-graph .run-step-skipped .djs-visual > :is(rect, circle, polygon, path) { stroke: #6b7280 !important; stroke-dasharray: 2 3; }
+.run-graph .run-step-stopped .djs-visual > :is(rect, circle, polygon, path) { stroke: #b91c1c !important; stroke-width: 3px !important; }
+.run-graph .run-step-badge { font: 600 11px/1 system-ui, sans-serif; padding: 2px 6px; border-radius: 9999px; background: #fff; color: #1f2937; border: 1px solid #9ca3af; white-space: nowrap; }
+.run-graph .djs-element { cursor: default; }
+.run-graph .run-step-current, .run-graph .run-step-open { cursor: pointer; }

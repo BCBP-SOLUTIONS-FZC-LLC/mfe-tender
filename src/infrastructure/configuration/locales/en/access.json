@@ -42,5 +42,18 @@
   "access.addGrant": "Add Grant",
   "access.stepUpRequired": "This change needs a recent sign-in. Re-authenticate, then try again.",
   "access.expiryInvalid": "Choose an expiry date from today onwards.",
-  "access.never": "Never"
+  "access.never": "Never",
+  "access.member": "Member",
+  "access.memberPlaceholder": "Select a member",
+  "access.memberRequired": "Select a member.",
+  "access.expiryOptional": "Expiry (optional)",
+  "access.reasonOptional": "Reason (optional)",
+  "access.expired": "Expired",
+  "access.noGrants": "No one has been granted access.",
+  "access.alreadyHasAccess": "That member already has access to this tender.",
+  "access.changed": "This grant changed since you opened it. The list was refreshed; check it, then try again.",
+  "access.notActiveMember": "Only active members of the workspace can be granted access.",
+  "access.forbidden": "You don't have permission to manage access to this tender.",
+  "access.unavailable": "Access could not be updated right now. Try again shortly.",
+  "access.grantsUnavailable": "The access grants could not be loaded."
 }

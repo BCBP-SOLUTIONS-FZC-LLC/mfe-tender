@@ -1,3 +1,4 @@
+import type { RunPerson, StageRun } from '../entities/stage-run'
 import type {
   AccessGrant,
   BidChoice,
@@ -244,15 +245,34 @@ export function planDeliverableAbandon(raw: string): Ok<{ reason: string }> | Er
   return { ok: true, reason }
 }
 
-/** Binds a workflow to a stage and starts it. A complete or abandoned stage cannot be restarted. */
+/**
+ * Binds a workflow to a stage and starts it (the fixture action: nothing is sent to the engine until Tender's start
+ * route exists, LLD §15 item 15). A complete or abandoned stage cannot be restarted. The run id, the clock and the
+ * starter are inputs.
+ */
 export function planWorkflowStart(
   stage: StageWorkflow,
   workflow: string,
-): Ok<{ patch: Pick<StageWorkflow, 'workflowBinding' | 'stageState' | 'workflowInstanceState'> }> | Err<'stage-closed' | 'fields-required'> {
+  started: { runId: string; now: string; by: RunPerson },
+): Ok<{ patch: Pick<StageWorkflow, 'workflowBinding' | 'stageState' | 'runs'> }> | Err<'stage-closed' | 'fields-required'> {
   if (stage.stageState === 'Complete' || stage.stageState === 'Abandoned') return { ok: false, failure: 'stage-closed' }
   const binding = text(workflow)
   if (!binding) return { ok: false, failure: 'fields-required' }
-  return { ok: true, patch: { workflowBinding: binding, stageState: 'In progress', workflowInstanceState: 'Running' } }
+  const run: StageRun = {
+    id: started.runId,
+    workflowId: `fixture-${binding}`,
+    workflowVersionId: `fixture-${binding}`,
+    workflowName: binding,
+    businessKey: stage.id,
+    status: 'RUNNING',
+    currentNodeKeys: [],
+    savedNodeKeys: [],
+    startedBy: started.by,
+    startedAt: started.now,
+    recordVersion: 1,
+    tasks: [],
+  }
+  return { ok: true, patch: { workflowBinding: binding, stageState: 'In progress', runs: [run, ...stage.runs] } }
 }
 
 /** A newly uploaded file: queued for parsing, evidence pending, version 1. */

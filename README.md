@@ -3,10 +3,10 @@
 The tenders remote for the BCBP micro-frontend platform. It renders tender discovery, intake, information, lifecycle and tracking (screens C1–C8 and C12–C17). web-shell loads `remoteEntry.js` and mounts `./App` inside the shell origin. This repository does not sign users in, does not hold tokens, and does not call a tenders API. Drafting screens C9–C11 belong to a separate remote.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`
-**Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.6` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
-**Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. `react`, `react/jsx-runtime` and eight SDK subpaths come from the shell as strict singletons (never bundled); `react-router-dom` is not shared, so the remote runs its own router under the workspace basename. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
+**Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.10` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
+**Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. `react`, `react/jsx-runtime` and ten SDK subpaths come from the shell as strict singletons (never bundled); `react-router-dom` is not shared, so the remote runs its own router under the workspace basename. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
 **Design:** [ARCHITECTURE.md](./ARCHITECTURE.md) is the structure (layers, bootstrap, routing, storage, cache, the image). The [LLD](./docs/lld/mfe-tender-lld.md) is the detail: the runtime contract, SDK usage, domain rules, flows, failure handling and open items. The decisions are in [docs/adr](./docs/adr/README.md). The platform SDK stays the source of auth, i18n, storage, logging, metrics and `useApi`.
-**Status (2026-11-11):** First release `0.1.0` prepared (`package.json` `0.1.0`, CHANGELOG section cut); tagging pending: the `v0.1.0` tag is pushed after the release pull request merges ([VERSIONING § Maintainer release process](./VERSIONING.md#maintainer-release-process)). Not deployed to any environment yet. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Gates green: 448 tests, coverage 99.12% / 98.02% / 99.81% / 99.18%, browser suite and image smoke pass. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.6` and must not move ahead of the shell that loads it.
+**Status (2026-12-02):** First release `0.1.0` prepared (`package.json` `0.1.0`, CHANGELOG section cut); tagging pending: the `v0.1.0` tag is pushed after the release pull request merges ([VERSIONING § Maintainer release process](./VERSIONING.md#maintainer-release-process)). Not deployed to any environment yet. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Workflow work (C7, C7a, steps 0–8, LLD v1.13) is under `[Unreleased]`. Gates as of 2026-12-02: 558 tests in 58 files, coverage 97.75% / 95.86% / 98.53% / 98.15%, image smoke 24 passed and 1 skipped; the browser suite passes in Chromium, Firefox and WebKit except the dark-theme contrast case (`.text-amber-700`), which also fails on the base commit. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.10` and must not move ahead of the shell that loads it.
 
 ---
 
@@ -18,7 +18,7 @@ The tenders remote for the BCBP micro-frontend platform. It renders tender disco
 | Domain rules and the `TenderRepository` port. The fixture adapter is the implementation until a tenders API exists | A tenders API. Edits in SDK storage are not a backend |
 | Tier 3 metrics `tender_management_tenders_*` | Tier 1 browser metrics and the `/otel` export (the SDK, started by the shell) |
 | `GET /healthz`, `remoteEntry.js`, and the standalone document | Cluster rollout, and the shell's `/remotes/manifest.json`. A tag publishes an image. It does not deploy |
-| Optional `userLabel` and `onLogout` on `./App` | The shell value (`useCurrentUser`, `useSignOut`). Logout without `onLogout` goes to `auth.signInUrl` from `/config/runtime.json`, else the page root |
+| Optional `userLabel` and `onLogout` on `./App` | Accepted and ignored: web-shell's frame shows the user and signs out (the remote draws no user menu or logout) |
 | The `tenders` catalogue: every word on the screens (`locales/en.json`, `locales/en/<screen>.json`) | Other locales and `<html dir>` (web-shell sets the page locale; only English exists today) |
 | The UI permission gates (`UpdateOnly`, `DeleteOnly`, `useStepUp`), keyed by permission | Roles and the role → permission map (IAM and web-shell `src/domain/rules/permissions.ts`); authorisation (the APIs) |
 | Its own router under the workspace basename (`workspaceBasename`) | The shell's router and the `/t/<slug>` prefix. The two routers share the URL, not navigation (LLD §15 item 13) |
@@ -43,7 +43,7 @@ The tender screens are a separate build. The browser still needs one bundle the 
 This is enforced structurally, not by convention:
 
 - **Layers.** `src/` follows the constitution's folders: presentation → application → domain, with infrastructure implementing domain contracts and `app/` as the composition root. `eslint.config.js` and `npm run arch-lint` (`.dependency-cruiser.cjs`) fail any import across a layer the rules do not allow, in CI. Pages get the repository and telemetry from `TenderServicesProvider`, never from `app/providers/composition.ts`.
-- **No copies of the SDK.** `test/unit/sdk/dependency-rules.test.ts` fails a hand-rolled HTTP client, raw storage, and TanStack Query, Zustand or i18next.
+- **No copies of the SDK.** `test/unit/sdk/dependency-rules.test.ts` fails a hand-rolled HTTP client, raw storage, and SWR, axios, ky, Zustand or i18next; TanStack Query is allowed only in `presentation` and `app` ([ADR 0007](docs/adr/0007-tanstack-query-for-workflow-reads.md)).
 - **One wiring point.** `src/app/providers/composition.ts` exports the fixture repository and the metrics adapter; `app/routes/index.tsx` hands them to presentation through `TenderServicesProvider`. An HTTP adapter replaces the repository export when a tenders API exists.
 
 Local development runs the standalone page at `http://localhost:5003`.
@@ -54,7 +54,7 @@ Local development runs the standalone page at `http://localhost:5003`.
 
 **14 screens** under `/t/:slug/tenders` (C1, C2 and the 12 workspace tabs C3–C8, C12–C17), and **18 recorded actions** (`TENDER_ACTIONS` in `src/domain/events/tender-events.ts`, each counted as `tender_management_tenders_actions_total{action,outcome}`). Source of truth: `src/app/routes/index.tsx` for the screens, the pages under `src/presentation/pages/` for what each can change. Every write renders only behind a permission gate; the gates are UI hints and the APIs decide.
 
-**Gates:** `UpdateOnly` = `update:tender` and not a read-only tenant; `DeleteOnly` = `UpdateOnly` plus `delete:tender`; **step-up** = a login newer than the tenant's MFA window (`useStepUp`), else the action is held and counted in `step_up_required_total{action}`.
+**Gates:** `UpdateOnly` = `update:tender` and not a read-only tenant; `DeleteOnly` = `UpdateOnly` plus `delete:tender`; `StartWorkflowOnly` = `start:workflows` (Start and Change pickers); `ManageRunsOnly` = `manage:workflow-runs` (the Stage override); `ManageAccessOnly` = `manage:tender-access` (live access grants only); **step-up** = a login newer than the tenant's MFA window (`useStepUp`), else the action is held and counted in `step_up_required_total{action}`.
 
 ### List and intake
 
@@ -71,16 +71,16 @@ Local development runs the standalone page at `http://localhost:5003`.
 | C4 | `documents` | Repository by role, parsing status, quarantine replacement | `document_upload` → `planDocumentUpload`, `document_replace` → `planDocumentReplacement` (`not-quarantined`); a real file, SHA-256 in the browser | `UpdateOnly` |
 | C5 | `key-information` | Key tender information with sources; correct, mark not applicable, re-extract | `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract` (not counted) | `UpdateOnly` |
 | C6 | `risk` | Advisory recommendation, risk matrix, evidence; the bid decision | `bid_decision` → `recordBidDecision` / `planBidDecision` (`choice-required`, `rationale-required`); decider = the signed-in approver | `UpdateOnly` + **step-up** |
-| C7 | `stages` | Stage progress, workflow binding, assignee overrides | `stage_workflow_start` → `planWorkflowStart` (`stage-closed`), `stage_override` → `planStageOverride` | `UpdateOnly` |
+| C7 | `stages`, `stages/:stageKey`, `stages/:stageKey/activity` | Per Stage: engine status, progress, workflow and version, assignees, pause reason, earlier runs, the progress graph, a start preview (workflow picker, steps, default people, Change; Start is still a fixture action), a run page and its activity; free-text assignee override | `stage_workflow_start` → `planWorkflowStart` (`stage-closed`), `stage_override` → `planStageOverride` | `UpdateOnly` |
 | C8 | `deliverables` | Deliverables per stage, evidence quality; Sections in Drafting | `deliverable_abandon` → `planDeliverableAbandon` | Abandon `DeleteOnly` |
 | C12 | `gaps` | Gaps with severity and links; resolve | `gap_resolve` → `planGapResolution` (`note-required`) | `UpdateOnly` |
 | C13 | `clarifications` | Raise, record the client's response, accept, follow up | `clarification_draft` → `planClarification`, `clarification_respond` → `planClarificationResponse`, `clarification_accept` → `planClarificationAcceptance` (`response-required`), `clarification_follow_up` → `planClarificationFollowUp` | `UpdateOnly` |
 | C14 | `decisions` | Decision timeline with filters; record a decision (`recordedBy` = the signed-in user) | `decision_record` → `planDecision` (`fields-required`) | `UpdateOnly` |
 | C15 | `submission` | Submission record and artifact integrity (read-only) | — | — |
-| C16 | `access` | Restriction and access grants | `access_restrict` → `restrictTender` / `planRestriction`, `access_grant` → `planAccessGrant` / `planGrantExpiry` (`expiry-invalid`; default expiry today + 90 days), `access_revoke` | `UpdateOnly` + **step-up**; revoke `DeleteOnly` + **step-up** |
+| C16 | `access` | Restriction and access grants | `access_restrict` → `restrictTender` / `planRestriction`, `access_grant` → `planAccessGrant` / `planGrantExpiry` (`expiry-invalid`; default expiry today + 90 days), `access_revoke` | `UpdateOnly` + **step-up**; revoke `DeleteOnly` + **step-up**. With `TENDER_ACCESS_ADAPTER = 'api'` the grants go to IAM's Tender ACL routes (TAC-1/2/3, no modify-expiry) behind `ManageAccessOnly` + **step-up**; default `fixture` |
 | C17 | `activity` | Activity feed (read-only) | — | — |
 
-Each screen also counts its loads in `loads_total{resource,outcome}` (`tender_list`, `tender_detail`, `intake`, `workspace_register`). Rules, failures and flows in detail: [LLD §6.3 and §7](./docs/lld/mfe-tender-lld.md#63-rules-domainrulestender-rulests); sequence diagrams: [ARCHITECTURE.md § Write flow](./ARCHITECTURE.md#write-flow).
+Each screen also counts its loads in `loads_total{resource,outcome}` (`tender_list`, `tender_detail`, `intake`, `workspace_register`, `stage_runs`, `stage_activity`). Rules, failures and flows in detail: [LLD §6.3 and §7](./docs/lld/mfe-tender-lld.md#63-rules-domainrulestender-rulests); sequence diagrams: [ARCHITECTURE.md § Write flow](./ARCHITECTURE.md#write-flow).
 
 ---
 
@@ -99,6 +99,8 @@ There is no API server in this repository. The production process is nginx servi
 | C5 Key Tender Information | `…/key-information` |
 | C6 Risk / bid-no-bid | `…/risk` |
 | C7 Stages | `…/stages` |
+| C7 Stage run | `…/stages/:stageKey` |
+| C7a Run activity | `…/stages/:stageKey/activity` |
 | C8 Deliverables | `…/deliverables` |
 | C12 Gaps | `…/gaps` |
 | C13 Clarifications | `…/clarifications` |
@@ -112,7 +114,7 @@ There is no API server in this repository. The production process is nginx servi
 | Inside the shell (web-shell `v0.4.0` and later mount `/t/:slug/tenders/*`) | `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: it runs its own `BrowserRouter` with the workspace basename (e.g. `/t/acme`) and routes `/tenders/*` under it. The two routers share the URL, not navigation ([LLD §15 item 13](./docs/lld/mfe-tender-lld.md#15-open-items)) |
 | Alone (`npm run dev`, or the image) | `BrowserRouter`. The basename is the SDK workspace slug when the URL is under `/t/<slug>/`. `/` and unknown paths redirect to `/tenders` |
 
-Each page calls `useRouteTemplate('/t/:slug/tenders/…')` so telemetry groups by template. Dashboard and User management are plain anchors. The shell handles them with a full page load. This router only knows `/tenders`. Opening Sections from Deliverables leaves this remote for Drafting.
+Each page calls `useRouteTemplate('/t/:slug/tenders/…')` so telemetry groups by template. A task in the dashboard and a workflow in the designer go through the SDK's `navigate(appId, path)` (the shell answers it; standalone it is a full page load). This router only knows `/tenders`. Opening Sections from Deliverables leaves this remote for Drafting.
 
 ### How it starts
 
@@ -130,8 +132,8 @@ Dev server: `http://localhost:5003` (`strictPort`). HMR is off, so `remoteEntry.
 | Container | `__platform_mfe_tenders` |
 | Expose | `./App` from `src/App.tsx`, which re-exports `src/app/routes/index.tsx` |
 | Entry | `remoteEntry.js`, plus `remote-manifest-entry.json` (`entry`, `version`, `integrity`). The file this build writes records `ownerDomain: tender_management`. The shell's manifest must set `tender_management` and an absolute `entry` |
-| Props | Optional `userLabel` and `onLogout`. The label falls back to the signed-in email or name, else the catalogue's "User". Logout without `onLogout` calls `useSignOut()`, and if that rejects, `auth.signInUrl`, else the page root |
-| Shared | Consumed from the shell as strict singletons: `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage` (`import: false`, never bundled). `react-router-dom` is not shared, so this remote keeps its own router under the workspace prefix |
+| Props | Optional `userLabel` and `onLogout`, accepted and ignored: the shell's frame shows the user and signs out |
+| Shared | Consumed from the shell as strict singletons: `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage` (`import: false`, never bundled). `react-router-dom` is not shared, so this remote keeps its own router under the workspace prefix |
 
 A Vite remote does not load through the SDK's `loadRemote`. Do not build this remote against a newer SDK than the shell.
 
@@ -176,7 +178,7 @@ Words come from `src/infrastructure/configuration/locales`. `test/unit/i18n/cata
 | No tokens in this repository | SDK `/auth` when the shell is present. Lint rejects raw storage |
 | Text is catalogue text | `catalog.test.ts`. Brand and fixture sample rows stay as data |
 
-A render error is caught by `MFEErrorBoundary` with `mfe="tenders"`. Inside the shell, the shell's `RemoteBoundary` wraps the expose. The sidebar stays.
+A render error is caught by `MFEErrorBoundary` with `mfe="tenders"`. Inside the shell, the shell's `RemoteBoundary` wraps the expose. The shell's frame stays.
 
 ---
 
@@ -189,7 +191,7 @@ mfe-tender/
 │   ├── app/
 │   │   ├── bootstrap/           # main.tsx and standalone.ts (standalone only); remote.ts is empty
 │   │   ├── routes/index.tsx     # Relative routes, or a standalone BrowserRouter; mounts TenderServicesProvider
-│   │   ├── layouts/             # Sidebar, theme, logout, workspace tab bar
+│   │   ├── layouts/             # Page outlet, workspace tab bar
 │   │   └── providers/           # composition.ts: repository and telemetry adapters. The only wiring point
 │   ├── presentation/
 │   │   ├── pages/               # C1–C8 and C12–C17
@@ -246,10 +248,11 @@ Details: [ARCHITECTURE.md](./ARCHITECTURE.md) § Browser storage and § Cache st
 
 | Package | Version | What it provides |
 |---|---|---|
-| `@bcbp-solutions-fzc-llc/frontend-sdk` | `1.0.0-alpha.6` (exact) | Auth hooks, runtime config, storage, i18n, logging, metrics, `useApi`, `MFEErrorBoundary` |
-| `@bcbp-solutions-fzc-llc/webpack-preset` | `1.0.0-alpha.6` (exact) | `pluginPlatform({ role: 'remote' })`: the container, the share scope, chunk loading |
-| `@bcbp-solutions-fzc-llc/eslint-plugin` | `1.0.0-alpha.6` (exact) | Public-subpath imports, no identity headers, no raw storage, no unsafe HTML |
+| `@bcbp-solutions-fzc-llc/frontend-sdk` | `1.0.0-alpha.10` (exact) | Auth hooks, runtime config, storage, i18n, logging, metrics, `useApi`, `MFEErrorBoundary` |
+| `@bcbp-solutions-fzc-llc/webpack-preset` | `1.0.0-alpha.10` (exact) | `pluginPlatform({ role: 'remote' })`: the container, the share scope, chunk loading |
+| `@bcbp-solutions-fzc-llc/eslint-plugin` | `1.0.0-alpha.10` (exact) | Public-subpath imports, no identity headers, no raw storage, no unsafe HTML |
 | `react`, `react-dom` | 19.3 | Taken from the shell when loaded as a remote. Bundled in the standalone page |
+| `@tanstack/react-query` | 5 | Caches for the Workflow reads, bundled ([ADR 0007](docs/adr/0007-tanstack-query-for-workflow-reads.md)); only `presentation` and `app` import it |
 | `react-router-dom` | 7 | This remote's own router. Not shared with the shell |
 | `@opentelemetry/api` | `1.10.0` (exact) | Shared singleton. The SDK's telemetry runs on it |
 | Tailwind 4, daisyUI, `@fontsource-variable/*` | — | Local UI and self-hosted Inter |
@@ -264,7 +267,7 @@ The three platform packages move together, and not ahead of the shell ([CONTRIBU
 
 ### 1. Prerequisites
 
-The host is web-shell `v0.4.0` or later on platform packages `1.0.0-alpha.6` (the same version as this remote). Its share scope provides `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage`; this remote bundles none of them and has no fallback. A Vite host, or a shell on another SDK version, does not load it. The full checklist: [ARCHITECTURE.md § Host conformance checklist](./ARCHITECTURE.md#host-conformance-checklist).
+The host is web-shell `v0.5.0` or later on platform packages `1.0.0-alpha.10` (the same version as this remote). Its share scope provides `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`; this remote bundles none of them and has no fallback. A Vite host, or a shell on another SDK version, does not load it. The full checklist: [ARCHITECTURE.md § Host conformance checklist](./ARCHITECTURE.md#host-conformance-checklist).
 
 ### 2. web-shell — the host
 
@@ -273,7 +276,6 @@ The host is web-shell `v0.4.0` or later on platform packages `1.0.0-alpha.6` (th
 | shell → remote | `RemoteBoundary remote="tenders" module="./App"` at `/t/:slug/tenders/*`, no props | `useRouteTemplate('/t/:slug/tenders')` on the shell side; each page registers its own template |
 | shell → remote | `/remotes/manifest.json` entry `tenders`: absolute `entry`, `integrity`, `ownerDomain: tender_management` | Copy it from this release's `remote-manifest-entry.json`; the shell's `remotes.allowedOrigins` must include its origin |
 | shell → remote | SDK state: user, permissions, read-only, step-up, locale, runtime config | Read through the SDK's hooks; the remote never runs a Keycloak client or reads tokens |
-| remote → shell | `onLogout` default: the SDK's `useSignOut()` (global sign-out) | Standalone fallback: `auth.signInUrl`, else the page root |
 | remote ↔ shell | The URL | Two routers, one URL: the shell's `navigate()` into `/tenders/…` does not re-render the remote (LLD §15 item 13). Dashboard and User management are full-page anchors |
 
 ### 3. IAM and web-shell's role map — permissions
@@ -302,7 +304,7 @@ The shell exports this remote's metrics and render errors to `/otel`. The shell'
 |---|---|
 | A rule refuses an action | The page's catalogue message; `actions_total{outcome="failure"}` |
 | A load fails with an SDK `ApiError` | `LoadFailed` with the problem message and Retry; logged once; `loads_total{outcome="error"}` |
-| Anything else thrown in a page | The page's `MFEErrorBoundary` (the sidebar keeps working) |
+| Anything else thrown in a page | The page's `MFEErrorBoundary` (the shell's frame keeps working) |
 | The remote cannot load | The shell's `RemoteBoundary`; the rest of the shell keeps working |
 
 Full table: [LLD §11](./docs/lld/mfe-tender-lld.md#11-failure-handling).
@@ -372,7 +374,8 @@ With `npm run dev`:
 | `npm run test-unit` | `test/unit` |
 | `npm run test-integration` | `test/integration` (builds the remote into a temp directory) |
 | `npm run test-e2e` | `test/e2e` |
-| `npm run budget` | Gzip budget over `dist/` after a build: entry 230 KB, total JS+CSS 270 KB, largest file 85 KB, images 160 KB |
+| `npm run test-contract` | `test/contract`: the Workflow and IAM adapters against the SHA-256-pinned Swagger; `npm run contracts:check` compares `../docs` with the pin, `contracts:pin` re-pins |
+| `npm run budget` | Gzip budget over `dist/` after a build: entry 230 KB, total JS+CSS 340 KB (with the lazy bpmn-js chunk), largest file 85 KB, images 160 KB |
 | `npm run metrics-check` | The metrics match [docs/observability.md](./docs/observability.md) |
 | `npm run rules-check` / `dashboards-check` | promtool over `monitoring/prometheus` (syntax and alert unit tests) and the dashboard's PromQL (Docker) |
 | `npm run metrics:inventory` | The metrics unit tests |
@@ -404,7 +407,7 @@ browser ── http://localhost:5001/t/bcbp/tenders ──▶ web-shell dev serv
                          tenders entry  http://localhost:5003/remoteEntry.js  ◀── this repo's npm run dev
 ```
 
-### Step 1 — Start web-shell (v0.4.0 or later)
+### Step 1 — Start web-shell (v0.5.0 or later)
 
 ```bash
 cd ../web-shell
@@ -448,7 +451,7 @@ Open http://localhost:5001, sign in with the seeded user, then go to http://loca
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `/t/bcbp/tenders` shows the boundary error | This dev server is not running, or not on port 5003 | `npm run dev` here (`strictPort`; free the port) |
-| `Shared module … doesn't exist in shared scope` | web-shell and this remote are on different platform package versions | Both on `1.0.0-alpha.6` (`npm ci` in both) |
+| `Shared module … doesn't exist in shared scope` | web-shell and this remote are on different platform package versions | Both on `1.0.0-alpha.10` (`npm ci` in both) |
 | No write controls although signed in | `DEV_ROLES` without `tender_admin`, `tenant_admin` or `tenant_owner`, or a read-only tenant | Restart web-shell without `DEV_ROLES`, or with one of those roles |
 | A navigation from the shell into `/tenders/…` does not change the page | The two routers do not share navigation (LLD §15 item 13) | Reload; tracked as an open item |
 | Edits gone after reload | Opened standalone (`:5003`), where the SDK refuses anonymous writes | Use the shell at `:5001` |
@@ -535,7 +538,6 @@ The image takes `BUILD_VERSION` and `SOURCE_DATE_EPOCH` as build args. Nothing e
 |---|---|
 | **Tokens** | This remote writes none. The shell's SDK keeps them in memory |
 | **Storage** | Theme and edits go through `storage('tenders')`, which the SDK namespaces and clears on logout. Anonymous writes are ignored |
-| **Logout target** | `auth.signInUrl` from the deployment's `/config/runtime.json`, else `/`. An open navigation, so the deployment sets it |
 | **Remote code** | The shell executes `./App` in the shell origin. `remoteEntry.js` is pinned by `integrity` outside local, dev and test |
 | **CSP** | The standalone image sends `script-src 'self'` and `font-src 'self'` on the document (self-hosted Inter, no inline script or style). No Trusted Types policy. Inside the shell, the shell's CSP applies |
 | **Source maps** | Hidden at build, deleted from the image, `404` if requested. A release keeps `sourcemaps-<tag>` as a workflow artifact |
@@ -591,8 +593,8 @@ A tag publishes a signed image and a GitHub Release. Nothing in this repository 
 
 | Rule | Why |
 |---|---|
-| Deploy with web-shell `v0.4.0` or later | Earlier shells have no tenders route (`/tenders` redirects to the dashboard) |
-| Same platform packages (`1.0.0-alpha.6`) | The container global and the shared ranges come from that version; on an upgrade the shell deploys first and this remote never runs ahead of it |
+| Deploy with web-shell `v0.5.0` or later | Earlier shells have no tenders route (`/tenders` redirects to the dashboard) |
+| Same platform packages (`1.0.0-alpha.10`) | The container global and the shared ranges come from that version; on an upgrade the shell deploys first and this remote never runs ahead of it |
 | The manifest entry from the same release | `integrity` must match the `remoteEntry.js` served; `ownerDomain: tender_management` or the metrics stay silent |
 | Same-origin in production | The shell's CSP is `script-src 'self'`: serve the remote under `/remotes/tenders/` (ingress until CloudFront) |
 
@@ -690,7 +692,6 @@ The shell's own `/config/runtime.json` is what applies when this remote is mount
 | Call | When |
 |---|---|
 | None to a tenders API | Screens read fixtures. Signed-in edits stay in SDK storage |
-| Navigation to `auth.signInUrl`, else `/` | Logout when `onLogout` was not passed. A full page load |
 | Anchors to Dashboard and User management | The shell loads those as its own routes |
 
 This repository does not run a Keycloak client and does not call the Keycloak Admin API. Inside the shell, token traffic is the SDK's, in the shell.

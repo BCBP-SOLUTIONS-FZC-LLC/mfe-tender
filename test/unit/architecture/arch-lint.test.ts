@@ -71,6 +71,7 @@ describe('arch-lint', () => {
       write('src/presentation/pages/StorageProbe.tsx', `import { storage } from '${SDK}/storage'\nimport { tryGetConfig } from '${SDK}/config'\nexport const p = [storage, tryGetConfig]\n`)
       write('src/app/bootstrap/otel-probe.ts', `import { metrics } from '@opentelemetry/api'\nexport const p = metrics\n`)
       write('src/infrastructure/query-probe.ts', `import { QueryClient } from '@tanstack/react-query'\nimport axios from 'axios'\nexport const p = [QueryClient, axios]\n`)
+      write('src/presentation/hooks/presentation-probe.ts', `import { useQuery } from '@tanstack/react-query'\nexport const p = useQuery\n`)
       write('test/fixtures/probe-fixture.ts', `export const fixture = 1\n`)
       write('src/domain/test-probe.ts', `import { fixture } from '../../test/fixtures/probe-fixture'\nexport const p = fixture\n`)
       write('src/application/ok.ts', `import type { Counter } from '${SDK}/metrics'\nimport { planOutcome } from '../domain/rules/tender-rules'\nexport const ok = (c: Counter) => [c, planOutcome]\n`)
@@ -129,11 +130,12 @@ describe('arch-lint', () => {
       expect(found).toContain('no-telemetry-libraries: src/app/bootstrap/otel-probe.ts → @opentelemetry')
     })
 
-    it('no server-state library, installed or not', () => {
+    it('no SWR, axios or ky, and TanStack Query only in presentation and app, installed or not', () => {
       expect(found).toEqual(expect.arrayContaining([
-        'no-server-state-libraries: src/infrastructure/query-probe.ts → @tanstack/react-query',
+        'tanstack-query-only-in-presentation-and-app: src/infrastructure/query-probe.ts → @tanstack',
         'no-server-state-libraries: src/infrastructure/query-probe.ts → axios',
       ]))
+      expect(found.filter((f) => f.includes('presentation-probe') && f.startsWith('tanstack'))).toEqual([])
     })
 
     it('src never imports test/', () => {

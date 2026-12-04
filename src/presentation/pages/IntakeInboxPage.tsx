@@ -20,6 +20,7 @@ import { useDraft } from '../../shared/hooks/useDraft'
 import { loadStoredIntake, planIntakeAcceptance, planIntakeRejection, storeIntake } from '../../application/use-cases/tender'
 import type { IntakeItem } from '../../domain/entities/tender'
 import { useTenderRepository, useTenderTelemetry } from '../features/tender/services'
+import { card } from '../components/styles'
 
 export default function IntakeInboxPage() {
   const tenderRepository = useTenderRepository()
@@ -155,7 +156,7 @@ export default function IntakeInboxPage() {
               key={item.id}
               type="button"
               onClick={() => selectItem(item)}
-              className={`w-full cursor-pointer rounded-xl border px-4 py-3 text-start transition-colors ${
+              className={`w-full cursor-pointer rounded-[18px] border px-4 py-3 text-start shadow-dash transition-colors ${
                 item.id === selectedId
                   ? 'border-aura-primary bg-aura-primary-soft/40'
                   : 'border-aura-border bg-aura-surface hover:bg-aura-hover'
@@ -183,7 +184,7 @@ export default function IntakeInboxPage() {
         </div>
 
         {selected ? (
-          <div className="space-y-4 rounded-xl border border-aura-border bg-aura-surface p-4 shadow-sm">
+          <div className={`${card} space-y-4 p-4 shadow-sm`}>
             <div>
               <h2 className="m-0 text-base font-semibold text-aura-text">{selected.packageLabel}</h2>
               <p className="mt-1 text-sm text-aura-muted">

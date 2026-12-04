@@ -1,0 +1,515 @@
+definitions:
+  github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_internal_problem.FieldError:
+    properties:
+      field:
+        description: Field is the JSON path of the invalid field (e.g. "deadline",
+          "items[0].sku").
+        type: string
+      message:
+        description: |-
+          Message is a fixed phrase ("is required", "must be in the future"). It never
+          echoes the rejected value, which may be PII.
+        type: string
+    type: object
+  github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem:
+    properties:
+      detail:
+        description: |-
+          Detail is a sentence the service wrote about this occurrence. It never
+          carries exception text, SQL, secrets or tenant information.
+        type: string
+      errorCode:
+        description: ErrorCode is the stable, upper snake case, machine-readable code.
+        type: string
+      instance:
+        description: Instance is the request path (never the query string, which may
+          carry tokens).
+        type: string
+      status:
+        description: Status is the HTTP status code; it always equals the response
+          status.
+        type: integer
+      tenantId:
+        description: TenantID is set only for a request with a verified tenant context.
+        type: string
+      timestamp:
+        description: Timestamp is when the problem was created, formatted with TimestampLayout.
+        type: string
+      title:
+        description: Title is the short, fixed summary of the type. It never varies
+          per occurrence.
+        type: string
+      traceId:
+        description: TraceID correlates the response with the server's logs and traces.
+        type: string
+      type:
+        description: |-
+          Type is the absolute, stable type URI ({base}/{domain}/{error}), or
+          "about:blank" for a status without a registered type (RFC 9457 §4.2.1).
+        type: string
+      validationErrors:
+        description: ValidationErrors lists the invalid fields of a validation-failed
+          problem.
+        items:
+          $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_internal_problem.FieldError'
+        type: array
+    type: object
+  http.ACLResponse:
+    properties:
+      access_level:
+        type: string
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      granted_by:
+        type: string
+      id:
+        type: string
+      reason:
+        type: string
+      record_version:
+        type: integer
+      tenant_id:
+        type: string
+      tender_id:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: string
+    type: object
+  http.BatchCheckItem:
+    properties:
+      tender_id:
+        type: string
+      user_id:
+        type: string
+    required:
+    - tender_id
+    - user_id
+    type: object
+  http.BatchCheckRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/http.BatchCheckItem'
+        maxItems: 50
+        minItems: 1
+        type: array
+    required:
+    - items
+    type: object
+  http.BatchCheckResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/http.BatchCheckResult'
+        type: array
+    type: object
+  http.BatchCheckResult:
+    properties:
+      access_level:
+        type: string
+      expires_at:
+        type: string
+      has_access:
+        type: boolean
+      tender_id:
+        type: string
+      user_id:
+        type: string
+    type: object
+  http.CheckAccessResponse:
+    properties:
+      access_level:
+        type: string
+      expires_at:
+        type: string
+      has_access:
+        type: boolean
+    type: object
+  http.GrantRequest:
+    properties:
+      access_level:
+        enum:
+        - view
+        - edit
+        - approve
+        example: view
+        type: string
+      expires_at:
+        type: string
+      reason:
+        example: Approved for restricted-tender review
+        maxLength: 500
+        type: string
+      user_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    required:
+    - access_level
+    - user_id
+    type: object
+  http.ListResponse:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/http.ACLResponse'
+        type: array
+      has_more:
+        type: boolean
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  http.RevokeRequest:
+    properties:
+      record_version:
+        type: integer
+    required:
+    - record_version
+    type: object
+info:
+  contact:
+    email: sharmila.dayalan@bcbpsolutions.com
+    name: BCBP Solutions
+  description: |-
+    Restricted-tender access overlay, extracted from iam-org-membership per ADR-0007 Wave 3. Owns exactly one resource — tender_acl_entries — behind three admin-gated grant/revoke/list endpoints and one mesh-only authorization check.
+
+    **Route prefixes.**  `/api/v1/*` — admin callers (`tender_admin`, `tenant_admin`, or `tenant_owner`, via `x-tenant-roles`; Tender HLD §10.3 v0.10, TND-Q4 confirmed 2026-11-04).  `/internal/*` — in-mesh service-to-service, mTLS trust boundary only, no RBAC/JWT check at all (LLD §8.2/§13.2).
+
+    TAC-4 (the internal check) never returns 404 — a missing grant is a valid, cacheable `has_access:false` answer, not an error.
+  license:
+    name: Proprietary
+  title: Tender ACL Service API
+  version: "1.0"
+paths:
+  /api/v1/tenants/{id}/tenders/{tender_id}/acl:
+    get:
+      description: Every active-or-not entry for a tender, ordered by created_at,
+        paginated (default limit 100, max 500). Not cached.
+      parameters:
+      - description: Tenant UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Tender UUID
+        format: uuid
+        in: path
+        name: tender_id
+        required: true
+        type: string
+      - description: Page size (default 100, max 500)
+        in: query
+        name: limit
+        type: integer
+      - description: Rows to skip (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.ListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+      security:
+      - UserID: []
+      - TenantID: []
+      - TenantRoles: []
+      summary: TAC-1 — List tender ACL entries
+      tags:
+      - public
+    post:
+      consumes:
+      - application/json
+      description: |-
+        reason is optional, max 500 characters (LLD §7.2.1). access_level must be one of: view, edit, approve.
+        Blocks on a synchronous membership-existence check against iam-org-membership — fails closed (503 CORE_UNAVAILABLE) if that check can't be performed.
+      parameters:
+      - description: Tenant UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Tender UUID
+        format: uuid
+        in: path
+        name: tender_id
+        required: true
+        type: string
+      - description: Grant request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.GrantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/http.ACLResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+      security:
+      - UserID: []
+      - TenantID: []
+      - TenantRoles: []
+      summary: TAC-2 — Grant a tender ACL entry
+      tags:
+      - public
+  /api/v1/tenants/{id}/tenders/{tender_id}/acl/{user_id}:
+    delete:
+      consumes:
+      - application/json
+      description: Soft-delete, optimistic-locked on the caller's last-read record_version
+        (LLD §11.2/§12.1) — a version mismatch, including against an already-revoked
+        row, returns 409 OPTIMISTIC_LOCK_CONFLICT.
+      parameters:
+      - description: Tenant UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Tender UUID
+        format: uuid
+        in: path
+        name: tender_id
+        required: true
+        type: string
+      - description: User UUID
+        format: uuid
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: Last-read record_version
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.RevokeRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_BCBP-SOLUTIONS-FZC-LLC_platform-gincommon_v2_pkg_problem.Problem'
+      security:
+      - UserID: []
+      - TenantID: []
+      - TenantRoles: []
+      summary: TAC-3 — Revoke a tender ACL entry
+      tags:
+      - public
+  /healthz:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Liveness check
+      tags:
+      - infra
+  /internal/tenants/{id}/acl/batch-check:
+    post:
+      consumes:
+      - application/json
+      description: Batch mesh-only access check. Same cache-first, never-404 semantics
+        as TAC-4. Max 50 items per call. A single item error fails the whole batch
+        with 503.
+      parameters:
+      - description: Tenant UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Items to check
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/http.BatchCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.BatchCheckResponse'
+        "400":
+          description: 'Bad Request — RFC 9457 application/problem+json (errorCode:
+            BAD_REQUEST or VALIDATION_FAILED)'
+        "403":
+          description: 'Forbidden — RFC 9457 application/problem+json (errorCode:
+            INSUFFICIENT_ROLE) — the llm-system principal is not allowed on TAC-5'
+        "503":
+          description: 'Service Unavailable — RFC 9457 application/problem+json (errorCode:
+            DEPENDENCY_UNAVAILABLE)'
+      summary: TAC-5 — Batch check tender access
+      tags:
+      - internal
+  /internal/tenants/{id}/tenders/{tender_id}/acl/{user_id}:
+    get:
+      description: |-
+        Mesh-only, no RBAC/JWT check at all. Never 404 — a missing grant is a valid, cacheable has_access:false answer. Cached 30s in Valkey.
+        Pass ?strong=true to bypass the cache and read directly from Postgres (for approval and signing — TND-Q5).
+        The llm-workers callers identify as x-user-id / x-tenant-roles: llm-system (allowed here only); the checked principal is always the path user_id, never x-user-id.
+      parameters:
+      - description: Tenant UUID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Tender UUID
+        format: uuid
+        in: path
+        name: tender_id
+        required: true
+        type: string
+      - description: User UUID
+        format: uuid
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: 'Skip cache and read directly from Postgres. Use at approval/signing
+          time (TND-Q5). Default: false.'
+        in: query
+        name: strong
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/http.CheckAccessResponse'
+        "400":
+          description: 'Bad Request — RFC 9457 application/problem+json (errorCode:
+            BAD_REQUEST)'
+        "503":
+          description: 'Service Unavailable — RFC 9457 application/problem+json (errorCode:
+            DEPENDENCY_UNAVAILABLE or CORE_UNAVAILABLE)'
+      summary: TAC-4 — Check tender access
+      tags:
+      - internal
+  /readyz:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Readiness check
+      tags:
+      - infra
+tags:
+- description: Tenant-admin grant/revoke/list (TAC-1, TAC-2, TAC-3)
+  name: public
+- description: Mesh-only authorization check (TAC-4/I-12) — no RBAC
+  name: internal
+- description: Health checks (unauthenticated)
+  name: infra
+securityDefinitions:
+  TenantID:
+    description: Tenant UUID injected by the API gateway. Must match the :id path
+      parameter (defense-in-depth alongside RLS) on /api/v1/* routes.
+    in: header
+    name: x-tenant-id
+    type: apiKey
+  TenantRoles:
+    description: Comma-separated tenant-role list injected by the API gateway. /api/v1/*
+      routes require tender_admin, tenant_admin, or tenant_owner (Tender HLD §10.3
+      v0.10, TND-Q4 confirmed 2026-11-04).
+    in: header
+    name: x-tenant-roles
+    type: apiKey
+  UserID:
+    description: Authenticated user UUID injected by the API gateway. Required on
+      /api/v1/* routes only — /internal/* is mesh-only and carries no identity headers.
+    in: header
+    name: x-user-id
+    type: apiKey
+swagger: "2.0"

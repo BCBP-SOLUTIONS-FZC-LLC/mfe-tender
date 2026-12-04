@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { formatNumber } from '@bcbp-solutions-fzc-llc/frontend-sdk/i18n'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import {
@@ -24,9 +24,9 @@ import {
 import { APP_ID } from '../../shared/constants/app'
 import { calendarDate } from '../../shared/utilities/dates'
 import { useDismiss } from '../../shared/hooks/useDismiss'
-import type { AppShellOutletContext } from '../../app/layouts/appShellContext'
 import { UpdateOnly } from '../features/tender/useTenderAccess'
 import { useTenderList } from '../features/tender/useTenderData'
+import { btnOutline, btnPrimary, card, input } from '../components/styles'
 
 type TenderFilters = {
   state: string
@@ -72,7 +72,7 @@ function FilterSelect({
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full cursor-pointer appearance-none rounded-md border border-gray-200 bg-white py-2.5 ps-3 pe-9 text-sm text-gray-900 outline-none focus:border-aura-secondary/50 focus:ring-2 focus:ring-aura-secondary/15 dark:border-aura-border dark:bg-aura-input dark:text-aura-text"
+          className={`${input} cursor-pointer appearance-none pe-9`}
         >
           {options.map(([val, text]) => (
             <option key={val} value={val}>
@@ -92,13 +92,7 @@ function FilterSelect({
 export default function TenderListPage() {
   useRouteTemplate('/t/:slug/tenders')
   const t = useT(APP_ID)
-  const { search } = useOutletContext<AppShellOutletContext>()
-  const [localSearch, setLocalSearch] = useState(search)
-  const [seenSearch, setSeenSearch] = useState(search)
-  if (search !== seenSearch) {
-    setSeenSearch(search)
-    setLocalSearch(search)
-  }
+  const [localSearch, setLocalSearch] = useState('')
   const [filters, setFilters] = useState<TenderFilters>(defaultFilters)
   const [filtersDrawerOpen, setFiltersDrawerOpen] = useState(false)
   const [savedView, setSavedView] = useState(SAVED_VIEWS[0]!)
@@ -220,7 +214,7 @@ export default function TenderListPage() {
             setPage(1)
           }}
           placeholder={t('list.searchPlaceholder')}
-          className="min-w-[16rem] flex-1 rounded-full border border-aura-border bg-aura-canvas px-4 py-2.5 text-sm outline-none focus:border-aura-primary/40"
+          className={`${input} min-w-[16rem] flex-1`}
           aria-label={t('list.searchLabel')}
         />
         <select
@@ -229,7 +223,7 @@ export default function TenderListPage() {
             setSavedView(e.target.value)
             setPage(1)
           }}
-          className="rounded-lg border border-aura-border bg-aura-surface px-3 py-2.5 text-sm"
+          className={`${input} w-auto`}
           aria-label={t('list.savedView')}
         >
           {SAVED_VIEWS.map((view) => (
@@ -248,7 +242,7 @@ export default function TenderListPage() {
         </UpdateOnly>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-aura-border bg-aura-surface">
+      <div className={`${card} overflow-hidden`}>
         {loading ? (
           <div className="p-4">
             <EmptyState message={t('list.loading')} />
@@ -359,7 +353,7 @@ export default function TenderListPage() {
               <button
                 type="button"
                 onClick={() => setFiltersDrawerOpen(false)}
-                className="-me-1 rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
+                className="-me-1 rounded-md p-1.5 text-aura-muted hover:bg-aura-hover"
                 aria-label={t('list.closeFiltersPanel')}
               >
                 <IconClose className="h-5 w-5" />
@@ -419,11 +413,11 @@ export default function TenderListPage() {
                 ]}
               />
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 px-5 py-4">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-aura-border px-5 py-4">
               <button
                 type="button"
                 onClick={() => setFilters(defaultFilters)}
-                className="cursor-pointer rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-medium"
+                className={btnOutline}
               >
                 {t('list.clear')}
               </button>
@@ -433,7 +427,7 @@ export default function TenderListPage() {
                   setFiltersDrawerOpen(false)
                   setPage(1)
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-aura-secondary px-4 py-2.5 text-sm font-semibold text-white"
+                className={btnPrimary}
               >
                 {t('list.apply')}
                 <IconChevronRight className="h-4 w-4" aria-hidden />
