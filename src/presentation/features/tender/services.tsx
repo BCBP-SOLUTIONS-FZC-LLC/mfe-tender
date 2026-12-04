@@ -1,12 +1,15 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import type { TenderTelemetry } from '../../../domain/events/tender-events'
 import type { TenderPatch } from '../../../domain/value-objects/tender-patch'
+import type { TenderAccessPort } from '../../../domain/repositories/tender-access-port'
 import type { TenderRepository } from '../../../domain/repositories/tender-repository'
 
 /** What presentation is handed by the composition root (app/providers/composition.ts). */
 export type TenderServices = {
   repository: TenderRepository
   telemetry: TenderTelemetry
+  /** IAM's Tender ACL grants; absent where a test mounts only the repository. */
+  access?: TenderAccessPort
 }
 
 const TenderServicesContext = createContext<TenderServices | null>(null)
@@ -25,6 +28,11 @@ function useTenderServices(): TenderServices {
 /** The tender repository port. Pass it to the application use cases. */
 export function useTenderRepository(): TenderRepository {
   return useTenderServices().repository
+}
+
+/** The access-grants port; `live` says whether it is IAM's. */
+export function useTenderAccessPort(): TenderAccessPort | undefined {
+  return useTenderServices().access
 }
 
 /** Where tender action events go. */

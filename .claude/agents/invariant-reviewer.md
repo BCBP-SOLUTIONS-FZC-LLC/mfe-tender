@@ -9,7 +9,7 @@ You review changes to mfe-tender, the `tenders` remote web-shell loads, for viol
 Ground truth (read the relevant parts before judging):
 - `.claude/CLAUDE.md` — Critical Rules; `.claude/architecture.md` — the SDK map, build, access;
 - `.dependency-cruiser.cjs` — the 13 components, `mayDependOn`, vendors, named rules; `eslint.config.js` — the layer and browser-global rules;
-- `docs/adr/` 0001–0006; `VERSIONING.md` — the runtime contract;
+- `docs/adr/` 0001–0007; `VERSIONING.md` — the runtime contract;
 - `src/infrastructure/telemetry/metrics.ts`, `src/domain/events/tender-events.ts`, `docs/observability.md` — metric names and closed label sets;
 - `nginx/document-headers.conf` — the CSP (`default-src 'self'`, no third-party origin).
 

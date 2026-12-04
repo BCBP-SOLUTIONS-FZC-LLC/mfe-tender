@@ -25,3 +25,37 @@ export function UpdateOnly({ children }: { children: ReactNode }) {
 export function DeleteOnly({ children }: { children: ReactNode }) {
   return <WritableCan action="delete">{children}</WritableCan>
 }
+
+/**
+ * Renders `children` only when the user may manage a restricted tender's access grants (`manage:tender-access`,
+ * IAM's Tender ACL routes). A read-only tenant gets none. The grants on fixtures still use update/delete:tender.
+ */
+export function ManageAccessOnly({ children }: { children: ReactNode }) {
+  const readOnly = useReadOnly()
+  if (readOnly) return null
+  return (
+    <Can action="manage" resource="tender-access">
+      {children}
+    </Can>
+  )
+}
+
+function PermissionOnly({ action, resource, children }: { action: string; resource: string; children: ReactNode }) {
+  const readOnly = useReadOnly()
+  if (readOnly) return null
+  return (
+    <Can action={action} resource={resource}>
+      {children}
+    </Can>
+  )
+}
+
+/** Renders `children` only when the user may start a Stage's workflow (`start:workflows`: `tender_admin` and above). */
+export function StartWorkflowOnly({ children }: { children: ReactNode }) {
+  return <PermissionOnly action="start" resource="workflows">{children}</PermissionOnly>
+}
+
+/** Renders `children` only when the user may intervene in a run (`manage:workflow-runs`: `tenant_admin` and `tenant_owner`). */
+export function ManageRunsOnly({ children }: { children: ReactNode }) {
+  return <PermissionOnly action="manage" resource="workflow-runs">{children}</PermissionOnly>
+}

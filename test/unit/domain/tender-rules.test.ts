@@ -113,7 +113,7 @@ describe('tender commands', () => {
   })
 
   it('copies stage assignees so a later edit cannot change the fixture', () => {
-    const stage = { id: 's', assignees: ['A'] } as StageWorkflow
+    const stage = { id: 's', assignees: ['A'], runs: [] } as unknown as StageWorkflow
     const repo = memoryRepo()
     repo.stages = () => [stage]
     const copy = listStages(repo)

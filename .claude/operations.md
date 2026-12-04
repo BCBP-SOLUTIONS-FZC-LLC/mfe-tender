@@ -20,6 +20,7 @@
 | `npm run budget` | Gzip budget over `dist/` (after a build) |
 | `npm run preview` | Serve the production build on port 5003 |
 | `npm run test-browser` | Playwright (Chromium, Firefox, WebKit) against `dist/`; build first |
+| `npm run test-contract` / `contracts:check` / `contracts:pin` | The Workflow and IAM adapters against the pinned Swagger in `test/contract/swagger`; compare or re-pin it with `../docs` |
 | `SMOKE_BASE_URL=http://localhost:18080 npm run test-smoke` | The smoke suite against a running image or deployment |
 | `docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t mfe-tender:dev .` | The image; run with `-p 18080:8080`, `GET /healthz` → `ok` |
 | `IMAGE=mfe-tender:dev bash .github/scripts/smoke-tests.sh` | The CI smoke script against a local image |

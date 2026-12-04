@@ -16,8 +16,12 @@ const KB = 1024
 export const BUDGET = {
   /** Everything index.html loads (gzip). The standalone page has no separate async boundary. */
   entry: 230 * KB,
-  /** Every JS and CSS file the remote can load (gzip), including the federation chunks. */
-  total: 270 * KB,
+  /**
+   * Every JS and CSS file the remote can load (gzip), including the federation chunks and the lazy bpmn-js chunk of the
+   * run progress graph (about 66 KB, measured 2026-12-01: total 313 KB). Raised from 270 KB on purpose, in the change
+   * that added the viewer; the entry limit above is unchanged because the viewer loads on demand.
+   */
+  total: 340 * KB,
   /** Any single JS or CSS file (gzip). Same ceiling as web-shell. */
   largest: 85 * KB,
   /** Images under /assets/ (bytes on disk; already compressed formats). */

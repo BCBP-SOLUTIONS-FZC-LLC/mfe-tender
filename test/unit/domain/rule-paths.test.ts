@@ -193,14 +193,14 @@ describe('access, decisions, clarifications, stages, deliverables', () => {
   })
 
   it('starts a workflow on an open stage only', () => {
-    const stage = { id: 's1', stageState: 'Not started' } as StageWorkflow
-    expect(planWorkflowStart(stage, ' Review V5 ')).toEqual({
-      ok: true,
-      patch: { workflowBinding: 'Review V5', stageState: 'In progress', workflowInstanceState: 'Running' },
-    })
-    expect(planWorkflowStart(stage, ' ')).toEqual({ ok: false, failure: 'fields-required' })
-    expect(planWorkflowStart({ ...stage, stageState: 'Complete' }, 'V5')).toEqual({ ok: false, failure: 'stage-closed' })
-    expect(planWorkflowStart({ ...stage, stageState: 'Abandoned' }, 'V5')).toEqual({ ok: false, failure: 'stage-closed' })
+    const stage = { id: 's1', stageState: 'Not started', runs: [] } as unknown as StageWorkflow
+    const by = { runId: 'r1', now: '2026-12-01T09:00:00Z', by: { userId: 'u1', name: 'Ada' } }
+    const started = planWorkflowStart(stage, ' Review V5 ', by)
+    expect(started.ok && started.patch).toMatchObject({ workflowBinding: 'Review V5', stageState: 'In progress' })
+    expect(started.ok && started.patch.runs[0]).toMatchObject({ id: 'r1', businessKey: 's1', status: 'RUNNING', startedAt: '2026-12-01T09:00:00Z', workflowName: 'Review V5' })
+    expect(planWorkflowStart(stage, ' ', by)).toEqual({ ok: false, failure: 'fields-required' })
+    expect(planWorkflowStart({ ...stage, stageState: 'Complete' }, 'V5', by)).toEqual({ ok: false, failure: 'stage-closed' })
+    expect(planWorkflowStart({ ...stage, stageState: 'Abandoned' }, 'V5', by)).toEqual({ ok: false, failure: 'stage-closed' })
   })
 
   it('needs both an assignee and a reason to override a stage', () => {

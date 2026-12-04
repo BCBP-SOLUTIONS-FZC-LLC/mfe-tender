@@ -15,6 +15,8 @@ import keyInfo from './locales/en/keyInfo.json'
 import list from './locales/en/list.json'
 import overview from './locales/en/overview.json'
 import risk from './locales/en/risk.json'
+import runActivity from './locales/en/runActivity.json'
+import stageRun from './locales/en/stageRun.json'
 import stages from './locales/en/stages.json'
 import submission from './locales/en/submission.json'
 import ui from './locales/en/ui.json'
@@ -34,6 +36,8 @@ export const EN_MESSAGES: Record<string, string> = {
   ...keyInfo,
   ...risk,
   ...stages,
+  ...stageRun,
+  ...runActivity,
   ...deliverables,
   ...gaps,
   ...clarifications,

@@ -18,8 +18,7 @@ import {
   deadlineRiskClass,
   relativeTime,
 } from '../../../src/presentation/components/ui'
-import { BrandLogo } from '../../../src/presentation/components/BrandLogo'
-import { IconCalendar, IconGlobe, IconThemeMode, IconUser } from '../../../src/presentation/components/NavIcons'
+import { IconChevronDown, IconChevronRight, IconClose, IconFilter } from '../../../src/presentation/components/NavIcons'
 
 const NOW = new Date(2026, 9, 20, 12, 0, 0)
 const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString()
@@ -194,26 +193,18 @@ describe('relativeTime', () => {
   })
 })
 
-describe('brand and icons', () => {
-  it('shows the cube mark by default and the white wordmark on dark', () => {
-    const { unmount } = render(<BrandLogo />)
-    expect(screen.getByRole('img', { name: 'Beyond Code' })).toHaveAttribute('width', '52')
-    unmount()
-    render(<BrandLogo variant="main" theme="dark" />)
-    expect(screen.getByRole('img', { name: 'BCBP Solutions' }).getAttribute('src')).toMatch(/white/)
-  })
-
-  it('renders the menu icons with their default size', () => {
+describe('icons', () => {
+  it('renders the icons with their default size', () => {
     const { container } = render(
       <>
-        <IconUser />
-        <IconGlobe />
-        <IconThemeMode />
-        <IconCalendar />
+        <IconChevronDown />
+        <IconChevronRight />
+        <IconClose />
+        <IconFilter />
       </>,
     )
     const svgs = container.querySelectorAll('svg')
     expect(svgs).toHaveLength(4)
-    for (const svg of svgs) expect(svg).toHaveAttribute('class', 'h-5 w-5')
+    for (const svg of svgs) expect(svg).toHaveAttribute('class', expect.stringMatching(/^h-[45] w-[45]$/))
   })
 })

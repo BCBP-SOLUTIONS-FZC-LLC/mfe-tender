@@ -1,0 +1,13 @@
+{
+  "source": "../docs/workflow-swagger (Workflow Definition, Execution, Stream Gateway 1.0.0) and ../docs/IAM_swagger (Org & Membership, User Profile) and ../IAM/iam-tender-acl/docs/swagger/swagger.yaml (Tender ACL, vendored as iam-tender-acl.yaml), copied",
+  "pinnedOn": "2026-12-01",
+  "note": "The services publish no version tag for these files, so the pin is the SHA-256 of each file. Re-pin with `npm run contracts:pin` after reading the diff.",
+  "files": {
+    "workflow-definition-service.yaml": "332a42187f58a02e367bfd31dd20de8ee4f3420612dce38715f6be96027334db",
+    "workflow-execution-service.yaml": "a5be466d06d3213689ab7b3fdf0be952b7eed84b6f4a95f2ae2f21f62699c751",
+    "workflow-stream-gateway.yaml": "d87963b389c6207a1470d7ea62989d54515444902281057599c4c6ffb386c302",
+    "iam-org-membership.yaml": "aca5fb1ffe4084f5d48ee2f1b56c0460686b5cca35837cddf535d63e3c7740d2",
+    "iam-user-profile.yaml": "5cede230004e94ec3b9403d47078830bb0d02511c7dbe577a98a33944afc38a4",
+    "iam-tender-acl.yaml": "30bd7eaf99ea4f8107a0cfbbe725a2d34d8038ddc5fa39349d172f46dbc639bf"
+  }
+}

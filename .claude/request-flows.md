@@ -4,10 +4,10 @@ The flows a change most often touches, in order. Diagrams in [`ARCHITECTURE.md`]
 
 ## Embedded Mount (inside web-shell)
 
-1. The shell reads `/remotes/manifest.json`, then `loadRemote('tenders', './App')`: `remoteEntry.js` (with `integrity`) defines `var __platform_mfe_tenders`; the shell calls `init(shareScope)` with its React, `react/jsx-runtime` and the SDK subpaths (`auth`, `config`, `i18n`, `logging`, `metrics`, `problem`, `react`, `storage`), then `get('./App')`.
+1. The shell reads `/remotes/manifest.json`, then `loadRemote('tenders', './App')`: `remoteEntry.js` (with `integrity`) defines `var __platform_mfe_tenders`; the shell calls `init(shareScope)` with its React, `react/jsx-runtime` and the SDK subpaths (`auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`), then `get('./App')`.
 2. Importing the routes module registers the `tenders` catalogue (`infrastructure/configuration/messages.ts`) and the CSS.
-3. The shell (web-shell `v0.4.0` and later) renders `<App />` with no props under its router at `/t/:slug/tenders/*` inside its `RemoteBoundary`. `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: `App` mounts its own `BrowserRouter` with `workspaceBasename(pathname)` and routes `/tenders/*`. The shell's router changing the URL does not re-render it (LLD §15 item 13).
-4. `TenderServicesProvider` hands presentation `composition.ts`'s fixture repository and metrics telemetry; `AppShellLayout` wraps each page in `MFEErrorBoundary` (`resetKeys` = path).
+3. The shell (web-shell `v0.5.0` or later) renders `<App />` with no props under its router at `/t/:slug/tenders/*` inside its `RemoteBoundary`. `react-router-dom` is not shared, so the remote's `useInRouterContext()` is false: `App` mounts its own `BrowserRouter` with `workspaceBasename(pathname)` and routes `/tenders/*`. The shell's router changing the URL does not re-render it (LLD §15 item 13).
+4. `TenderServicesProvider` → `QueryClientProvider` → `WorkflowServicesProvider` hands presentation `composition.ts`'s fixture repository and metrics telemetry; `TenderLayout` wraps each page in `MFEErrorBoundary` (`resetKeys` = path).
 5. Nothing here calls `initializeCore`, loads `runtime.json`, starts telemetry or signs in: the shell already did.
 
 ## Standalone Bootstrap (`app/bootstrap/main.tsx`)
@@ -45,13 +45,17 @@ Upload / Replace click a hidden file input → `sha256Hex(file)` (Web Crypto, `s
 
 Raise → `planClarification({ question, department, id, today: todayCalendarDate() })`; Record response → `planClarificationResponse`; Accept → `planClarificationAcceptance` (needs a recorded response); Follow-up → `planClarificationFollowUp` (`round + 1`, source `Follow-up`). Start workflow → `planWorkflowStart` (`stage-closed` for a complete or abandoned stage). Each records its `clarification_*` / `stage_workflow_start` action.
 
+## Stages: runs, activity, start preview (C7, C7a)
+
+Read: `useStageRuns(tenderId)` → `loadStageRuns` → `WorkflowRunPort.listRuns` (cursor pages until none), then best effort: workflows and each version's steps (`WorkflowCatalogPort`), live runs' tasks and open tasks' assignees (`WorkflowRunPort`), names in batches of 200 (`PeoplePort.users`), pause or degraded events. A failed join leaves its field absent ("Details unavailable", "Unknown user"). The Stage page, the Stage run page and the activity page share that query; `loadStarted('stage_runs')` and `('stage_activity')` count them. Activity is `useRunActivity` (`useInfiniteQuery`, newest first, a cursor page at a time). Freshness: `RunEventSource` ticks (focus, online, 30 s while visible and online) or a live event passing `eventConcerns` invalidate `stageRunKeys.isRefreshable` keys. Start preview: `useActiveWorkflows`, `useVersionPlan`, `useLevelLabels`, `usePersonNames`, and `useDepartmentMembers` when a Change picker opens; `planStartOverrides` builds `override_map`; Start is `planWorkflowStart` (fixture, labelled not live). Links to the dashboard (B2), the designer (D2) and the sidebar use `navigate(appId, path)`.
+
 ## Step-up (bid decision, every access change)
 
 The page reads `useStepUp()`. When `needed` (the login is older than the tenant's MFA window) the action is held and `recordStepUpRequired(<action>)` is counted: the bid decision (`RiskBidPage`) shows a banner whose button calls `stepUp.reauthenticate()`; on `AccessPage` the restriction, a new grant, an expiry change (`access_grant`) and a revoke call `stepUp.reauthenticate()` at once and show `access.stepUpRequired`. The SDK and the shell own the MFA redirect; unsent drafts (`useDraft`) are written to session storage just before it (`useBeforeAuthRedirect`) and restored once after.
 
-## Logout
+## Logout (not this remote's)
 
-The user menu's Logout calls `onLogout`: the shell's prop if given; else `useSignOut()` (global sign-out by the shell's SDK); if that rejects (no shell), `defaultLogout()` → `auth.signInUrl` from `/config/runtime.json`, else the page root (`/`). This remote never clears tokens or storage itself: the SDK's sign-out clears `storage('tenders')` with every app's storage.
+Web-shell's user menu signs out (the SDK's global sign-out, which clears `storage('tenders')` with every app's storage). This remote draws no user menu or logout, accepts `onLogout` and ignores it, and never clears tokens or storage itself.
 
 ## Metrics
 

@@ -41,17 +41,21 @@ Why the load metrics are not Tier 1: `platform_web_http_client_duration_seconds`
 
 | Label | Values | Cardinality |
 |---|---|---|
-| `resource` on `loads_total`, `load_duration_seconds` | `tender_list` (C1), `tender_detail` (the workspace's tender), `intake` (C2), `workspace_register` (a workspace page's rows: documents, risks, stages, …) | 4, fixed in code |
+| `resource` on `loads_total`, `load_duration_seconds` | `tender_list` (C1), `tender_detail` (the workspace's tender), `intake` (C2), `workspace_register` (a workspace page's rows: documents, risks, stages, …), `stage_runs` (C7: a tender's workflow runs and their joins), `stage_activity` (C7a: one page of a run's activity) | 6, fixed in code |
 | `outcome` on `loads_total`, `load_duration_seconds` | `success`, `error` (the registry's `outcome`: `error` is a system or transport fault) | 2 of the registry's 3 |
 | `action` on `actions_total` | `intake_accept`, `intake_reject`, `bid_decision`, `document_upload`, `document_replace`, `clarification_draft`, `clarification_respond`, `clarification_accept`, `clarification_follow_up`, `decision_record`, `gap_resolve`, `stage_override`, `stage_workflow_start`, `deliverable_abandon`, `access_restrict`, `access_grant`, `access_revoke`, `tender_withdraw` | 18, fixed in code |
 | `action` on `step_up_required_total` | `bid_decision`, `access_restrict`, `access_grant` (a new grant or a changed expiry), `access_revoke` | 4, fixed in code |
 | `outcome` on `actions_total` | `success`, `failure` (the registry's `outcome`; `error` is unused while actions run against fixtures) | 2 of the registry's 3 |
 
-Every value comes from a TypeScript union in `src/domain/events/tender-events.ts` (`LOAD_RESOURCES`, `LOAD_OUTCOMES`, `TENDER_ACTIONS`, `ACTION_OUTCOMES`, `STEP_UP_ACTIONS`), so a call site cannot pass anything else. No label carries a user, tenant, tender, document, request or session identifier. Largest series count: `load_duration_seconds` with 4 × 2 × 19 buckets per environment.
+Every value comes from a TypeScript union in `src/domain/events/tender-events.ts` (`LOAD_RESOURCES`, `LOAD_OUTCOMES`, `TENDER_ACTIONS`, `ACTION_OUTCOMES`, `STEP_UP_ACTIONS`), so a call site cannot pass anything else. No label carries a user, tenant, tender, document, request or session identifier. Largest series count: `load_duration_seconds` with 6 × 2 × 19 buckets per environment.
+
+### What is not a counted load
+
+`loads_total` counts a screen's primary data: the tender list, a tender, the intake inbox, a workspace register, a tender's workflow runs (`stage_runs`) and a run's activity (`stage_activity`). The reference reads behind the start preview and the progress graph (active workflows, a version's steps and BPMN, department members, level labels, names) are best effort: a failure shows its own message on the page ("The workflow's steps could not be loaded", "The progress graph could not be drawn") and is not counted. Add a resource value here and in `LOAD_RESOURCES` if an SLO ever needs them.
 
 ### How loads are measured
 
-Every page reads through one loader (`useFixture` in `src/presentation/features/tender/useTenderData.ts`, on the SDK's `useApi`). It calls the `TenderTelemetry` port's `loadStarted(resource)` before the read and the returned function once with `success` or `error`; the infrastructure adapter (`loadStarted` in `metrics.ts`) times it with `performance.now()` and records the counter and the histogram under the same labels. A load the SDK supersedes (the inputs changed) is never finished, so it is not counted.
+Every tender page reads through one loader (`useFixture` in `src/presentation/features/tender/useTenderData.ts`, on the SDK's `useApi`). It calls the `TenderTelemetry` port's `loadStarted(resource)` before the read and the returned function once with `success` or `error`; the infrastructure adapter (`loadStarted` in `metrics.ts`) times it with `performance.now()` and records the counter and the histogram under the same labels. A load the SDK supersedes (the inputs changed) is never finished, so it is not counted. The two Workflow loads, `stage_runs` (`useStageRuns`) and `stage_activity` (`useRunActivity`), call the same `loadStarted` from inside their TanStack Query functions, so a retry or a refresh is a new load.
 
 ### Adding a metric
 

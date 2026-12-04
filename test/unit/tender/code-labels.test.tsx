@@ -2,6 +2,7 @@
 // catalogue does not know (a new workflow, a free-text role) as it is stored. Every code, each screen.
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import type { StageRun } from '../../../src/domain/entities/stage-run'
 import type { ClarificationItem, StageWorkflow, TenderDocument } from '../../../src/domain/entities/tender'
 import { MOCK_STAGES } from '../../../src/infrastructure/api/tender-fixtures'
 import ClarificationsPage from '../../../src/presentation/pages/tender/ClarificationsPage'
@@ -77,31 +78,23 @@ describe('code labels', () => {
     }
   })
 
-  it('labels every workflow state and workflow, and shows an unknown one as stored', async () => {
-    const stage = (id: string, workflowInstanceState: string): StageWorkflow => ({
+  it('labels every engine status, and shows an unknown one as stored', async () => {
+    const run = { ...MOCK_STAGES[2]!.runs[0]! }
+    const stage = (id: string, status: string): StageWorkflow => ({
       ...MOCK_STAGES[0]!,
       id,
       stageName: `Stage ${id}`,
       stageState: 'Not started',
-      workflowInstanceState,
+      runs: [{ ...run, id: `run-${id}`, businessKey: id, status: status as StageRun['status'] }],
     })
     renderPage(<StagesPage />, {
       repository: fakeRepository({
-        stages: () => [stage('a', 'Running'), stage('b', 'Complete'), stage('c', 'Pending'), stage('d', 'Waiting'), stage('e', 'Suspended')],
+        stages: () => [stage('a', 'RUNNING'), stage('b', 'COMPLETED'), stage('c', 'PAUSED'), stage('d', 'DEGRADED'), stage('e', 'TERMINATED'), stage('f', 'FAILED'), stage('g', 'SUSPENDED')],
       }),
     })
     await screen.findAllByText('Stage a')
-    for (const state of ['Running', 'Complete', 'Pending', 'Waiting', 'Suspended']) {
+    for (const state of ['Running', 'Completed', 'Paused', 'Needs attention', 'Terminated', 'Failed', 'SUSPENDED']) {
       expect(screen.getAllByText(state).length).toBeGreaterThan(0)
-    }
-    for (const [value, name] of [
-      ['Commercial Fast-Track V2', 'Commercial Fast-Track V2'],
-      ['Technical Deep Dive V3', 'Technical Deep Dive V3'],
-      ['Government Tender Review V5', 'Government Tender Review V5'],
-    ] as const) {
-      fireEvent.change(screen.getByLabelText('Workflow'), { target: { value } })
-      fireEvent.click(screen.getByRole('button', { name: 'Preview Steps' }))
-      expect(screen.getByText(`Step preview for ${name} (mock).`)).toBeInTheDocument()
     }
   })
 

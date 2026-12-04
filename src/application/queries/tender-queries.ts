@@ -1,4 +1,4 @@
-import type { IntakeItem } from '../../domain/entities/tender'
+import type { IntakeItem, StageWorkflow } from '../../domain/entities/tender'
 import type { TenderRepository } from '../../domain/repositories/tender-repository'
 
 const INTAKE_KEY = 'intake.packages'
@@ -41,7 +41,12 @@ export function listGrants(repo: TenderRepository) {
 }
 
 export function listStages(repo: TenderRepository) {
-  return repo.stages().map((stage) => ({ ...stage, assignees: [...stage.assignees] }))
+  return repo.stages().map((stage) => ({
+    ...stage,
+    assignees: [...stage.assignees],
+    // A row saved before Stages carried their runs has none.
+    runs: [...((stage as { runs?: StageWorkflow['runs'] }).runs ?? [])],
+  }))
 }
 
 export function listDeliverables(repo: TenderRepository) {

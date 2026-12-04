@@ -7,8 +7,14 @@ import { registerMessages } from '../../src/infrastructure/configuration/message
 // role map (src/platform/permissions.ts); these tests do not copy it, so they cannot drift from it.
 type Grant = `${string}:${string}`
 
-/** May view and change tenders (shell's tender_admin grants). */
-export const TENDER_ADMIN: readonly Grant[] = ['read:tender', 'update:tender', 'delete:tender']
+/** May view and change tenders, start a Stage's workflow and intervene in a run (a tenant_admin's grants here). */
+export const TENDER_ADMIN: readonly Grant[] = [
+  'read:tender',
+  'update:tender',
+  'delete:tender',
+  'start:workflows',
+  'manage:workflow-runs',
+]
 /** May view tenders, with no writes. */
 export const VIEWER: readonly Grant[] = ['read:tender']
 

@@ -14,6 +14,7 @@ import { getSubmission } from '../../../application/use-cases/tender'
 import { APP_ID } from '../../../shared/constants/app'
 import { useReadFixture } from '../../features/tender/useTenderData'
 import { useTenderRepository } from '../../features/tender/services'
+import { tr } from '../../components/styles'
 
 export default function SubmissionPage() {
   const tenderRepository = useTenderRepository()
@@ -54,7 +55,7 @@ export default function SubmissionPage() {
       <Panel title={t('submission.deliveredArtifacts')}>
         <DataTable headers={[t('submission.colArtifact'), t('submission.colSha'), t('submission.colIntegrity'), '']}>
           {record.deliverables.map((d) => (
-            <tr key={d.name} className="border-b border-aura-border/70 last:border-0">
+            <tr key={d.name} className={tr}>
               <td className="px-2 py-3 font-medium">{d.name}</td>
               <td className="px-2 py-3 font-mono text-xs">{d.sha256}</td>
               <td className="px-2 py-3">

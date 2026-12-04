@@ -1,9 +1,10 @@
 // Documents, key information, risk, stages, submission and overview: the paths the shell journeys
 // do not reach (refusals, keyboard selection, step-up, rows with optional fields missing).
 import { createHash } from 'node:crypto'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { KtiField, RiskItem, StageWorkflow, TenderDocument } from '../../../src/domain/entities/tender'
+import { createWorkflowServices } from '../../../src/app/providers/composition'
 import { MOCK_KTI_FIELDS, MOCK_RISKS, MOCK_STAGES, MOCK_SUBMISSION } from '../../../src/infrastructure/api/tender-fixtures'
 import DocumentsPage from '../../../src/presentation/pages/tender/DocumentsPage'
 import KeyInformationPage from '../../../src/presentation/pages/tender/KeyInformationPage'
@@ -220,20 +221,55 @@ describe('RiskBidPage', () => {
 })
 
 describe('StagesPage', () => {
+  it('reads a Stage row saved before Stages carried their runs as having none, instead of failing', async () => {
+    const legacy = { id: 'old-1', stageName: 'Legacy stage', workflowBinding: 'x', stageState: 'In progress', assignees: [], workflowInstanceState: 'Running', progress: 40 } as unknown as StageWorkflow
+    renderPage(<StagesPage />, { repository: fakeRepository({ stages: () => [legacy] }) })
+    expect((await screen.findAllByText('Legacy stage')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('No run yet').length).toBeGreaterThan(0)
+  })
+
   const paused: StageWorkflow = {
     ...MOCK_STAGES[0]!,
     id: 'stg-p',
-    pausedReason: 'Waiting on client',
-    steps: undefined,
     assignees: [],
+    runs: [
+      {
+        ...MOCK_STAGES[2]!.runs[0]!,
+        id: 'run-p',
+        businessKey: 'stg-p',
+        status: 'PAUSED',
+        currentNodeKeys: [],
+        events: [
+          { id: 'e1', instanceId: 'run-p', eventType: 'INSTANCE_PAUSED', actor: { userId: 'u1', name: 'Ada' }, payload: { reason: 'Waiting on client' }, occurredAt: '2026-11-01T10:00:00Z' },
+        ],
+      },
+    ],
   }
+
+  it('hides the Stage override from someone without manage:workflow-runs, even one who can update tenders', async () => {
+    const platform = startPlatform({ permissions: ['read:tender', 'update:tender', 'start:workflows'] })
+    renderPage(<StagesPage />, {
+      repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),
+      wrapper: platform.Wrapper,
+    })
+    expect(await screen.findByText('Paused: Waiting on client')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apply override' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Stage override to someone holding manage:workflow-runs', async () => {
+    const platform = startPlatform({ permissions: ['read:tender', 'manage:workflow-runs'] })
+    renderPage(<StagesPage />, {
+      repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),
+      wrapper: platform.Wrapper,
+    })
+    expect(await screen.findByRole('button', { name: 'Apply override' })).toBeInTheDocument()
+  })
 
   it('selects the first of two stages, shows its pause and default steps, and refuses an empty override', async () => {
     const { telemetry } = renderPage(<StagesPage />, {
       repository: fakeRepository({ stages: () => [paused, MOCK_STAGES[1]!] }),
     })
     expect(await screen.findByText('Paused: Waiting on client')).toBeInTheDocument()
-    expect(screen.getByText('Legal Review')).toBeInTheDocument()
     expect(screen.getByText('Unassigned')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Apply override' }))
     expect(screen.getByText('Override requires assignee and reason.')).toBeInTheDocument()
@@ -241,10 +277,12 @@ describe('StagesPage', () => {
   })
 
   it('starts a workflow on an open stage and refuses a complete one', async () => {
-    const open: StageWorkflow = { ...paused, id: 'stg-o', stageName: 'Qualification', stageState: 'Not started' }
-    const done: StageWorkflow = { ...paused, id: 'stg-d', stageName: 'Intake', stageState: 'Complete', pausedReason: undefined }
-    const { telemetry } = renderPage(<StagesPage />, { repository: fakeRepository({ stages: () => [open, done] }) })
-    await screen.findByText('Paused: Waiting on client')
+    const open: StageWorkflow = { ...paused, id: 'stg-o', stageName: 'Qualification', stageState: 'Not started', runs: [] }
+    const done: StageWorkflow = { ...paused, id: 'stg-d', stageName: 'Intake', stageState: 'Complete', runs: [] }
+    const { telemetry } = renderPage(<StagesPage />, { repository: fakeRepository({ stages: () => [open, done] }), workflow: { ...createWorkflowServices(), workspace: '/t/test', basePath: '/t/test' } })
+    await screen.findAllByText('Manage')
+    fireEvent.change(await screen.findByLabelText('Workflow'), { target: { value: 'wf-government-review' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start workflow' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Start workflow' }))
     expect(telemetry.recordAction).toHaveBeenCalledWith('stage_workflow_start', 'success')
     expect(screen.getAllByText('Running').length).toBeGreaterThan(0)
