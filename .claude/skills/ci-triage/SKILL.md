@@ -19,7 +19,7 @@ It prints the run (workflow, event, branch, commit), every job's result with its
 Establish first:
 - **Which run is it?** Branch and commit: a run on `main` may predate a fix still on a branch.
 - **Is it new?** Find the last green run of the same workflow and job, and diff what changed: code, runner image, Node, the platform packages, tool versions.
-- **Which job owns it?** `ci.yml` calls `validate-test.yml`, `validate-quality.yml` and `validate-metrics.yml`; `release.yml` calls the same three at the tag. The job map is in [`docs/pipeline/README.md`](../../../docs/pipeline/README.md) and `.claude/operations.md`.
+- **Which job owns it?** `ci.yml` calls `validate-test.yml`, `validate-quality.yml`, `validate-metrics.yml` and `validate-dependencies.yml`; `release.yml` calls the same four at the tag. The job map is in [`docs/pipeline/README.md`](../../../docs/pipeline/README.md) and `.claude/operations.md`.
 - **Real failures vs expected ones:** in Playwright output a test that failed once and passed on retry is flaky, not failed; read the summary counts.
 
 ## 2. Match

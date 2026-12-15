@@ -22,6 +22,25 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 ### Changed (2026-12-04 — LLD §15 item 16 brought up to date)
 
 - **Documentation only.** web-shell's role map now holds `act:tasks`, `read:workflows`, `start:workflows` and `manage:workflow-runs`, so the LLD no longer says they are missing. C7's read stays gated on `read:tender` (a plain member has no `read:workflows`); no code change.
+### Added - 2026-12-15 - OWASP Dependency-Check in CI and release
+
+**A new `Validate / Dependencies` workflow (`validate-dependencies.yml`), as in `mfe-workflow-designer` and commercial-billing-service:** Dependency-Check 12.1.3 (pinned, SHA-256 checked) scans the production dependencies in `package-lock.json` and blocks at CVSS 7 or higher. `ci.yml` and `release.yml` call it; it gates `push`, the release build and the PR summary row. Suppressions only in `config/dependency-check-suppressions.xml` (reason, owner, expiry; empty today). **It needs the `NVD_API_KEY` repository secret: without it the job fails by design, so set it before merging.** `.github/scripts/dependency-check.sh`, `.github/workflows/`, `.github/scripts/pr-summary.js`, docs/pipeline (both diagrams).
+
+### Added - 2026-12-15 - fixture Stages for every run state
+
+**Five more fixture Stages (`st-6` to `st-10`) so the Stages tab and the run pages can be seen in each state:** paused by an admin (with a reason), paused by the system, degraded with a failed branch, failed, and a restarted Stage whose live run has an overdue task and a step with nobody assigned, above an earlier terminated run. `src/infrastructure/api/tender-fixtures.ts`; `test/unit/infrastructure/stage-fixtures.test.ts`. Fixture rows are seeded only when nothing is stored, so a browser that already has stored Stages must clear the remote's storage to see them. The first five Stages are unchanged.
+
+### Added - 2026-12-15 - a local compose stack with the Workflow Definition Service
+
+**`docker-compose.yml` runs the remote on nginx (`:5003`) and the Workflow Definition Service behind an Envoy gateway (`:8090`), as `mfe-workflow-designer`'s does** (same images, Postgres, Valkey, catalog and the dev-only grants step; `dev/envoy/envoy.yaml`, `dev/definition/init.sql`). Use it to try `WORKFLOW_ADAPTERS.catalog = 'api'` through web-shell's dev proxy. There is no Execution or IAM image, so runs, activity and people stay on fixtures. Not part of the image (`.dockerignore`). No source change.
+
+### Changed - 2026-12-15 - aligned with web-shell v0.6.0 (platform packages alpha.11)
+
+**The platform packages move to `1.0.0-alpha.11`, web-shell `v0.6.0`'s version, and the docs record what that shell now does.** `package.json`, the lockfile and the docs that name the version. web-shell draws the Tenders sub-menu (All tenders, Intake inbox), so the ask is closed; its role map has `read:workflows`, `start:workflows` and `manage:workflow-runs` (LLD §15 item 16; `member` has no `read:workflows`); it adds a Plan & Billing section. Host: web-shell `v0.6.0` or later. No source change. Watch: the shell sets `html[data-theme]` to `light` in every theme and keeps the palette in `html[data-palette]`. LLD 1.16.
+
+### Changed (2026-12-14 — aligned with the Commercial specification (docs only))
+
+- **What the Commercial spec asks of this remote is written down; no code changed.** It is a separate remote (`mfe-billing`), so mfe-tender builds none of its screens, but three things touch us: the plan limit `tender_limit` (concurrent active tenders), refused by the Tender Service at workflow assignment as `409 tender_limit_reached`, which must reach the SDK's shared UpgradePrompt (not in alpha.10); the Tender count route billing needs for its plan screen (COM-FE-Q6); and a rule that links to billing go through `navigate('billing', …)`. Read-only behaviour already matches COM-UX-12 (`useReadOnly`, `UpdateOnly`). LLD v1.15 adds the upstream-contract row, a §11 failure row and §15 items 26–28; the asks are in `docs/lld/commercial-tender-asks.md` for the Tender Service, platform-reactcommon, web-shell and mfe-billing.
 
 ### Changed (2026-12-02 — one look across every tender page: buttons, fields, rows (admin theme)
 

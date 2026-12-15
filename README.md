@@ -3,10 +3,10 @@
 The tenders remote for the BCBP micro-frontend platform. It renders tender discovery, intake, information, lifecycle and tracking (screens C1–C8 and C12–C17). web-shell loads `remoteEntry.js` and mounts `./App` inside the shell origin. This repository does not sign users in, does not hold tokens, and does not call a tenders API. Drafting screens C9–C11 belong to a separate remote.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`
-**Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.10` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
+**Runtime:** Node.js 26 · Rsbuild 2 (Rspack) · React 19.3 · `@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.11` · private npm package `mfe-tender` (`"private": true`) · production image is nginx on port **8080**
 **Contract:** Module Federation remote `tenders`, container `__platform_mfe_tenders`, expose `./App` from `src/App.tsx`, built with `@bcbp-solutions-fzc-llc/webpack-preset` (`role: 'remote'`). Optional props are `userLabel` and `onLogout`. `react`, `react/jsx-runtime` and ten SDK subpaths come from the shell as strict singletons (never bundled); `react-router-dom` is not shared, so the remote runs its own router under the workspace basename. Versioning of the image and that contract is in [VERSIONING.md](./VERSIONING.md).
 **Design:** [ARCHITECTURE.md](./ARCHITECTURE.md) is the structure (layers, bootstrap, routing, storage, cache, the image). The [LLD](./docs/lld/mfe-tender-lld.md) is the detail: the runtime contract, SDK usage, domain rules, flows, failure handling and open items. The decisions are in [docs/adr](./docs/adr/README.md). The platform SDK stays the source of auth, i18n, storage, logging, metrics and `useApi`.
-**Status (2026-12-02):** First release `0.1.0` prepared (`package.json` `0.1.0`, CHANGELOG section cut); tagging pending: the `v0.1.0` tag is pushed after the release pull request merges ([VERSIONING § Maintainer release process](./VERSIONING.md#maintainer-release-process)). Not deployed to any environment yet. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Workflow work (C7, C7a, steps 0–8, LLD v1.13) is under `[Unreleased]`. Gates as of 2026-12-02: 558 tests in 58 files, coverage 97.75% / 95.86% / 98.53% / 98.15%, image smoke 24 passed and 1 skipped; the browser suite passes in Chromium, Firefox and WebKit except the dark-theme contrast case (`.text-amber-700`), which also fails on the base commit. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.10` and must not move ahead of the shell that loads it.
+**Status (2026-12-02):** First release `0.1.0` prepared (`package.json` `0.1.0`, CHANGELOG section cut); tagging pending: the `v0.1.0` tag is pushed after the release pull request merges ([VERSIONING § Maintainer release process](./VERSIONING.md#maintainer-release-process)). Not deployed to any environment yet. Host: web-shell [`v0.4.0`](https://github.com/BCBP-SOLUTIONS-FZC-LLC/web-shell/releases/tag/v0.4.0), its first release that mounts `/t/<slug>/tenders/*`. Workflow work (C7, C7a, steps 0–8, LLD v1.13) is under `[Unreleased]`. Gates as of 2026-12-02: 558 tests in 58 files, coverage 97.75% / 95.86% / 98.53% / 98.15%, image smoke 24 passed and 1 skipped; the browser suite passes in Chromium, Firefox and WebKit except the dark-theme contrast case (`.text-amber-700`), which also fails on the base commit. What is still open: [LLD §15](./docs/lld/mfe-tender-lld.md#15-open-items). On an SDK upgrade the shell deploys first: this remote is built on `1.0.0-alpha.11` and must not move ahead of the shell that loads it.
 
 ---
 
@@ -248,9 +248,9 @@ Details: [ARCHITECTURE.md](./ARCHITECTURE.md) § Browser storage and § Cache st
 
 | Package | Version | What it provides |
 |---|---|---|
-| `@bcbp-solutions-fzc-llc/frontend-sdk` | `1.0.0-alpha.10` (exact) | Auth hooks, runtime config, storage, i18n, logging, metrics, `useApi`, `MFEErrorBoundary` |
-| `@bcbp-solutions-fzc-llc/webpack-preset` | `1.0.0-alpha.10` (exact) | `pluginPlatform({ role: 'remote' })`: the container, the share scope, chunk loading |
-| `@bcbp-solutions-fzc-llc/eslint-plugin` | `1.0.0-alpha.10` (exact) | Public-subpath imports, no identity headers, no raw storage, no unsafe HTML |
+| `@bcbp-solutions-fzc-llc/frontend-sdk` | `1.0.0-alpha.11` (exact) | Auth hooks, runtime config, storage, i18n, logging, metrics, `useApi`, `MFEErrorBoundary` |
+| `@bcbp-solutions-fzc-llc/webpack-preset` | `1.0.0-alpha.11` (exact) | `pluginPlatform({ role: 'remote' })`: the container, the share scope, chunk loading |
+| `@bcbp-solutions-fzc-llc/eslint-plugin` | `1.0.0-alpha.11` (exact) | Public-subpath imports, no identity headers, no raw storage, no unsafe HTML |
 | `react`, `react-dom` | 19.3 | Taken from the shell when loaded as a remote. Bundled in the standalone page |
 | `@tanstack/react-query` | 5 | Caches for the Workflow reads, bundled ([ADR 0007](docs/adr/0007-tanstack-query-for-workflow-reads.md)); only `presentation` and `app` import it |
 | `react-router-dom` | 7 | This remote's own router. Not shared with the shell |
@@ -267,7 +267,7 @@ The three platform packages move together, and not ahead of the shell ([CONTRIBU
 
 ### 1. Prerequisites
 
-The host is web-shell `v0.5.0` or later on platform packages `1.0.0-alpha.10` (the same version as this remote). Its share scope provides `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`; this remote bundles none of them and has no fallback. A Vite host, or a shell on another SDK version, does not load it. The full checklist: [ARCHITECTURE.md § Host conformance checklist](./ARCHITECTURE.md#host-conformance-checklist).
+The host is web-shell `v0.5.0` or later on platform packages `1.0.0-alpha.11` (the same version as this remote). Its share scope provides `react`, `react/jsx-runtime` and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`; this remote bundles none of them and has no fallback. A Vite host, or a shell on another SDK version, does not load it. The full checklist: [ARCHITECTURE.md § Host conformance checklist](./ARCHITECTURE.md#host-conformance-checklist).
 
 ### 2. web-shell — the host
 
@@ -451,7 +451,7 @@ Open http://localhost:5001, sign in with the seeded user, then go to http://loca
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `/t/bcbp/tenders` shows the boundary error | This dev server is not running, or not on port 5003 | `npm run dev` here (`strictPort`; free the port) |
-| `Shared module … doesn't exist in shared scope` | web-shell and this remote are on different platform package versions | Both on `1.0.0-alpha.10` (`npm ci` in both) |
+| `Shared module … doesn't exist in shared scope` | web-shell and this remote are on different platform package versions | Both on `1.0.0-alpha.11` (`npm ci` in both) |
 | No write controls although signed in | `DEV_ROLES` without `tender_admin`, `tenant_admin` or `tenant_owner`, or a read-only tenant | Restart web-shell without `DEV_ROLES`, or with one of those roles |
 | A navigation from the shell into `/tenders/…` does not change the page | The two routers do not share navigation (LLD §15 item 13) | Reload; tracked as an open item |
 | Edits gone after reload | Opened standalone (`:5003`), where the SDK refuses anonymous writes | Use the shell at `:5001` |
@@ -594,7 +594,7 @@ A tag publishes a signed image and a GitHub Release. Nothing in this repository 
 | Rule | Why |
 |---|---|
 | Deploy with web-shell `v0.5.0` or later | Earlier shells have no tenders route (`/tenders` redirects to the dashboard) |
-| Same platform packages (`1.0.0-alpha.10`) | The container global and the shared ranges come from that version; on an upgrade the shell deploys first and this remote never runs ahead of it |
+| Same platform packages (`1.0.0-alpha.11`) | The container global and the shared ranges come from that version; on an upgrade the shell deploys first and this remote never runs ahead of it |
 | The manifest entry from the same release | `integrity` must match the `remoteEntry.js` served; `ownerDomain: tender_management` or the metrics stay silent |
 | Same-origin in production | The shell's CSP is `script-src 'self'`: serve the remote under `/remotes/tenders/` (ingress until CloudFront) |
 
@@ -618,9 +618,10 @@ Six workflow files, nine `ci.yml` jobs. Markdown-only pushes do not run `ci.yml`
 
 Every `npm ci` reads `@bcbp-solutions-fzc-llc/*` from GitHub Packages with `GITHUB_TOKEN` (`packages: read`). This repository needs read access on each package's page: Package settings → Manage Actions access → Add repository.
 
-- **`ci.yml`** — orchestrator. `validate-test.yml`, `validate-quality.yml` and `validate-metrics.yml` run in parallel with `build-image` (Hadolint, then a Buildx cache build). Trivy and the smoke job follow the image build; the smoke job sets up Node, runs `npm ci`, then `smoke-tests.sh` (size, startup gate, then `test/smoke`). `browser` runs the standalone production build in Chromium, Firefox and WebKit and gates the image push. Pull requests get a status comment, failures included. A push to `main` or `master` also pushes `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`, tagged with the branch name and `sha-<short>`, and Cosign-signs that digest.
+- **`ci.yml`** — orchestrator. `validate-test.yml`, `validate-quality.yml`, `validate-metrics.yml` and `validate-dependencies.yml` run in parallel with `build-image` (Hadolint, then a Buildx cache build). Trivy and the smoke job follow the image build; the smoke job sets up Node, runs `npm ci`, then `smoke-tests.sh` (size, startup gate, then `test/smoke`). `browser` runs the standalone production build in Chromium, Firefox and WebKit and gates the image push. Pull requests get a status comment, failures included. A push to `main` or `master` also pushes `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender`, tagged with the branch name and `sha-<short>`, and Cosign-signs that digest.
 - **`validate-test.yml`** — `npm ci`, `npm run test:coverage`, the 95% coverage gate, `npm run build`, then the bundle budget (`npm run budget`).
 - **`validate-quality.yml`** — ESLint (`--max-warnings 0`), `npm run arch-lint`, `npm run metrics-check` and `npm run typecheck`. Workflow files must use literal operators and LF line endings, `Dockerfile` `FROM` lines must be digest-pinned, `.dockerignore` must exist, and `npm audit --omit=dev --audit-level=high` must pass.
+- **`validate-dependencies.yml`** — OWASP Dependency-Check 12.1.3 on `package-lock.json` (production dependencies), blocking at CVSS 7. Suppressions only in `config/dependency-check-suppressions.xml`. It needs the `NVD_API_KEY` secret.
 - **`validate-metrics.yml`** — platform-gincommon's `metricslint check -strict` on the metric inventory. It needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN` to check out that repository.
 - **`changelog-check.yml`** — a pull request that touches `src/`, `package.json`, `package-lock.json`, `Dockerfile`, `nginx/`, `rsbuild.config.ts`, `config/**`, `public/config/**`, or `index.html` must also update `CHANGELOG.md`.
 - **`release.yml`** — tag `vX.Y.Z` or `vX.Y.Z-*`, or a manual run with a tag input. Re-validates, requires a matching changelog section, packs `mfe-tender_<tag>_dist.tar.gz` (source maps removed; kept as the workflow artifact `sourcemaps-<tag>`), pushes the image by digest only, scans it (CRITICAL and HIGH), attaches the SBOM and SLSA provenance, signs with Cosign, and only then adds the semver tags and `latest`, so a failed step leaves an untagged digest and moves no tag; then it opens the GitHub Release. Tagging does not deploy a cluster.
