@@ -10,7 +10,7 @@ What crosses this remote's boundary: to the shell, the browser, storage, telemet
 | Container global | `var __platform_mfe_tenders`, defined synchronously (preset `containerName('tenders')`) | same; `smoke-tests.sh` |
 | Expose | `./App` → `src/App.tsx` | same |
 | Consumed shared modules | `react`, `react/jsx-runtime`, SDK `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage`; never `core`; `react-router-dom` bundled, not shared | same |
-| SDK pin | `frontend-sdk`, `webpack-preset`, `eslint-plugin` all `1.0.0-alpha.10` exactly (web-shell's); peer `^1.0.0-alpha.10`; never bundled (`import: false`) | `SdkVersionPlugin`, `test/unit/sdk/dependency-rules.test.ts` |
+| SDK pin | `frontend-sdk`, `webpack-preset`, `eslint-plugin` all `1.0.0-alpha.11` exactly (web-shell's); peer `^1.0.0-alpha.11`; never bundled (`import: false`) | `SdkVersionPlugin`, `test/unit/sdk/dependency-rules.test.ts` |
 | Props | `userLabel?: string`, `onLogout?: () => void` | `test/unit/app/remote.test.tsx` (accepted, ignored) |
 | Routes | `/t/:slug/tenders/*` (screens in [`api-reference.md`](api-reference.md)) | `test/e2e/app-flows.test.tsx` |
 | Lazy chunks | JS and CSS pinned by sha384 (`integrity`), loaded from the remote's public path (`__webpack_require__.p`) | integration test |

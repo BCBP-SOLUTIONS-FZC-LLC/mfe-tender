@@ -8,6 +8,7 @@
 #                       └────────────────┤──► push       (push events only, needs quality too)
 #   validate-quality ───────────────────┤
 #   validate-metrics ───────────────────┤
+#   validate-dependencies (OWASP) ──────┤
 #   browser ────────────────────────────┘  (test/browser; gates push)
 #
 # build-image lints the Dockerfile (Hadolint + .dockerignore check) as its
@@ -16,6 +17,7 @@
 # validate-test runs the coverage gate, the production build and the bundle budget, and gates trivy/smoke.
 # validate-quality (lint, arch-lint, metrics-check, typecheck, audit) gates push/release.
 # validate-metrics runs metricslint on the metric inventory.
+# validate-dependencies (OWASP Dependency-Check on package-lock.json, CVSS >= 7; needs the NVD_API_KEY secret) gates push/release.
 # browser runs the production standalone build in Chromium, Firefox and WebKit (test/browser) and gates push.
 # The host's dashboard-contract job stays in web-shell: it loads this remote.
 # pr-summary posts a status table on pull_request events, failures included.
@@ -62,6 +64,13 @@ jobs:
   validate-metrics:
     name: Validate / Metrics
     uses: ./.github/workflows/validate-metrics.yml
+    secrets: inherit
+
+  # OWASP Dependency-Check on package-lock.json, blocking at CVSS 7 (needs NVD_API_KEY);
+  # runs in parallel, as in mfe-workflow-designer and commercial-billing-service.
+  validate-dependencies:
+    name: Validate / Dependencies
+    uses: ./.github/workflows/validate-dependencies.yml
     secrets: inherit
 
   build-image:
@@ -301,7 +310,7 @@ jobs:
   pr-summary:
     name: PR summary
     runs-on: ubuntu-latest
-    needs: [validate-test, validate-quality, validate-metrics, build-image, trivy, smoke, browser]
+    needs: [validate-test, validate-quality, validate-metrics, validate-dependencies, build-image, trivy, smoke, browser]
     if: always() && github.event_name == 'pull_request'
     timeout-minutes: 5
     permissions:
@@ -328,7 +337,7 @@ jobs:
   push:
     name: Push image → GHCR
     runs-on: ubuntu-latest
-    needs: [validate-test, trivy, smoke, validate-quality, validate-metrics, browser]
+    needs: [validate-test, trivy, smoke, validate-quality, validate-metrics, validate-dependencies, browser]
     if: github.event_name == 'push'
     timeout-minutes: 25
     permissions:

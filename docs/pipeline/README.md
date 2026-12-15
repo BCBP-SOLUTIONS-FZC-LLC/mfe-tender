@@ -9,6 +9,7 @@ Six workflow files. Markdown-only pushes and pull requests skip `ci.yml` (`paths
 | [`ci.yml`](../../.github/workflows/ci.yml) | Pull request or push to `main` or `master`, or a manual run | Tests, browser, image, scan, smoke. Push to `main` also publishes and signs |
 | [`validate-test.yml`](../../.github/workflows/validate-test.yml) | Called by `ci.yml` and `release.yml` | Vitest, the 95% coverage gate, `npm run build`, then the bundle budget |
 | [`validate-quality.yml`](../../.github/workflows/validate-quality.yml) | Called by `ci.yml` and `release.yml` | ESLint with the platform rules, arch-lint, metrics-check, the typecheck, workflow hygiene, digest-pinned `FROM` lines, production `npm audit` |
+| [`validate-dependencies.yml`](../../.github/workflows/validate-dependencies.yml) | Called by `ci.yml` and `release.yml` | OWASP Dependency-Check on `package-lock.json`, blocking at CVSS 7. Needs `NVD_API_KEY` |
 | [`validate-metrics.yml`](../../.github/workflows/validate-metrics.yml) | Called by `ci.yml` and `release.yml`, or a manual run | `metricslint check -strict` from the pinned `platform-gincommon` accepts the metric inventory. See [observability](../observability.md) |
 | [`changelog-check.yml`](../../.github/workflows/changelog-check.yml) | Pull request touching the remote, the lockfile, the Dockerfile, nginx, the Rsbuild config, the runtime config, or `index.html` | `CHANGELOG.md` is in the diff |
 | [`release.yml`](../../.github/workflows/release.yml) | Tag `vX.Y.Z` or `vX.Y.Z-*`, or a manual run with a tag input | Changelog section, image, SBOM, provenance, GitHub Release |
@@ -24,6 +25,7 @@ flowchart LR
     test["validate-test\nVitest and 95% gate\nnpm run build, size budget"]
     quality["validate-quality\nESLint, arch-lint, metrics, tsc,\npin, LF, npm audit"]
     metrics["validate-metrics\nmetricslint -strict"]
+    deps["validate-dependencies\nOWASP Dependency-Check, CVSS 7"]
     build["build-image\nHadolint then Buildx cache"]
     trivy["trivy\nCRITICAL HIGH UNKNOWN"]
     smoke["smoke\nsize, startup gate, no .map\nnpm run test-smoke"]
@@ -38,6 +40,7 @@ flowchart LR
     test --> summary
     quality --> summary
     metrics --> summary
+    deps --> summary
     build --> summary
     trivy --> summary
     smoke --> summary
@@ -45,6 +48,7 @@ flowchart LR
     test --> push
     quality --> push
     metrics --> push
+    deps --> push
     trivy --> push
     smoke --> push
     browser --> push
@@ -52,12 +56,13 @@ flowchart LR
 
 Source: [`mermaid/ci-flow.mmd`](mermaid/ci-flow.mmd).
 
-`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `validate-quality` and `validate-metrics` do not block those two. They, and `browser`, block `push`. `browser` does not wait for the image: it builds the standalone page itself. The summary comment is posted whatever the results (`if: always()`), failures included. web-shell's `dashboard-contract` job still loads this remote inside the host; that suite stays there and never blocks this repository's `push`.
+`build-image` does not wait for the test job. Trivy and smoke wait for both the test job and the image. A test failure still skips the scan and the smoke run. `validate-quality`, `validate-metrics` and `validate-dependencies` do not block those two. They, and `browser`, block `push`. `browser` does not wait for the image: it builds the standalone page itself. The summary comment is posted whatever the results (`if: always()`), failures included. web-shell's `dashboard-contract` job still loads this remote inside the host; that suite stays there and never blocks this repository's `push`.
 
 | Job | Gate |
 |---|---|
 | `validate-test` | `npm ci`, `npm run test:coverage`, [`.github/scripts/coverage-gate.mjs`](../../.github/scripts/coverage-gate.mjs) at 95% for statements, branches, functions, and lines, upload `coverage/`, then `npm run build` (`tsc` and Rsbuild) and `npm run budget` ([`.github/scripts/bundle-budget.mjs`](../../.github/scripts/bundle-budget.mjs): entry 230 KB, JS+CSS 340 KB, largest file 85 KB gzip, images 160 KB). See [the coverage runbook](../runbook-coverage-gate.md) |
 | `validate-quality` | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check` and `npm run typecheck`. No HTML entities in workflows or scripts. LF in `.github/scripts`, `.github/workflows`, `Dockerfile`, and `nginx/`. Every `FROM` is `image:tag@sha256:…`. `.dockerignore` exists. `npm audit --omit=dev --audit-level=high` |
+| `validate-dependencies` | [`.github/scripts/dependency-check.sh`](../../.github/scripts/dependency-check.sh): OWASP Dependency-Check 12.1.3 (pinned, SHA-256 checked) on `package-lock.json`, production dependencies only, fails at CVSS 7 or higher. Suppressions only in [`config/dependency-check-suppressions.xml`](../../config/dependency-check-suppressions.xml) (reason, owner, expiry). Needs the `NVD_API_KEY` secret: without it the job fails by design. The report is an artifact |
 | `validate-metrics` | Renders the inventory and runs platform-gincommon's `metricslint check -strict`. See [observability](../observability.md) |
 | `build-image` | Hadolint on `Dockerfile`, then a `linux/amd64` build tagged `mfe-tender-ci-test` and stored in the Actions cache. Build args: `BUILD_VERSION` and `SOURCE_DATE_EPOCH` (nothing environment-specific); secret `npm_token` |
 | `trivy` | Reloads that cached image. Fails on unfixed **CRITICAL**, **HIGH**, or **UNKNOWN**. SARIF is uploaded and does not fail the job by itself. CycloneDX SBOM is an artifact named `sbom-<sha>`. Allowlist file: [`.trivyignore`](../../.trivyignore). See [the image runbook](../runbook-image-scan.md) |
@@ -75,6 +80,7 @@ flowchart LR
     test["validate-test"]
     quality["validate-quality"]
     metrics["validate-metrics"]
+    deps["validate-dependencies"]
     build["build\ntag matches HEAD\nchangelog section\ndist tarball and source maps"]
     docker["docker\npush by digest, Trivy, SBOM,\nprovenance, Cosign, then tags"]
     publish["publish\nGitHub Release"]
@@ -82,6 +88,7 @@ flowchart LR
     test --> build
     quality --> build
     metrics --> build
+    deps --> build
     build --> docker
     build --> publish
     docker --> publish

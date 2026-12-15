@@ -2,7 +2,7 @@
 
 This document describes the internal structure, dependency direction, browser flows, data, caching, observability, security and deployment of `mfe-tender`.
 
-`mfe-tender` is a **private Rsbuild application** (`github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`, Node.js 26 in CI, React 19.3) built on the platform SDK (`@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.10`). The npm package name is `mfe-tender` and `"private": true`. Nothing installs it. What ships is a static bundle: a Module Federation remote (`tenders`, container `__platform_mfe_tenders`, expose `./App`) and a standalone page for opening the same screens without the shell. The production process is nginx on port **8080**, uid **101**. There is no API server, database, or message bus in this repository. Tender rows are fixtures until a tenders API exists.
+`mfe-tender` is a **private Rsbuild application** (`github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender`, Node.js 26 in CI, React 19.3) built on the platform SDK (`@bcbp-solutions-fzc-llc/frontend-sdk` `1.0.0-alpha.11`). The npm package name is `mfe-tender` and `"private": true`. Nothing installs it. What ships is a static bundle: a Module Federation remote (`tenders`, container `__platform_mfe_tenders`, expose `./App`) and a standalone page for opening the same screens without the shell. The production process is nginx on port **8080**, uid **101**. There is no API server, database, or message bus in this repository. Tender rows are fixtures until a tenders API exists.
 
 The first release is `0.1.0` (tag pending). Image tags, the SemVer contract, and how to cut a release are in [VERSIONING.md](./VERSIONING.md). The contract, rules, flows and open items are in detail in the [LLD](docs/lld/mfe-tender-lld.md); the decisions are in the [ADRs](docs/adr/README.md).
 
@@ -210,7 +210,7 @@ sequenceDiagram
     Note over Browser,App: Inside web-shell this file never runs. The shell loads remoteEntry.js and renders ./App.
 ```
 
-Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment` from `/config/runtime.json` when the file names one (SDK `1.0.0-alpha.10`), else `local` on the dev server and `prod` in a build. The file is loaded before the identity is set, because the SDK refuses a config whose environment differs from the identity. That identity is not the metric owner. Metrics register only when the shell's manifest lists `tenders` with `ownerDomain: tender_management` ([docs/observability.md](docs/observability.md)).
+Standalone identity is `serviceName: mfe-tender`, `domain: portal`, `environment` from `/config/runtime.json` when the file names one (SDK `1.0.0-alpha.11`), else `local` on the dev server and `prod` in a build. The file is loaded before the identity is set, because the SDK refuses a config whose environment differs from the identity. That identity is not the metric owner. Metrics register only when the shell's manifest lists `tenders` with `ownerDomain: tender_management` ([docs/observability.md](docs/observability.md)).
 
 ---
 
@@ -256,7 +256,7 @@ sequenceDiagram
 |---|---|---|
 | Resolve `tenders` in `/remotes/manifest.json`, check the kill switch and `allowedOrigins` | web-shell, SDK `/mfe` | The shell's `RemoteBoundary` error; the rest of the shell keeps running |
 | Load `remoteEntry.js` with `integrity` | SDK `/mfe` | A swapped or stale entry is refused (sha384 mismatch) |
-| `init(shareScope)` and `get('./App')` | The preset's container | A missing shared key or an SDK outside `^1.0.0-alpha.10` / React outside `^19.0.0` rejects `get()`; nothing is bundled to fall back on |
+| `init(shareScope)` and `get('./App')` | The preset's container | A missing shared key or an SDK outside `^1.0.0-alpha.11` / React outside `^19.0.0` rejects `get()`; nothing is bundled to fall back on |
 | Lazy chunks and CSS | The remote's public path | Each is pinned by sha384 inside `remoteEntry.js`; a swapped chunk is refused |
 | Own `BrowserRouter` under the workspace basename | `app/routes/index.tsx` | The two routers share the URL, not navigation ([LLD §15 item 13](docs/lld/mfe-tender-lld.md#15-open-items)) |
 | Page render | `TenderLayout`'s `MFEErrorBoundary` (`resetKeys` = path) | Only the page is replaced; the shell's frame still navigates |
@@ -862,8 +862,8 @@ The host's contract, this remote mounted inside web-shell, belongs to web-shell,
 Verify these before a shell manifest points at this image. web-shell `v0.5.0` meets the build, share and mount items; the manifest and hosting items are per environment (LLD §15 item 2).
 
 **Build and share**
-- [ ] The host is built with `@bcbp-solutions-fzc-llc/webpack-preset` `pluginPlatform({ role: 'shell' })` at `1.0.0-alpha.10`, the same version as this remote. A Vite host does not load it.
-- [ ] The share scope provides `react`, `react/jsx-runtime` (`^19.0.0`) and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage` (`^1.0.0-alpha.10`) as singletons. The remote bundles none of them.
+- [ ] The host is built with `@bcbp-solutions-fzc-llc/webpack-preset` `pluginPlatform({ role: 'shell' })` at `1.0.0-alpha.11`, the same version as this remote. A Vite host does not load it.
+- [ ] The share scope provides `react`, `react/jsx-runtime` (`^19.0.0`) and the SDK subpaths `auth`, `config`, `http`, `i18n`, `logging`, `metrics`, `nav`, `problem`, `react`, `storage` (`^1.0.0-alpha.11`) as singletons. The remote bundles none of them.
 - [ ] `react-router-dom` is not expected in the share scope: the remote brings its own router.
 
 **Manifest and hosting**

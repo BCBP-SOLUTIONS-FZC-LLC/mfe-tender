@@ -79,6 +79,7 @@ Before a PR: add the changelog entries (already under `[Unreleased]`), run `inva
 | Swagger vs spec (item 21) | Blocks C7b admin interventions | Workflow |
 | Deep links into this remote, completing tasks from Tender screens, C16 on IAM (items 22, 23, 25) | Open | mfe-tender, mfe-dashboard, Tender Service, IAM |
 | Two routers, one URL (item 13) | `navigate` fixes outgoing links only | web-shell, mfe-tender |
+| Plan limit `tender_limit_reached`, the Tender count for billing, billing deep links (items 26–28, `commercial-tender-asks.md`) | Commercial spec v0.2; no Tender route or SDK UpgradePrompt yet | Tender Service, platform-reactcommon, web-shell, mfe-billing |
 | Sidebar User management target | Still `/dashboard/user-management` (dashboard app); mfe-admin serves `/admin/users` (app `admin`). Product call | product, mfe-tender |
 | D2 path | `<workspace>/workflows/<id>` under app `workflows` is assumed from `mfe-workflow-designer`'s routes | mfe-workflow-designer, mfe-tender |
 
@@ -88,3 +89,13 @@ Before a PR: add the changelog entries (already under `[Unreleased]`), run `inva
 3. The reference reads behind the start preview and the graph are not counted loads (documented in `docs/observability.md`).
 
 **Before the PRs:** commit in two PRs (step 0 needs the matching web-shell `v0.5.0` deploy; steps 1–8 follow). `docs/lld/implementation-prompt.md` and this handoff are untracked working files; decide whether to keep them.
+
+## Aligned with web-shell `v0.6.0` and its tests (2026-12-15)
+
+| Item | Change |
+|---|---|
+| Platform packages | `1.0.0-alpha.11` (web-shell's); typecheck, lint, arch-lint and `test:ci` pass (coverage 97.63 / 95.61 / 98.42 / 98.05) |
+| Tenders sub-menu ask | Met by web-shell: closed ([ask](web-shell-tenders-submenu-ask.md)) |
+| LLD item 16 (Workflow permissions) | Done in web-shell's map. Still open: `read:workflows` is not granted to `member` | 
+| Plan & Billing | web-shell now mounts `billing`; Commercial items 26–28 unchanged |
+| To watch | web-shell no longer sets `data-theme="dark"` (it is `light` in every theme, the palette is in `html[data-palette]`); this remote's dark styles should be checked against the shell's themes 2–5 |

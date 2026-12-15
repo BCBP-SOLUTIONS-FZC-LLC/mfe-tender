@@ -481,10 +481,10 @@ Releases go through GitHub Actions. Details and the Cosign verify commands are i
 
 **On push to `main` or `master`:**
 
-1. `validate-test` (coverage, the 95% gate, `npm run build`, the bundle budget), `validate-quality` (ESLint, arch-lint, metrics-check, typecheck, workflow hygiene, digest pin, production npm audit) and `validate-metrics` run in parallel with the image build. `browser` starts too.
+1. `validate-test` (coverage, the 95% gate, `npm run build`, the bundle budget), `validate-quality` (ESLint, arch-lint, metrics-check, typecheck, workflow hygiene, digest pin, production npm audit) `validate-metrics` and `validate-dependencies` (OWASP Dependency-Check, CVSS 7) run in parallel with the image build. `browser` starts too.
 2. Hadolint runs before the image build.
 3. Trivy (fails on a CRITICAL, HIGH or UNKNOWN CVE that has a fix; `.trivyignore` entries are skipped) and the smoke job (startup gate, then `npm run test-smoke` against the container) run after the image exists. A Trivy failure on Alpine packages is usually the pinned base lagging: the runtime stage's `apk upgrade` covers it; reproduce on `--platform linux/amd64` ([docs/runbook-image-scan.md](docs/runbook-image-scan.md), `/ci-triage`).
-4. After `validate-test`, `validate-quality`, `validate-metrics`, Trivy, smoke and `browser` pass, the image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` is pushed with the branch tag and `sha-<short>`, then Cosign-signed.
+4. After `validate-test`, `validate-quality`, `validate-metrics`, `validate-dependencies`, Trivy, smoke and `browser` pass, the image `ghcr.io/bcbp-solutions-fzc-llc/mfe-tender` is pushed with the branch tag and `sha-<short>`, then Cosign-signed.
 
 **On a `vX.Y.Z` or `vX.Y.Z-*` tag:** validate, require a matching `## [X.Y.Z]` changelog section, pack the dist tarball with source maps removed (the maps stay the workflow artifact `sourcemaps-<tag>`), push the image, scan at CRITICAL and HIGH, attach the SBOM and SLSA provenance, sign, and open the GitHub Release. The Git tag keeps the `v`. The image tags are `X.Y.Z`, `X.Y`, `X`, and `latest` for a stable release. A pre-release tag publishes `X.Y.Z-rc.N` only.
 

@@ -1,4 +1,4 @@
-import type { StageRun, VersionNode } from '../../domain/entities/stage-run'
+import type { RunEvent, StageRun, VersionNode } from '../../domain/entities/stage-run'
 import type {
   AccessGrant,
   ActivityItem,
@@ -486,6 +486,14 @@ function fixtureRun(
   }
 }
 
+/** An activity event for a fixture run. `actor` unset is the system. */
+function fixtureEvent(runId: string, n: number, eventType: string, occurredAt: string, over: Partial<RunEvent> = {}): RunEvent {
+  return { id: `ev-${runId}-${n}`, instanceId: runId, eventType, payload: {}, occurredAt, ...over }
+}
+
+const REVIEW_STEPS = [STEP('intake', 'Intake review', 'preparator'), STEP('legal', 'Legal Review', 'reviewer'), STEP('signoff', 'Sign-off', 'approver')]
+const ADMIN = { userId: 'u-fixture-admin', name: 'Tender Admin' }
+
 const QUALIFICATION_STEPS = [STEP('eligibility', 'Eligibility check', 'preparator'), STEP('completeness', 'Document completeness', 'reviewer'), STEP('conflict', 'Conflict check', 'approver')]
 const BID_STEPS = [STEP('risk', 'Risk review', 'reviewer'), STEP('decision', 'Decision record', 'approver')]
 const DRAFTING_STEPS = [STEP('legal', 'Legal Review', 'reviewer'), STEP('commercial', 'Commercial Review', 'reviewer'), STEP('technical', 'Technical Approval', 'approver'), STEP('executive', 'Executive Signoff', 'approver')]
@@ -530,6 +538,101 @@ export const MOCK_STAGES: StageWorkflow[] = [
     stageState: 'Not started',
     assignees: [],
     runs: [],
+  },
+  // Every other run state the screens draw, so the Stages tab and the run pages can be seen in each (2026-12-15).
+  {
+    id: 'st-6',
+    stageName: 'Legal clearance (paused by an admin)',
+    workflowBinding: 'Government Tender Review V5',
+    stageState: 'In progress',
+    assignees: ['Civil Lead'],
+    runs: [
+      fixtureRun('st-6', 'PAUSED', REVIEW_STEPS, ['intake'], ['Civil Lead'], {
+        events: [
+          fixtureEvent('run-st-6', 1, 'INSTANCE_STARTED', '2026-10-01T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-6', 2, 'INSTANCE_PAUSED', '2026-10-03T10:30:00Z', { actor: ADMIN, payload: { reason: 'Waiting for the client to confirm the scope' } }),
+        ],
+      }),
+    ],
+  },
+  {
+    id: 'st-7',
+    stageName: 'Pricing (parked by the system)',
+    workflowBinding: 'Government Tender Review V5',
+    stageState: 'In progress',
+    assignees: ['Commercial'],
+    runs: [
+      fixtureRun('st-7', 'PAUSED', REVIEW_STEPS, ['intake'], ['Commercial'], {
+        events: [
+          fixtureEvent('run-st-7', 1, 'INSTANCE_STARTED', '2026-10-01T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-7', 2, 'INSTANCE_PAUSED', '2026-10-02T08:00:00Z', { payload: { reason: 'No assignee for the Legal Review step' } }),
+        ],
+      }),
+    ],
+  },
+  {
+    id: 'st-8',
+    stageName: 'Technical (a branch failed)',
+    workflowBinding: 'Government Tender Review V5',
+    stageState: 'In progress',
+    assignees: ['HSE'],
+    runs: [
+      fixtureRun('st-8', 'DEGRADED', REVIEW_STEPS, ['intake'], ['HSE'], {
+        events: [
+          fixtureEvent('run-st-8', 1, 'INSTANCE_STARTED', '2026-10-01T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-8', 2, 'TASK_FAILED', '2026-10-04T11:00:00Z', { nodeKey: 'legal' }),
+          fixtureEvent('run-st-8', 3, 'INSTANCE_DEGRADED', '2026-10-04T11:00:01Z', { nodeKey: 'legal' }),
+        ],
+      }),
+    ],
+  },
+  {
+    id: 'st-9',
+    stageName: 'Compliance (failed)',
+    workflowBinding: 'Government Tender Review V5',
+    stageState: 'In progress',
+    assignees: ['Tender Admin'],
+    runs: [
+      fixtureRun('st-9', 'FAILED', REVIEW_STEPS, [], ['Tender Admin'], {
+        completedAt: '2026-10-05T12:00:00Z',
+        events: [
+          fixtureEvent('run-st-9', 1, 'INSTANCE_STARTED', '2026-10-01T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-9', 2, 'INSTANCE_FAILED', '2026-10-05T12:00:00Z'),
+        ],
+      }),
+    ],
+  },
+  {
+    id: 'st-10',
+    stageName: 'Final review (restarted)',
+    workflowBinding: 'Government Tender Review V5',
+    stageState: 'In progress',
+    assignees: ['Civil Lead', 'Commercial'],
+    runs: [
+      // The earlier run was terminated; the live one began after it, with an overdue task and a step nobody is assigned to.
+      fixtureRun('st-10', 'RUNNING', REVIEW_STEPS, ['intake'], ['Civil Lead'], {
+        id: 'run-st-10-b',
+        startedAt: '2026-11-10T09:00:00Z',
+        tasks: [
+          { id: 'task-st-10-0', nodeKey: 'intake', status: 'COMPLETED', assigneeMode: 'single', assigneeCount: 1, recordVersion: 1, completedAt: '2026-11-11T09:00:00Z', assignees: [{ userId: 'u-Civil Lead', name: 'Civil Lead' }] },
+          { id: 'task-st-10-1', nodeKey: 'legal', status: 'IN_PROGRESS', assigneeMode: 'all', assigneeCount: 2, recordVersion: 1, dueAt: '2026-11-20T17:00:00Z', assignees: [{ userId: 'u-Civil Lead', name: 'Civil Lead' }, { userId: 'u-Commercial', name: 'Commercial' }] },
+          { id: 'task-st-10-2', nodeKey: 'signoff', status: 'READY', assigneeMode: 'single', assigneeCount: 0, recordVersion: 1, assignees: [] },
+        ],
+        events: [
+          fixtureEvent('run-st-10-b', 1, 'INSTANCE_STARTED', '2026-11-10T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-10-b', 2, 'TASK_SLA_BREACHED', '2026-11-20T17:00:01Z', { nodeKey: 'legal' }),
+        ],
+      }),
+      fixtureRun('st-10', 'TERMINATED', REVIEW_STEPS, ['intake'], ['Civil Lead'], {
+        id: 'run-st-10-a',
+        startedAt: '2026-10-01T09:00:00Z',
+        completedAt: '2026-10-09T09:00:00Z',
+        events: [
+          fixtureEvent('run-st-10-a', 1, 'INSTANCE_STARTED', '2026-10-01T09:00:00Z', { actor: ADMIN }),
+          fixtureEvent('run-st-10-a', 2, 'INSTANCE_TERMINATED', '2026-10-09T09:00:00Z', { actor: ADMIN, payload: { reason: 'The scope changed' } }),
+        ],
+      }),
+    ],
   },
 ]
 

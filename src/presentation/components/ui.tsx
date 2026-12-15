@@ -78,9 +78,9 @@ export function MetricTile({
     tone === 'danger'
       ? 'text-red-600 dark:text-red-400'
       : tone === 'warning'
-        ? 'text-amber-700'
+        ? 'text-amber-700 dark:text-amber-400'
         : tone === 'success'
-          ? 'text-emerald-700'
+          ? 'text-emerald-700 dark:text-emerald-400'
           : 'text-aura-text'
   return (
     <div className={`${card} px-4 py-3`}>
@@ -613,7 +613,7 @@ export function deadlineRiskClass(iso: string) {
   const ms = calendarDate(iso).getTime() - Date.now()
   if (Number.isNaN(ms)) return 'text-aura-text'
   if (ms < 0) return 'text-red-600 dark:text-red-400'
-  if (ms < 7 * 86_400_000) return 'text-amber-700'
+  if (ms < 7 * 86_400_000) return 'text-amber-700 dark:text-amber-400'
   return 'text-aura-text'
 }
 
