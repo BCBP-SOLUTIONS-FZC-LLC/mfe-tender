@@ -173,7 +173,7 @@ describe('deadlines', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
     expect(deadlineRiskClass('bad')).toBe('text-aura-text')
     expect(deadlineRiskClass(at(-HOUR))).toBe('text-red-600 dark:text-red-400')
-    expect(deadlineRiskClass(at(2 * DAY))).toBe('text-amber-700')
+    expect(deadlineRiskClass(at(2 * DAY))).toBe('text-amber-700 dark:text-amber-400')
     expect(deadlineRiskClass(at(30 * DAY))).toBe('text-aura-text')
   })
 })

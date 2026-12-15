@@ -10,6 +10,10 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ## [Unreleased]
 
+### Fixed - 2026-12-15 - amber and green figures in the dark theme
+
+**The "warning" and "success" figures and the deadline colour inside seven days now have dark-theme colours (`dark:text-amber-400`, `dark:text-emerald-400`), as the red ones already did.** `.text-amber-700` failed axe's colour contrast in the dark theme whenever a deadline fell inside the week, so the dark-theme browser case failed in Chromium, Firefox and WebKit (it depends on today's date). `src/presentation/components/ui.tsx`.
+
 ### Changed (2026-12-04 — Start and the Stage override gated by their Workflow permissions)
 
 - **Start and the Change pickers need `start:workflows`; the Stage override needs `manage:workflow-runs`** (`StartWorkflowOnly`, `ManageRunsOnly` in `useTenderAccess.tsx`; a read-only tenant gets neither). A user holding only `update:tender` no longer sees them. web-shell's map grants `start:workflows` to `tender_admin` and above and `manage:workflow-runs` to `tenant_admin` and `tenant_owner`. Test: `start-preview.test.tsx` ("hides Change and Start from someone without start:workflows"); the shared test grant carries both. README, CONTRIBUTING, `.claude/CLAUDE.md` and `test/README.md` now describe these gates and the live access grants. *(Previously: both used `update:tender`.)*
