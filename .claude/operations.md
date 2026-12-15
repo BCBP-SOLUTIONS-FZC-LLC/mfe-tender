@@ -33,6 +33,7 @@ Port 5003 may already be taken on this machine by another process; preview on an
 |---|---|
 | `Validate / Test` | `npm ci`, `npm run test:coverage`, `coverage-gate.mjs` (95%, domain >95%), `npm run build`, `npm run budget` |
 | `Validate / Quality` | `npm run lint -- --max-warnings 0`, `npm run arch-lint`, `npm run metrics-check`, `npm run typecheck`, workflow hygiene (HTML entities, CRLF), digest-pinned `FROM`, `.dockerignore`, `npm audit` (production) |
+| `Validate / Dependencies` | OWASP Dependency-Check on `package-lock.json`, fails at CVSS 7 (needs `NVD_API_KEY`; suppressions in `config/dependency-check-suppressions.xml`) |
 | `Validate / Metrics` | gincommon's `metricslint check -strict` on the inventory (needs `PLATFORM_REPOS_TOKEN` or `CI_REPO_READ_TOKEN`) |
 | `Build image (cache)` | Hadolint, then a cached build |
 | `Trivy CVE scan` | CRITICAL / HIGH / UNKNOWN with a fix fail; SARIF and CycloneDX SBOM. Alpine findings: the runtime stage's `apk upgrade` covers the pinned base's lag; reproduce on `linux/amd64` (`/ci-triage`) |

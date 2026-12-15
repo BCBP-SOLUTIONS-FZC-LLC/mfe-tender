@@ -63,7 +63,7 @@ git push origin v$ARGUMENTS
 
 ## 6. Watch `release.yml`
 
-`gh run list --workflow release.yml --limit 1`, then follow the run to the end. Expected: `validate-test`, `validate-quality`, `validate-metrics` → `build` (`✔ tag verified`, `✔ changelog entry found`, the tarball) → `docker` (Trivy CRITICAL/HIGH, SBOM, provenance, Cosign sign and verify, then the semver tags) → `publish`. On failure use `/ci-triage <run URL>` and [`docs/runbook-release.md`](../../../docs/runbook-release.md). A workflow bug is fixed on `main` and ships as the next patch; never move a published tag.
+`gh run list --workflow release.yml --limit 1`, then follow the run to the end. Expected: `validate-test`, `validate-quality`, `validate-metrics`, `validate-dependencies` → `build` (`✔ tag verified`, `✔ changelog entry found`, the tarball) → `docker` (Trivy CRITICAL/HIGH, SBOM, provenance, Cosign sign and verify, then the semver tags) → `publish`. On failure use `/ci-triage <run URL>` and [`docs/runbook-release.md`](../../../docs/runbook-release.md). A workflow bug is fixed on `main` and ships as the next patch; never move a published tag.
 
 Then `gh release view v$ARGUMENTS`: `mfe-tender_v$ARGUMENTS_dist.tar.gz`, the manifest entry, checksums, the SBOM and provenance; a pre-release for a tag with `-`.
 

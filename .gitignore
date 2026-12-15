@@ -32,3 +32,6 @@ playwright-report/
 
 # Personal Claude Code overrides
 .claude/settings.local.json
+
+# OWASP Dependency-Check output (.github/scripts/dependency-check.sh)
+target/

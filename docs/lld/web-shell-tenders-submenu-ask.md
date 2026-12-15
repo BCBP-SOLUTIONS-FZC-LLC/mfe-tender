@@ -1,6 +1,6 @@
 # Ask for web-shell: "All tenders" and "Intake inbox" as submenus under Tenders
 
-From: mfe-tender. To: web-shell. Date: 2026-12-02. Status: **needed**. mfe-tender has already removed its own "All tenders / Intake inbox" switch, so until web-shell ships this the intake inbox is reachable only by URL (`/t/<slug>/tenders/intake`).
+From: mfe-tender. To: web-shell. Date: 2026-12-02. Status: **done in web-shell `v0.6.0` (checked 2026-12-15)**. mfe-tender has already removed its own "All tenders / Intake inbox" switch, so until web-shell ships this the intake inbox is reachable only by URL (`/t/<slug>/tenders/intake`).
 
 ## What we want
 
@@ -41,3 +41,14 @@ Removed the section switch from `src/app/layouts/TenderLayout.tsx`, its `nav.*` 
 
 - Whether "All tenders" should also be the Tenders link itself (clicking Tenders opens the list), as Admin's link opens its first section.
 - The permission: `read:tender` is what mfe-tender checks; web-shell's role map decides who has it.
+
+## Resolved (2026-12-15)
+
+web-shell `v0.6.0` draws it (`tendersLink` in `src/app/routes/App.tsx`; tests in `test/integration/app.test.tsx`). How it differs from the proposal above:
+
+- The Tenders link itself opens `/tenders` (the list), so the open question is answered: yes.
+- Both sub-items show for everyone who sees the Tenders section; there is no `read:tender` filter on them.
+- "All tenders" is current on `/tenders` and on every tender page, and not on `/tenders/intake` (it is "not Intake", not an exact match); "Intake inbox" is current on `/tenders/intake` and below it.
+- Labels `app.frame.tenders.all` / `app.frame.tenders.intake`, icons `tenders.all` / `tenders.intake`, as proposed.
+
+Nothing is left to do in this remote. Deploy with web-shell `v0.6.0` or later, or the intake inbox is reachable only by URL.
