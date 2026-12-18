@@ -89,6 +89,9 @@ function FilterSelect({
   )
 }
 
+// The search box and the saved-view select share one row: the shared field style without its `w-full`, so each sets its own width.
+const fieldInRow = input.replace('w-full ', '')
+
 export default function TenderListPage() {
   useRouteTemplate('/t/:slug/tenders')
   const t = useT(APP_ID)
@@ -179,10 +182,10 @@ export default function TenderListPage() {
               type="button"
               onClick={() => setFiltersDrawerOpen(true)}
               data-filters-trigger
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-aura-border bg-aura-surface px-3 py-2.5 text-sm font-medium text-aura-text hover:bg-aura-hover"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--shell-filter-color,#8b5cf6)] bg-aura-surface px-3 py-2.5 text-sm font-medium text-[color:var(--aura-secondary-ink)] hover:bg-aura-hover"
               aria-expanded={filtersDrawerOpen}
             >
-              <IconFilter className="h-4 w-4 text-aura-secondary" />
+              <IconFilter className="h-4 w-4 text-current" />
               {t('list.filters')}
               {activeFilterCount > 0 ? (
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-aura-secondary px-1 text-[0.65rem] font-bold text-white">
@@ -205,7 +208,7 @@ export default function TenderListPage() {
         </p>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <input
           type="search"
           value={localSearch}
@@ -214,7 +217,7 @@ export default function TenderListPage() {
             setPage(1)
           }}
           placeholder={t('list.searchPlaceholder')}
-          className={`${input} min-w-[16rem] flex-1`}
+          className={`${fieldInRow} min-w-0 flex-1`}
           aria-label={t('list.searchLabel')}
         />
         <select
@@ -223,7 +226,7 @@ export default function TenderListPage() {
             setSavedView(e.target.value)
             setPage(1)
           }}
-          className={`${input} w-auto`}
+          className={`${fieldInRow} w-full shrink-0 sm:w-56`}
           aria-label={t('list.savedView')}
         >
           {SAVED_VIEWS.map((view) => (

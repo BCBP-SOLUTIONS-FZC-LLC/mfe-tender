@@ -140,6 +140,57 @@ export function PrimaryButton({
   )
 }
 
+/** Add citation, Ask AI, Replace, Export: the shell's accent fill. */
+export function AccentButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-accent-bg,#3dac89)] bg-[var(--shell-accent-bg,#3dac89)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+      {children}
+    </button>
+  )
+}
+
+/** An edit or a request (Edit classification): the shell's info fill. */
+export function InfoButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-info-bg,#0caedd)] bg-[var(--shell-info-bg,#0caedd)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+      {children}
+    </button>
+  )
+}
+
+/** A destructive action (Reject): the shell's danger fill. */
+export function DangerButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="cursor-pointer rounded-lg border border-[var(--shell-danger-bg,#f03773)] bg-[var(--shell-danger-bg,#f03773)] px-3.5 py-2 text-sm font-medium text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+      {children}
+    </button>
+  )
+}
+
 export function SecondaryButton({
   children,
   onClick,

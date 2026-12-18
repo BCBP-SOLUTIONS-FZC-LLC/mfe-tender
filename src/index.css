@@ -1,28 +1,4 @@
+/* Tailwind's entry only: it writes the utility classes this app's markup uses. Everything else (tokens, base, components)
+   is in web-shell's src/shared/ui/index.css. */
 @import 'tailwindcss';
 @config '../tailwind.config.js';
-@plugin "daisyui" {
-  themes: all;
-}
-@import './shared/ui/theme/aura.css';
-@import './shared/ui/theme/daisyAuraBridge.css';
-
-@layer base {
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
-
-  html,
-  body {
-    margin: 0;
-    min-height: 100%;
-    background-color: var(--aura-canvas);
-    color: var(--aura-text);
-  }
-
-  #app {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-}

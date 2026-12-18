@@ -7,8 +7,9 @@ import {
   MessageBanner,
   PageHeader,
   PrimaryButton,
+  DangerButton,
+  InfoButton,
   ProgressBar,
-  SecondaryButton,
   Select,
   TextArea,
   formatWhen,
@@ -184,7 +185,7 @@ export default function IntakeInboxPage() {
         </div>
 
         {selected ? (
-          <div className={`${card} space-y-4 p-4 shadow-sm`}>
+          <div className={`${card} space-y-4 p-4 shadow-dash`}>
             <div>
               <h2 className="m-0 text-base font-semibold text-aura-text">{selected.packageLabel}</h2>
               <p className="mt-1 text-sm text-aura-muted">
@@ -269,11 +270,11 @@ export default function IntakeInboxPage() {
 
             <UpdateOnly>
               <div className="flex flex-wrap gap-2">
-                <SecondaryButton onClick={() => setEditing((v) => !v)}>
+                <InfoButton onClick={() => setEditing((v) => !v)}>
                   {editing ? t('intake.doneEditing') : t('intake.editClassification')}
-                </SecondaryButton>
+                </InfoButton>
                 <PrimaryButton onClick={accept}>{t('intake.accept')}</PrimaryButton>
-                <SecondaryButton onClick={reject}>{t('intake.reject')}</SecondaryButton>
+                <DangerButton onClick={reject}>{t('intake.reject')}</DangerButton>
               </div>
 
               <Field label={t('intake.rejectReasonLabel')}>

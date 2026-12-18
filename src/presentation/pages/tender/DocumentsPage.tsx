@@ -9,6 +9,7 @@ import {
   Panel,
   PrimaryButton,
   ProgressBar,
+  AccentButton,
   SecondaryButton,
 } from '../../components/ui'
 import { listDocuments, planDocumentReplacement, planDocumentUpload } from '../../../application/use-cases/tender'
@@ -230,7 +231,7 @@ export default function DocumentsPage() {
                   <td className="px-2 py-3">
                     {doc.parseStatus === 'Quarantined' ? (
                       <UpdateOnly>
-                        <SecondaryButton
+                        <AccentButton
                           disabled={hashing}
                           onClick={() => {
                             replacing.current = doc.id
@@ -238,7 +239,7 @@ export default function DocumentsPage() {
                           }}
                         >
                           {t('documents.replace')}
-                        </SecondaryButton>
+                        </AccentButton>
                       </UpdateOnly>
                     ) : doc.translationAvailable ? (
                       <SecondaryButton onClick={() => setMessage(t('documents.translationOpened', { name: doc.name }))}>
