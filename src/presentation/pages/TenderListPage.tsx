@@ -182,7 +182,7 @@ export default function TenderListPage() {
               type="button"
               onClick={() => setFiltersDrawerOpen(true)}
               data-filters-trigger
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--shell-filter-color,#8b5cf6)] bg-aura-surface px-3 py-2.5 text-sm font-medium text-[var(--shell-filter-color,#8b5cf6)] hover:bg-aura-hover"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--shell-filter-color,#8b5cf6)] bg-aura-surface px-3 py-2.5 text-sm font-medium text-[color:var(--aura-secondary-ink)] hover:bg-aura-hover"
               aria-expanded={filtersDrawerOpen}
             >
               <IconFilter className="h-4 w-4 text-current" />

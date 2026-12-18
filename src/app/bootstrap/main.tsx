@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 // names as web-shell (bootstrap.tsx), so the remote looks the same inside the shell, where the
 // shell's document provides them and the remote ships none.
 import '@fontsource-variable/inter'
+// No shell here, so no master CSS: the Aura tokens the shell would supply.
+import './standalone-tokens.css'
 import { MFEErrorBoundary } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import App from '../../App'
 import { APP_ID } from '../../shared/constants/app'

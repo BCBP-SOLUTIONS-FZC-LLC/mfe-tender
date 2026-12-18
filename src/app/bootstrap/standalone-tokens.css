@@ -1,0 +1,93 @@
+/* Standalone page only (imported by app/bootstrap/main.tsx, never by the remote): with no shell there is no master CSS,
+   so these are the Aura tokens it would supply, copied from web-shell's src/shared/ui/index.css (the :root and dark blocks)
+   and the page base. Inside web-shell this file is not loaded. test/unit/theme checks the names stay in step. */
+
+:root,
+html[data-theme='light'] {
+  --aura-canvas: #fef9fb;
+  /* The page behind the cards: the shell sets --aura-canvas to this inside the main section, so a remote that
+     carries its own copy of these tokens draws the same colour. */
+  --shell-canvas: #fef9fb;
+  --aura-surface: #ffffff;
+  --aura-surface-elevated: #faf9fc;
+  --aura-border: #e6e1ef;
+  --aura-text: #090a0f;
+  --aura-text-muted: #5c5670;
+  --aura-primary: #d92672;
+  --aura-primary-soft: #fce7f0;
+  --aura-secondary: #8a3ffc;
+  --aura-secondary-soft: #f0ebff;
+  --aura-tertiary: #00c8d4;
+  --aura-tertiary-soft: #e6fdff;
+  --aura-accent-coral: #e85d4c;
+  --aura-accent-coral-soft: #ffeeeb;
+  --aura-accent-amber: #c9870a;
+  --aura-accent-amber-soft: #fef5e4;
+  --aura-hover: #ece8f4;
+  --aura-input: #eeebf3;
+  --aura-shadow: rgba(9, 10, 15, 0.06);
+  /* Placeholder text in the fields: the product reference's grey (#858D9C), lightened on the dark surfaces. */
+  --aura-placeholder: #858d9c;
+  /* Text in the brand colours, WCAG 2.1 AA (4.5:1) on the surfaces and on the soft tints. The brand
+     fills (--aura-primary, --aura-secondary) stay for backgrounds with white text and for icons. */
+  --aura-primary-ink: #b81d5f;
+  --aura-secondary-ink: #7329e0;
+  --aura-primary-on-soft: #b81d5f;
+  --aura-secondary-on-soft: #7329e0;
+  /* Message text (errors, warnings, saved notices) at AA on the canvas and the surface. */
+  --aura-danger-ink: #b91c1c;
+  --aura-error-ink: #b3261e;
+  --aura-warning-ink: #8a5300;
+  --aura-success-ink: #1b6e3b;
+}
+
+html[data-theme='dark'] {
+  --aura-canvas: #241858;
+  --shell-canvas: #241858;
+  --aura-surface: #2c1f6a;
+  --aura-surface-elevated: #322474;
+  --aura-border: #5a4a8a;
+  --aura-text: #f5f3ff;
+  --aura-text-muted: #b8b0d4;
+  --aura-primary: #d92672;
+  --aura-primary-soft: rgba(217, 38, 114, 0.14);
+  --aura-secondary: #8a3ffc;
+  --aura-secondary-soft: rgba(138, 63, 252, 0.14);
+  --aura-tertiary: #00f0ff;
+  --aura-tertiary-soft: rgba(0, 240, 255, 0.1);
+  --aura-accent-coral: #ff7a6b;
+  --aura-accent-coral-soft: rgba(232, 93, 76, 0.16);
+  --aura-accent-amber: #f5b942;
+  --aura-accent-amber-soft: rgba(201, 135, 10, 0.18);
+  --aura-hover: #382a7e;
+  --aura-input: #2f226e;
+  --aura-shadow: rgba(15, 8, 40, 0.45);
+  --aura-placeholder: #9b92c0;
+  /* On the dark surfaces the brand text is lightened; on the brighter soft tints only near-white
+     text reaches 4.5:1. */
+  --aura-primary-ink: #ffb3d1;
+  --aura-secondary-ink: #d0baff;
+  --aura-primary-on-soft: #f5f3ff;
+  --aura-secondary-on-soft: #f5f3ff;
+  --aura-danger-ink: #fca5a5;
+  --aura-error-ink: #ffb4a9;
+  --aura-warning-ink: #ffcf70;
+  --aura-success-ink: #8fe0ac;
+}
+
+html {
+  font-size: 14px;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background-color: var(--aura-canvas);
+  color: var(--aura-text);
+}
+
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
