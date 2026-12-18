@@ -10,10 +10,13 @@ A pull request that changes the remote, its dependencies, or the image adds an e
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ### Fixed (2026-12-18 — standalone page has the Aura tokens again)
 
 **The standalone page loads a token file of its own, so axe contrast passes again.** `e8b81b2` removed the local `aura.css`, leaving every `--aura-*` variable undefined wherever web-shell's master CSS is not loaded; the Browser tests job (run 50231454709) failed the list and dark-theme contrast cases in all three engines. `src/app/bootstrap/standalone-tokens.css` carries the shell's light and dark token blocks and the page base, imported only by `main.tsx` (never by the remote, so nothing changes inside web-shell). `test/unit/theme/standalone-tokens.test.ts` checks every `--aura-*` name the source uses is defined. The Filters button's text now uses `--aura-secondary-ink` (its border keeps `--shell-filter-color`): `#8b5cf6` was 4.23:1 on white and 3.28:1 in dark, under AA. *(Previously: the standalone page had no tokens, and the Filters text was `#8b5cf6`.)*
 
+=======
+>>>>>>> origin/main
 ### Fixed - 2026-12-15 - amber and green figures in the dark theme
 
 **The "warning" and "success" figures and the deadline colour inside seven days now have dark-theme colours (`dark:text-amber-400`, `dark:text-emerald-400`), as the red ones already did.** `.text-amber-700` failed axe's colour contrast in the dark theme whenever a deadline fell inside the week, so the dark-theme browser case failed in Chromium, Firefox and WebKit (it depends on today's date). `src/presentation/components/ui.tsx`.
