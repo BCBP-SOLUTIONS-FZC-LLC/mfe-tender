@@ -5,7 +5,6 @@
 import { useEffect, useRef } from 'react'
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer'
 import 'bpmn-js/dist/assets/diagram-js.css'
-import './RunProgressGraph.css'
 
 export type GraphStep = { elementId: string; state: string; label: string; clickable: boolean }
 
