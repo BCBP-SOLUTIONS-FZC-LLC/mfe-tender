@@ -50,7 +50,8 @@ Through the SDK only (`getServiceMeter`, `getLogger`); export is the shell's (`/
 
 | Metric | Labels (closed sets in `domain/events/tender-events.ts`) |
 |---|---|
-| `tender_management_tenders_actions_total` | `action` ∈ `TENDER_ACTIONS` (18), `outcome` ∈ `success`, `failure` |
+| `tender_management_tenders_llm_calls_total`, `…_llm_call_duration_seconds` (histogram, `request_duration` buckets) | `operation` ∈ `LLM_OPERATIONS` (6), `outcome` ∈ `success`, `error` |
+| `tender_management_tenders_actions_total` | `action` ∈ `TENDER_ACTIONS` (23), `outcome` ∈ `success`, `failure` |
 | `tender_management_tenders_step_up_required_total` | `action` ∈ `bid_decision`, `access_restrict`, `access_grant`, `access_revoke` |
 | `tender_management_tenders_loads_total`, `…_load_duration_seconds` (histogram, `request_duration` buckets) | `resource` ∈ `tender_list`, `tender_detail`, `intake`, `workspace_register`, `stage_runs`, `stage_activity`; `outcome` ∈ `success`, `error` |
 

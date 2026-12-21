@@ -66,6 +66,22 @@ export function useEditableList<T>(key: string, load: () => readonly T[]): [T[],
   return [rows ?? [], setSafe]
 }
 
+/** An R&G read the page makes itself (R-7, P-1/P-3): the SDK's useApi, counted under `resource` like every other load. */
+export function useLlmRead<T>(resource: Extract<LoadResource, 'llm_preflight' | 'llm_grants'>, load: (signal: AbortSignal) => Promise<T>, deps: unknown[]) {
+  const { loadStarted } = useTenderTelemetry()
+  return useApi(async (_api, signal) => {
+    const finished = loadStarted(resource)
+    try {
+      const value = await load(signal)
+      finished('success')
+      return value
+    } catch (thrown) {
+      finished('error')
+      throw thrown
+    }
+  }, deps)
+}
+
 /** A read-only fixture. Undefined until the load settles. */
 export function useReadFixture<T>(load: () => T): T | undefined {
   return useFixture('workspace_register', load, []).data

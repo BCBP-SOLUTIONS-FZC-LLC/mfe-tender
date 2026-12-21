@@ -10,6 +10,7 @@ import {
   useTenderDetail,
   useTenderList,
 } from '../../../src/presentation/features/tender/useTenderData'
+import { fixtureLlm } from '../../../src/infrastructure/api/fixture-llm'
 import { TenderServicesProvider, useTenderRepository } from '../../../src/presentation/features/tender/services'
 import { startPlatform } from '../../fixtures/platform'
 import { serviceUnavailable } from '../../fixtures/problem'
@@ -19,7 +20,7 @@ function wrapperFor(repository: TenderRepository, { strict = false, telemetry = 
   return function Wrapper({ children }: { children: ReactNode }) {
     const tree = (
       <MemoryRouter>
-        <TenderServicesProvider services={{ repository, telemetry }}>{children}</TenderServicesProvider>
+        <TenderServicesProvider services={{ repository, telemetry, llm: fixtureLlm }}>{children}</TenderServicesProvider>
       </MemoryRouter>
     )
     return strict ? <StrictMode>{tree}</StrictMode> : tree

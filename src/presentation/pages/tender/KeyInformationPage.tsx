@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import {
   Badge,
@@ -11,13 +12,25 @@ import {
   Select,
   TextInput,
 } from '../../components/ui'
-import { listKtiFields, planKtiNotApplicable, planKtiOutcome, planKtiReextract, planKtiValue } from '../../../application/use-cases/tender'
+import {
+  describeMarkers,
+  listKtiFields,
+  planKtiAcceptSuggestion,
+  planKtiNotApplicable,
+  planKtiOutcome,
+  planKtiReextract,
+  planKtiSuggestions,
+  planKtiValue,
+} from '../../../application/use-cases/tender'
+import type { DegradationMarker } from '../../../domain/entities/llm'
 import type { KtiField, KtiGroup, KtiOutcome } from '../../../domain/entities/tender'
-import { UpdateOnly } from '../../features/tender/useTenderAccess'
+import { QualityNotice, SourceList, TierBadge } from '../../components/llm'
+import { llmFailure } from '../../features/tender/llm-errors'
+import { UpdateOnly, useAiDrafting } from '../../features/tender/useTenderAccess'
 import { useEditableList } from '../../features/tender/useTenderData'
-import { useActorName } from '../../../shared/hooks/useActor'
+import { newIdempotencyKey, useActorName } from '../../../shared/hooks/useActor'
 import { APP_ID } from '../../../shared/constants/app'
-import { useTenderRepository } from '../../features/tender/services'
+import { useLlm, useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
 const GROUPS: KtiGroup[] = [
   'Submission mechanics',
@@ -30,6 +43,9 @@ const GROUPS: KtiGroup[] = [
 
 export default function KeyInformationPage() {
   const tenderRepository = useTenderRepository()
+  const llm = useLlm()
+  const { recordAction } = useTenderTelemetry()
+  const { tenderId } = useParams()
   useRouteTemplate('/t/:slug/tenders/:tenderId/key-information')
   const t = useT(APP_ID)
   const [fields, setFields] = useEditableList('key-information', () => listKtiFields(tenderRepository))
@@ -37,6 +53,51 @@ export default function KeyInformationPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const actor = useActorName()
+  const ai = useAiDrafting()
+  const [extracting, setExtracting] = useState(false)
+  const [markers, setMarkers] = useState<DegradationMarker[]>([])
+  // One Idempotency-Key per intent: a retry after a failure reuses it, a new click after success starts a new one.
+  const intent = useRef<string | null>(null)
+  // R-4 can take up to 100 s: Cancel, or leaving the page, aborts the request. The key is kept, so asking again resumes it.
+  const running = useRef<AbortController | null>(null)
+  useEffect(() => () => running.current?.abort(), [])
+
+  /** Stops waiting now, whether or not the request ends at once; an answer that comes later is ignored. */
+  function cancelReExtract() {
+    running.current?.abort()
+    running.current = null
+    setExtracting(false)
+    setMessage(t('keyInfo.reextractCancelled'))
+  }
+
+  /** R-4: new values arrive as suggestions beside the current ones; nothing is accepted for the person. */
+  async function reExtract() {
+    if (extracting || !tenderId) return
+    intent.current ??= newIdempotencyKey()
+    const controller = new AbortController()
+    running.current = controller
+    setExtracting(true)
+    setMarkers([])
+    try {
+      const result = await llm.reExtract({ tenderId, schemaRef: 'key-tender-information', idempotencyKey: intent.current }, controller.signal)
+      if (controller.signal.aborted) return
+      intent.current = null
+      setFields((prev) => planKtiSuggestions(prev, result))
+      setMarkers(result.reduced ? result.markers : [])
+      recordAction('kti_reextract', 'success')
+      setMessage(t('keyInfo.suggestionsReady'))
+    } catch (error) {
+      if (controller.signal.aborted) return
+
+      recordAction('kti_reextract', 'failure')
+      setMessage(llmFailure(error, t).text)
+    } finally {
+      if (running.current === controller) {
+        running.current = null
+        setExtracting(false)
+      }
+    }
+  }
 
   const visible = useMemo(
     () => (groupFilter === 'all' ? fields : fields.filter((f) => f.group === groupFilter)),
@@ -65,6 +126,14 @@ export default function KeyInformationPage() {
         title={t('keyInfo.title')}
         subtitle={t('keyInfo.subtitle', { count: fields.length })}
         actions={
+          <div className="flex flex-wrap items-end gap-3">
+            {/* update:tender and use:ai-drafting (useAiDrafting); a read-only workspace shows it disabled, with the reason. */}
+            {ai.allowed ? (
+              <SecondaryButton disabled={extracting || ai.readOnly} title={ai.readOnly ? t('llm.readOnly') : undefined} onClick={() => void reExtract()}>
+                {extracting ? t('keyInfo.reextracting') : t('keyInfo.reextractAll')}
+              </SecondaryButton>
+            ) : null}
+            {ai.allowed && extracting ? <SecondaryButton onClick={cancelReExtract}>{t('keyInfo.reextractCancel')}</SecondaryButton> : null}
           <Field label={t('keyInfo.group')}>
             <Select value={groupFilter} onChange={(v) => setGroupFilter(v as 'all' | KtiGroup)}>
               <option value="all">{t('keyInfo.allGroups')}</option>
@@ -75,10 +144,12 @@ export default function KeyInformationPage() {
               ))}
             </Select>
           </Field>
+          </div>
         }
       />
 
       {message ? <MessageBanner tone="info">{message}</MessageBanner> : null}
+      {markers.length ? <QualityNotice {...describeMarkers(markers)} /> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricTile label={t('keyInfo.metricFound')} value={found} tone="success" />
@@ -95,13 +166,8 @@ export default function KeyInformationPage() {
                 {list.map((field) => (
                   <div
                     key={field.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedId(field.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') setSelectedId(field.id)
-                    }}
-                    className={`w-full cursor-pointer rounded-lg border p-3 text-start transition-colors ${
+                    data-field={field.id}
+                    className={`w-full rounded-lg border p-3 text-start transition-colors ${
                       selectedId === field.id
                         ? 'border-aura-primary bg-aura-primary-soft/30'
                         : 'border-aura-border hover:bg-aura-hover'
@@ -109,7 +175,15 @@ export default function KeyInformationPage() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="m-0 text-sm font-semibold">{field.label}</p>
+                        {/* A card holds buttons of its own (Edit, Accept, …), so it is not itself a button: the label selects it. */}
+                        <button
+                          type="button"
+                          aria-pressed={selectedId === field.id}
+                          onClick={() => setSelectedId(field.id)}
+                          className="m-0 cursor-pointer border-0 bg-transparent p-0 text-start text-sm font-semibold text-aura-text"
+                        >
+                          {field.label}
+                        </button>
                         <p className="mt-1 text-sm text-aura-text">
                           {t('keyInfo.valuePrefix')} <strong>{field.value || '—'}</strong>
                         </p>
@@ -125,7 +199,32 @@ export default function KeyInformationPage() {
                       >
                         {field.outcome === 'Found' ? t('keyInfo.foundBadge') : field.outcome}
                       </Badge>
+                      {field.outcome === 'Found' && field.evidenceTier ? <TierBadge tier={field.evidenceTier} /> : null}
                     </div>
+                    {extracting ? <p className="mt-1 text-xs text-aura-muted">{t('keyInfo.reextracting')}</p> : null}
+                    {field.suggestion ? (
+                      <div className="mt-2 rounded-lg border border-aura-border bg-aura-canvas p-2 text-sm">
+                        <p className="m-0">
+                          {t('keyInfo.suggested')} <strong>{field.suggestion.value}</strong> <TierBadge tier={field.suggestion.evidenceTier} />
+                        </p>
+                        <UpdateOnly>
+                          <div className="mt-2 flex gap-2">
+                            <SecondaryButton
+                              onClick={() => {
+                                const patch = planKtiAcceptSuggestion(field, actor)
+                                if (!patch) return
+                                updateField(field.id, patch)
+                                recordAction('kti_accept_suggestion', 'success')
+                                setMessage(t('keyInfo.suggestionAccepted', { label: field.label }))
+                              }}
+                            >
+                              {t('keyInfo.acceptSuggestion')}
+                            </SecondaryButton>
+                            <SecondaryButton onClick={() => updateField(field.id, { suggestion: undefined })}>{t('keyInfo.dismissSuggestion')}</SecondaryButton>
+                          </div>
+                        </UpdateOnly>
+                      </div>
+                    ) : null}
                     <p className="mt-2 text-xs text-aura-muted">
                       {t('keyInfo.sourcePrefix')}{' '}
                       {field.sourceDocument
@@ -229,6 +328,11 @@ export default function KeyInformationPage() {
                     : t('keyInfo.noSource')}
                 </p>
               </div>
+              {selected.sourceDocument ? (
+                <SourceList
+                  sources={[{ document: selected.sourceDocument, version: selected.sourceVersion, page: selected.sourcePage, clause: selected.sourceClause, excerpt: selected.excerpt }]}
+                />
+              ) : null}
               <div className="rounded-lg border border-aura-border p-3 text-xs">
                 <p className="m-0 font-semibold">{t('keyInfo.auditTrail')}</p>
                 <p className="mt-2 m-0 text-aura-muted">

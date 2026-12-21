@@ -12,6 +12,8 @@ export type StageState = 'Not started' | 'In progress' | 'Paused' | 'Complete' |
 
 export type RestrictionLevel = 'Open' | 'Restricted'
 
+import type { EligibilityState, EvidenceTier, GapReport, GenerationState } from './llm'
+
 export type EvidenceStatus = 'Verified' | 'AI Extracted' | 'Missing' | 'Pending'
 
 export type TenderListItem = {
@@ -62,6 +64,14 @@ export type KtiField = {
   correctedBy?: string
   /** Set when someone asks for the field to be extracted again. */
   reextractQueued?: boolean
+  /** The version of `sourceDocument` the value was read from. */
+  sourceVersion?: string
+  /** The passage the value was read from. */
+  excerpt?: string
+  /** The evidence tier of the extraction the value came from (per extraction, not per field: LLM-FE-Q10). Absent when not found. */
+  evidenceTier?: EvidenceTier
+  /** A value a new extraction proposed. It is never accepted for the person: they accept or dismiss it. */
+  suggestion?: { value: string; evidenceTier: EvidenceTier }
   translated: boolean
   sourceLanguage?: string
 }
@@ -73,6 +83,21 @@ export type KtiGroup =
   | 'Legal / jurisdictional'
   | 'Delivery obligations'
   | 'Correspondence'
+
+/** Ingestion's state of one document version, as Tender relays it (VersionStatus I-2, QuarantineItem I-5). */
+export type IngestionState = 'received' | 'parsing' | 'indexed' | 'superseded' | 'quarantined' | 'purged'
+
+export type DocumentIngestion = {
+  state: IngestionState
+  /** Set while `received` or `parsing`: a dependency is down. Never a failure. */
+  holdReason?: string
+  /** ISO timestamp the hold began. */
+  heldSince?: string
+  /** Pages of an indexed version that could not be read. */
+  pagesNeedsReview?: number
+  /** Present when `state` is `quarantined`: Ingestion's closed `reason` and `cause` codes. */
+  quarantine?: { reason: string; cause?: string; stageFailed?: string }
+}
 
 export type TenderDocument = {
   id: string
@@ -86,6 +111,8 @@ export type TenderDocument = {
   sha256?: string
   addendumImpact?: string
   impacts?: string[]
+  /** Absent until Tender relays Ingestion's fields (LLM-FE-Q17); the page then shows `parseStatus` alone. */
+  ingestion?: DocumentIngestion
 }
 
 export type RiskItem = {
@@ -120,11 +147,28 @@ export type DeliverableItem = {
   sectionComplete: number
   sectionCount: number
   progress: number
-  evidenceQuality: number
   comments: number
   owedCorrections: number
   dependencies: string[]
-  canGenerate: boolean
+  /** How far the AI may go for this Deliverable, from Tender's read (LLM-FE-Q6). */
+  eligibility: EligibilityState
+  /** R&G's capability name for this Deliverable, from Tender's Domain Profile. */
+  capability: string
+  sections: DeliverableSection[]
+  /** A generation run already writing this Deliverable. */
+  /** The run Start began. `startedAt` (ms since the epoch) lets a run Drafting never reported back end by age. */
+  liveRun?: { generationId: string; startedAt?: number }
+}
+
+/** The generation state and the review state are two chips and are never merged (LLM spec §2.9). */
+export type DeliverableSection = {
+  ref: string
+  /** The section type R-7 checks. */
+  type: string
+  title: string
+  tier: EvidenceTier
+  generationState?: GenerationState
+  reviewState: 'Draft' | 'In review' | 'Returned' | 'Approved' | 'Abandoned'
 }
 
 export type GapResolution =
@@ -150,6 +194,9 @@ export type GapItem = {
   resolutionOutcome?: GapResolution
   resolutionNote?: string
   evidenceHistory?: string[]
+  /** Set when the AI found the gap: Tender records R-7's report or `GenerationGapReported`. */
+  foundBy?: 'ai_precheck' | 'ai_generation'
+  gapReport?: GapReport
 }
 
 export type ClarificationItem = {
@@ -239,6 +286,8 @@ export type TenderDetail = TenderListItem & {
   evidenceFreshness: string
   workflowProgress: number
   advisoryOutcome?: 'BID' | 'NO-BID' | 'REJECT'
+  /** The evidence tier of the extraction behind the recommendation; absent is "Not graded". */
+  advisoryEvidenceTier?: EvidenceTier
   advisoryConfidence?: number
   accessLevel?: 'View' | 'Edit' | 'Approve' | 'Admin'
   permissionDenied?: boolean

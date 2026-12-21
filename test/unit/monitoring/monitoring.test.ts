@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import {
   ACTION_OUTCOMES,
+  LLM_OPERATIONS,
   LOAD_OUTCOMES,
   LOAD_RESOURCES,
   METRICS,
@@ -31,6 +32,8 @@ const VOCAB: Record<keyof typeof METRICS, Record<string, readonly string[]>> = {
   stepUpRequired: { action: STEP_UP_ACTIONS },
   loads: { resource: LOAD_RESOURCES, outcome: LOAD_OUTCOMES },
   loadDuration: { resource: LOAD_RESOURCES, outcome: LOAD_OUTCOMES },
+  llmCalls: { operation: LLM_OPERATIONS, outcome: LOAD_OUTCOMES },
+  llmCallDuration: { operation: LLM_OPERATIONS, outcome: LOAD_OUTCOMES },
 }
 type Contract = { name: string; labels: readonly string[]; vocab: Record<string, readonly string[]> }
 const byName = new Map<string, Contract>(Object.entries(METRICS).map(([key, m]) => [m.name, { ...m, vocab: VOCAB[key as keyof typeof METRICS] }]))

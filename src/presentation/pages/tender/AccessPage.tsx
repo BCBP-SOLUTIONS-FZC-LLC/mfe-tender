@@ -10,6 +10,7 @@ import { APP_ID } from '../../../shared/constants/app'
 import type { TenderDetail } from '../../../domain/entities/tender'
 import type { StepUpAction } from '../../../domain/events/tender-events'
 import { useTenderAccessPort, useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
+import AiAccessDiagnosis from './AiAccessDiagnosis'
 import FixtureGrantsPanels from './FixtureGrantsPanels'
 import LiveGrantsPanels from './LiveGrantsPanels'
 
@@ -116,6 +117,8 @@ export default function AccessPage() {
       ) : null}
 
       {access?.live ? <LiveGrantsPanels tenderId={tender.id} freshLogin={freshLogin} notify={setMessage} /> : <FixtureGrantsPanels tenderId={tender.id} freshLogin={freshLogin} notify={setMessage} />}
+
+      {restricted ? <AiAccessDiagnosis tenderId={tender.id} /> : null}
     </div>
   )
 }

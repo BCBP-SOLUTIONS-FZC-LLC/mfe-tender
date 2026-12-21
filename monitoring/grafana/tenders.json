@@ -395,6 +395,118 @@
           }
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "AI features: calls to LLM Retrieval & Generation",
+      "id": 11,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 31
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "R&G call error ratio by operation",
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "System or transport faults (5xx, timeout, network) of finished R&G calls per operation. A refusal (403, 409, 422, 429) is an answer and counts as success.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operation) (rate(tender_management_tenders_llm_calls_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"error\"}[$__rate_interval])) / sum by (operation) (rate(tender_management_tenders_llm_calls_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "{{operation}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "R&G calls per minute by operation and outcome",
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Finished calls to R&G.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operation, outcome) (rate(tender_management_tenders_llm_calls_total{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{operation}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "R&G call time p95 by operation (successful calls)",
+      "id": 14,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "95th percentile of tender_management_tenders_llm_call_duration_seconds for successful calls. Re-extract waits up to 100 s.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(tender_management_tenders_llm_call_duration_seconds_bucket{domain=\"tender_management\",service=\"tenders\",environment=~\"$environment\",outcome=\"success\"}[$__rate_interval])))",
+          "legendFormat": "{{operation}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          }
+        }
+      ]
     }
   ]
 }

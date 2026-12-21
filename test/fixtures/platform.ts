@@ -14,13 +14,15 @@ export const TENDER_ADMIN: readonly Grant[] = [
   'delete:tender',
   'start:workflows',
   'manage:workflow-runs',
+  'use:ai-drafting',
+  'read:collection-grants',
 ]
 /** May view tenders, with no writes. */
 export const VIEWER: readonly Grant[] = ['read:tender']
 
 /** A fresh SDK runtime (as createTestPlatform) with this remote's messages registered again. */
 export function startPlatform(o: Parameters<typeof createTestPlatform>[0] = {}) {
-  const platform = createTestPlatform({ permissions: TENDER_ADMIN, ...o })
+  const platform = createTestPlatform({ permissions: TENDER_ADMIN, ...o, flags: { 'tenders.ai-preview': true, ...o.flags } })
   registerMessages()
   return platform
 }

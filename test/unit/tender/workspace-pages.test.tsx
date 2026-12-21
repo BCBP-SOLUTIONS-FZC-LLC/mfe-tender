@@ -123,15 +123,16 @@ describe('KeyInformationPage', () => {
     sourceLanguage: undefined,
   }
 
-  it('selects a field from the keyboard and shows what is missing', async () => {
+  it('selects a field with its label button (a card holds buttons of its own, so it is not one) and shows what is missing', async () => {
     renderPage(<KeyInformationPage />, { repository: fakeRepository({ ktiFields: () => [sourced, bare] }) })
-    const card = (await screen.findByText('Bare field')).closest('[role="button"]') as HTMLElement
+    const card = (await screen.findByText('Bare field')).closest('[data-field]') as HTMLElement
     expect(within(card).getByText(/Translated from source language/)).toBeInTheDocument()
-    fireEvent.keyDown(card, { key: 'Tab' })
-    fireEvent.keyDown(card, { key: 'Enter' })
+    const bareLabel = within(card).getByRole('button', { name: 'Bare field' })
+    expect(bareLabel).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(bareLabel)
+    expect(bareLabel).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('No source linked')).toBeInTheDocument()
-    const sourcedCard = screen.getByText('Sourced field').closest('[role="button"]') as HTMLElement
-    fireEvent.keyDown(sourcedCard, { key: ' ' })
+    fireEvent.click(screen.getByRole('button', { name: 'Sourced field' }))
     expect(screen.queryByText('No source linked')).not.toBeInTheDocument()
   })
 

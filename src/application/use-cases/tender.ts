@@ -1,4 +1,8 @@
 export type { ActivityKind, StepState } from '../queries/stage-runs'
+export { canGenerateWhole, describeMarkers, isRunLive, parseTier, rollUpTier } from '../../domain/rules/evidence-rules'
+export type { MarkerNotice } from '../../domain/rules/evidence-rules'
+export { describeIngestion } from '../../domain/rules/ingestion-rules'
+export type { IngestionAction, IngestionNotice, IngestionView } from '../../domain/rules/ingestion-rules'
 export { activityKind, eventConcerns, failedBranches, instanceStatusLabel, openTaskOn, pauseReason, planStartOverrides, runForStage, stageProgress, stepStates } from '../queries/stage-runs'
 export {
   assignWorkflow,
@@ -10,13 +14,18 @@ export {
   planClarificationResponse,
   planDecision,
   planDocumentReplacement,
+  planDocumentRetry,
+  planDocumentRole,
   planDocumentUpload,
   planGrantExpiry,
   planDeliverableAbandon,
   planGapResolution,
   planIntakeAcceptance,
   planIntakeRejection,
+  planGeneration,
+  planKtiAcceptSuggestion,
   planKtiNotApplicable,
+  planKtiSuggestions,
   planKtiOutcome,
   planKtiReextract,
   planKtiValue,

@@ -36,15 +36,19 @@ Why the load metrics are not Tier 1: `platform_web_http_client_duration_seconds`
 | `tender_management_tenders_load_duration_seconds` | histogram | `resource`, `outcome` | Time from starting a screen data load to its result. Buckets: the SDK's `request_duration` preset (1 ms to 10 s). The latency SLI. |
 | `tender_management_tenders_actions_total` | counter | `action`, `outcome` | A tender workflow action the user completed (`success`), or that a business rule refused (`failure`, for example a required reason left empty). |
 | `tender_management_tenders_step_up_required_total` | counter | `action` | An approver action held back because the login was older than the tenant's MFA window (`useStepUp`). The action itself is not counted in `actions_total`. |
+| `tender_management_tenders_llm_calls_total` | counter | `operation`, `outcome` | A call to LLM Retrieval & Generation that finished: `error` for a system or transport fault (5xx, timeout, network), else `success` (a 403, 409, 422 or 429 is R&G's answer; the user-facing refusal is counted in `actions_total`). The availability SLI of the AI features. |
+| `tender_management_tenders_llm_call_duration_seconds` | histogram | `operation`, `outcome` | Time from starting an R&G call to its result. Buckets: the SDK's `request_duration` preset. Re-extract (R-4) can take up to 100 s. |
 
 ### Label vocabulary
 
 | Label | Values | Cardinality |
 |---|---|---|
-| `resource` on `loads_total`, `load_duration_seconds` | `tender_list` (C1), `tender_detail` (the workspace's tender), `intake` (C2), `workspace_register` (a workspace page's rows: documents, risks, stages, …), `stage_runs` (C7: a tender's workflow runs and their joins), `stage_activity` (C7a: one page of a run's activity) | 6, fixed in code |
+| `resource` on `loads_total`, `load_duration_seconds` | `tender_list` (C1), `tender_detail` (the workspace's tender), `intake` (C2), `workspace_register` (a workspace page's rows: documents, risks, stages, …), `stage_runs` (C7: a tender's workflow runs and their joins), `stage_activity` (C7a: one page of a run's activity), `llm_preflight` (C8: R-7's required-input check), `llm_grants` (C16: P-1 then P-3) | 8, fixed in code |
 | `outcome` on `loads_total`, `load_duration_seconds` | `success`, `error` (the registry's `outcome`: `error` is a system or transport fault) | 2 of the registry's 3 |
-| `action` on `actions_total` | `intake_accept`, `intake_reject`, `bid_decision`, `document_upload`, `document_replace`, `clarification_draft`, `clarification_respond`, `clarification_accept`, `clarification_follow_up`, `decision_record`, `gap_resolve`, `stage_override`, `stage_workflow_start`, `deliverable_abandon`, `access_restrict`, `access_grant`, `access_revoke`, `tender_withdraw` | 18, fixed in code |
+| `action` on `actions_total` | `intake_accept`, `intake_reject`, `bid_decision`, `document_upload`, `document_replace`, `document_set_role`, `document_retry`, `kti_reextract`, `kti_accept_suggestion`, `generation_start`, `clarification_draft`, `clarification_respond`, `clarification_accept`, `clarification_follow_up`, `decision_record`, `gap_resolve`, `stage_override`, `stage_workflow_start`, `deliverable_abandon`, `access_restrict`, `access_grant`, `access_revoke`, `tender_withdraw` | 23, fixed in code |
 | `action` on `step_up_required_total` | `bid_decision`, `access_restrict`, `access_grant` (a new grant or a changed expiry), `access_revoke` | 4, fixed in code |
+| `operation` on `llm_calls_total`, `llm_call_duration_seconds` | `propose_role` (R-6), `re_extract` (R-4), `required_input_check` (R-7), `start_generation` (W-1), `collection_for_tender` (P-1), `collection_grants` (P-3) | 6, fixed in code |
+| `outcome` on `llm_calls_total`, `llm_call_duration_seconds` | `success`, `error` | 2 of the registry's 3 |
 | `outcome` on `actions_total` | `success`, `failure` (the registry's `outcome`; `error` is unused while actions run against fixtures) | 2 of the registry's 3 |
 
 Every value comes from a TypeScript union in `src/domain/events/tender-events.ts` (`LOAD_RESOURCES`, `LOAD_OUTCOMES`, `TENDER_ACTIONS`, `ACTION_OUTCOMES`, `STEP_UP_ACTIONS`), so a call site cannot pass anything else. No label carries a user, tenant, tender, document, request or session identifier. Largest series count: `load_duration_seconds` with 6 × 2 × 19 buckets per environment.
@@ -56,6 +60,19 @@ Every value comes from a TypeScript union in `src/domain/events/tender-events.ts
 ### How loads are measured
 
 Every tender page reads through one loader (`useFixture` in `src/presentation/features/tender/useTenderData.ts`, on the SDK's `useApi`). It calls the `TenderTelemetry` port's `loadStarted(resource)` before the read and the returned function once with `success` or `error`; the infrastructure adapter (`loadStarted` in `metrics.ts`) times it with `performance.now()` and records the counter and the histogram under the same labels. A load the SDK supersedes (the inputs changed) is never finished, so it is not counted. The two Workflow loads, `stage_runs` (`useStageRuns`) and `stage_activity` (`useRunActivity`), call the same `loadStarted` from inside their TanStack Query functions, so a retry or a refresh is a new load.
+
+### Logs and traces
+
+Everything this remote logs, measures or traces goes through the platform SDK: logs through `getLogger` (`/logging`), metrics through `getServiceMeter` (`/metrics`), traces by the SDK's HTTP client, which opens the request span and injects `traceparent` for its own origin only. This remote opens no span of its own: web-shell does not share the SDK's `/tracing` subpath, so importing it fails to load (the ask is `docs/lld/web-shell-share-tracing-ask.md`). There is no `console`, OpenTelemetry, Prometheus or web-vitals client in `src/`; `test/unit/sdk/telemetry-through-sdk.test.ts` and the ESLint `no-console` rule enforce it.
+
+| Signal | Where | What |
+|---|---|---|
+| Log `warn` | `observeLlm` (`src/infrastructure/telemetry/observed-llm.ts`) | `R&G call failed`: operation, adapter, status, `errorCode`, `traceId`, for a 5xx, timeout or network fault. A refusal is `info` (`R&G call refused`). An abort (Cancel, leaving the page) is not logged. |
+| Log `warn` | `useFixture` | `tender data failed to load`: the SDK's problem type and request id. |
+| Log `warn` | `metrics.ts` | `tender metrics disabled`, once (no owning domain). |
+| Span | the SDK HTTP client | One request span per R&G call, with `traceparent` injected; the log line above carries the response's trace id. |
+
+Never on a span, a log or a label: document text, tender content, user text, tokens or identity headers. Only the operation, status, error code and trace id. The SDK scrubs sensitive keys again before it sends.
 
 ### Adding a metric
 

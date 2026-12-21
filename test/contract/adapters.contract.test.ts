@@ -8,7 +8,8 @@ import { createTenderAccessAdapter } from '../../src/infrastructure/api/iam-tend
 import { createWorkflowCatalogAdapter } from '../../src/infrastructure/api/workflow-definition'
 import { createWorkflowRunAdapter } from '../../src/infrastructure/api/workflow-execution'
 import { MappingError } from '../../src/infrastructure/api/readers'
-import { client, conformance, stubServer, TENANT } from './harness'
+import * as rgModule from '../../src/infrastructure/api/rg-client'
+import { client, conformance, requestProblems, stubServer, TENANT } from './harness'
 import * as f from './fixtures'
 
 const scope = (tenantId: () => string | undefined = () => TENANT) => ({ client: client(), tenantId })
@@ -233,5 +234,158 @@ describe('IAM Tender ACL (C16)', () => {
     const server = stubServer()
     await expect(createTenderAccessAdapter(scope(() => undefined)).list(f.TENDER)).rejects.toThrow('no tenant ID')
     expect(server.calls).toHaveLength(0)
+  })
+})
+
+describe('R&G', () => {
+  const { createRgAdapter } = rgModule
+  /** R&G's RFC 9457 problem: `errorCode` and `traceId`. */
+  const problem = (code: string, status: number) => ({ type: `https://errors.bcbp.io/retrieval-generation/${code.toLowerCase().replaceAll('_', '-')}`, title: code, status, detail: 'x', instance: '/api/v1/x', errorCode: code, traceId: 't-1' })
+  const rg = () => createRgAdapter(scope())
+  const ID = { tender: '3f1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b', artefact: '4a1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b', generation: '5b1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b', collection: '6c1c2a9e-3b4d-4e5f-8a7b-9c0d1e2f3a4b' }
+  const eligibility = { state: 'GENERATABLE', requested_mode: 'automation', effective_mode: 'automation', clamped: false, clamp_reason: null, profile_version: 'p-1' }
+  const extraction = {
+    artefact_id: ID.artefact,
+    artefact_version_id: null,
+    generation_id: ID.generation,
+    retrieval_set_id: null,
+    schema_version: 's-1',
+    fields: { 'kti-1': { value: 'SAR 2,500,000' } },
+    evidence_tier: 'PARTIAL',
+    eligibility,
+    degradation_markers: [{ stage: 'rerank', applied_fallback: 'fused_order' }],
+  }
+  const handle = { generation_id: ID.generation, artefact_id: ID.artefact, status: 'queued', eligibility, domain_profile_version: 'd-1', language_pack_version: 'l-1' }
+
+  /** Like `run`, and checks the request body against the operation's schema too. */
+  async function checked<T>(answers: { status: number; body?: unknown }[], call: () => Promise<T>) {
+    const out = await run(answers, call)
+    for (const c of out.calls) expect(requestProblems(c), `${c.method} ${c.pathname} body`).toEqual([])
+    return out
+  }
+
+  it('R-6 proposes a role, and treats unknown, 429 and 503 as no suggestion', async () => {
+    const proposed = { proposed_role: 'Commercial Documents', confidence: 0.86, alternatives: [{ role: 'Technical Documents', confidence: 0.09 }], taxonomy_version: 't-1' }
+    const { result, calls } = await checked([{ status: 200, body: proposed }], () => rg().proposeRole({ content: 'BoQ', filename: 'boq.xlsx' }))
+    expect(calls[0]).toMatchObject({ method: 'POST', pathname: '/api/v1/classification/propose', body: { content: 'BoQ', filename: 'boq.xlsx' } })
+    expect(result).toMatchObject({ role: 'Commercial Documents', confidence: 0.86, taxonomyVersion: 't-1' })
+    const none = await checked([{ status: 200, body: { ...proposed, proposed_role: 'unknown', confidence: 0, alternatives: [] } }], () => rg().proposeRole({ content: 'x' }))
+    expect(none.result).toBeUndefined()
+    for (const status of [429, 503]) {
+      const busy = await run([{ status, body: problem(status === 429 ? 'QUOTA_EXHAUSTED' : 'INFERENCE_UNAVAILABLE', status) }], () => rg().proposeRole({ content: 'x' }))
+      expect(busy.result).toBeUndefined()
+    }
+  })
+
+  it('R-6 sends at most 1,000,000 characters and rejects another failure', async () => {
+    const { calls } = await run([{ status: 200, body: { proposed_role: 'unknown', confidence: 0, alternatives: [], taxonomy_version: 't' } }], () => rg().proposeRole({ content: 'a'.repeat(1_000_050) }))
+    expect((calls[0]!.body as { content: string }).content).toHaveLength(1_000_000)
+    stubServer().reply(500, problem('INTERNAL_ERROR', 500))
+    await expect(rg().proposeRole({ content: 'x' })).rejects.toMatchObject({ status: 500 })
+  })
+
+  it('R-4 re-extracts with an Idempotency-Key and a 100 s wait; 206 is reduced quality', async () => {
+    const { result, calls } = await checked([{ status: 206, body: extraction }], () => rg().reExtract({ tenderId: ID.tender, schemaRef: 'kti', idempotencyKey: 'key-1' }))
+    expect(calls[0]).toMatchObject({ method: 'POST', pathname: '/api/v1/extractions', body: { tender_id: ID.tender, schema_ref: 'kti', scope: { tender_id: ID.tender } } })
+    expect(calls[0]!.headers['idempotency-key']).toBe('key-1')
+    expect(result).toMatchObject({ tier: 'PARTIAL', reduced: true, refused: false, markers: [{ stage: 'rerank', fallback: 'fused_order' }], fields: { 'kti-1': { value: 'SAR 2,500,000' } } })
+    const ok = await checked([{ status: 200, body: { ...extraction, evidence_tier: 'SOMETHING_NEW', degradation_markers: [], refusal: { reason: 'x' } } }], () => rg().reExtract({ tenderId: ID.tender, schemaRef: 'kti', idempotencyKey: 'key-2' }))
+    expect(ok.result).toMatchObject({ tier: 'NOT_COMPUTED', reduced: false, refused: true })
+  })
+
+  it('R-4 surfaces EXTRACTION_SCHEMA_VIOLATION as a problem with its code', async () => {
+    const server = stubServer()
+    server.reply(422, problem('EXTRACTION_SCHEMA_VIOLATION', 422))
+    await expect(rg().reExtract({ tenderId: ID.tender, schemaRef: 'kti', idempotencyKey: 'k' })).rejects.toMatchObject({ status: 422, errorCode: 'EXTRACTION_SCHEMA_VIOLATION' })
+    expect(conformance(server.calls[0]!, { status: 422, body: problem('EXTRACTION_SCHEMA_VIOLATION', 422) }).problems).toEqual([])
+  })
+
+  it('R-7 always answers, with a blocking gap included', async () => {
+    const answer = {
+      per_section: {
+        bill_of_quantities: { missing_roles: ['Bill of quantities'], unresolved_entities: ['a referenced standard'], empty_collections: ['Company history'], blocking: true },
+        method_statement: { missing_roles: [], unresolved_entities: [], empty_collections: [], blocking: false },
+      },
+      profile_version: 'p-1',
+    }
+    const { result, calls } = await checked([{ status: 200, body: answer }], () => rg().requiredInputCheck({ tenderId: ID.tender, capability: 'technical-proposal', sectionTypes: ['bill_of_quantities', 'method_statement'] }))
+    expect(calls[0]).toMatchObject({ method: 'POST', pathname: '/api/v1/required-input-checks', body: { capability: 'technical-proposal', section_types: ['bill_of_quantities', 'method_statement'] } })
+    expect(result.perSection['bill_of_quantities']).toEqual({ missingRoles: ['Bill of quantities'], unresolvedEntities: ['a referenced standard'], emptyCollections: ['Company history'], blocking: true })
+    expect(result.profileVersion).toBe('p-1')
+  })
+
+  it('W-1 starts a generation with a required Idempotency-Key, and 200 is a replay', async () => {
+    const input = { tenderId: ID.tender, capability: 'technical-proposal', targetRef: 'del-1', requestedMode: 'automation' as const, recipients: [{ kind: 'user' as const, id: 'u-1' }], idempotencyKey: 'click-1' }
+    const first = await checked([{ status: 202, body: handle }], () => rg().startGeneration(input))
+    expect(first.calls[0]).toMatchObject({
+      method: 'POST',
+      pathname: '/api/v1/generations',
+      body: { tender_id: ID.tender, capability: 'technical-proposal', requested_mode: 'automation', outline_gate: true, target_ref: 'del-1', recipients: [{ kind: 'user', id: 'u-1' }] },
+    })
+    expect(first.calls[0]!.headers['idempotency-key']).toBe('click-1')
+    expect(first.result).toMatchObject({ generationId: ID.generation, replay: false })
+    const again = await checked([{ status: 200, body: handle }], () => rg().startGeneration(input))
+    expect(again.calls[0]!.headers['idempotency-key']).toBe('click-1')
+    expect(again.result.replay).toBe(true)
+  })
+
+  it('W-1 failures keep their errorCode', async () => {
+    for (const [status, code] of [[403, 'GENERATION_NOT_PERMITTED'], [403, 'PLAN_NOT_RECOGNISED'], [409, 'IDEMPOTENCY_KEY_CONFLICT'], [409, 'TENDER_CLOSED'], [503, 'WORKFLOW_ENGINE_UNAVAILABLE']] as const) {
+      stubServer().reply(status, problem(code, status))
+      await expect(rg().startGeneration({ tenderId: ID.tender, capability: 'c', targetRef: 't', requestedMode: 'automation', recipients: [], idempotencyKey: 'k' })).rejects.toMatchObject({ status, errorCode: code })
+    }
+  })
+
+  it('P-1 finds the tender\'s collection across pages, and P-3 reads its grants', async () => {
+    const col = (id: string, tender: string) => ({ id, type: 'tender', knowledge_level: 'tender', tender_id: tender, status: 'active', restricted: true, active_index_generation: 1, weight_override: null, promoted_from: null, tender_closed_at: null, record_version: 1, created_at: null, updated_at: null })
+    const full = Array.from({ length: 500 }, (_, i) => col(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, `other-${i}`))
+    const { result, calls } = await run(
+      [
+        { status: 200, body: { collections: full, limit: 500, offset: 0 } },
+        { status: 200, body: { collections: [col(ID.collection, ID.tender)], limit: 500, offset: 500 } },
+      ],
+      () => rg().collectionForTender(ID.tender),
+    )
+    expect(calls.map((c) => `${c.pathname}?${new URLSearchParams(c.query)}`)).toEqual(['/api/v1/collections?limit=500&offset=0', '/api/v1/collections?limit=500&offset=500'])
+    expect(result).toEqual({ id: ID.collection, tenderId: ID.tender, status: 'active', restricted: true })
+    const none = await run([{ status: 200, body: { collections: [], limit: 500, offset: 0 } }], () => rg().collectionForTender(ID.tender))
+    expect(none.result).toBeUndefined()
+
+    const grants = {
+      authoritative: false,
+      limit: 500,
+      offset: 0,
+      projection_freshness: { as_of: '2026-12-21T08:00:00Z', bound_seconds: 60 },
+      entries: [
+        { subject_type: 'user', subject_id: 'u-1', level: 'generate', source: 'iam_tender_acl', projected_at: '2026-12-21T08:00:00Z', expires_at: null },
+        { subject_type: 'user', subject_id: 'u-2', level: 'answer', source: 'iam_tender_acl', projected_at: '2026-12-21T08:00:00Z', expires_at: '2026-12-31T00:00:00Z' },
+      ],
+    }
+    const read = await run([{ status: 200, body: grants }], () => rg().collectionGrants(ID.collection))
+    expect(read.calls[0]!.pathname).toBe(`/api/v1/collections/${ID.collection}/grants`)
+    expect(read.result).toEqual({
+      asOf: '2026-12-21T08:00:00Z',
+      boundSeconds: 60,
+      entries: [
+        { subjectType: 'user', subjectId: 'u-1', level: 'generate', source: 'iam_tender_acl', projectedAt: '2026-12-21T08:00:00Z' },
+        { subjectType: 'user', subjectId: 'u-2', level: 'answer', source: 'iam_tender_acl', projectedAt: '2026-12-21T08:00:00Z', expiresAt: '2026-12-31T00:00:00Z' },
+      ],
+    })
+    const never = await run([{ status: 200, body: { ...grants, entries: [], projection_freshness: { as_of: null, bound_seconds: 60 } } }], () => rg().collectionGrants(ID.collection))
+    expect(never.result.asOf).toBeUndefined()
+  })
+
+  it('P-3 403 FORBIDDEN and 404 COLLECTION_NOT_FOUND keep their code', async () => {
+    for (const [status, code] of [[403, 'FORBIDDEN'], [404, 'COLLECTION_NOT_FOUND']] as const) {
+      stubServer().reply(status, problem(code, status))
+      await expect(rg().collectionGrants(ID.collection)).rejects.toMatchObject({ status, errorCode: code })
+    }
+  })
+
+  it('never sends an identity header, and refuses an answer that is missing a field', async () => {
+    const server = stubServer()
+    server.reply(200, { collections: [{ id: 'x', status: 'active' }], limit: 500, offset: 0 })
+    await expect(rg().collectionForTender(ID.tender)).rejects.toBeInstanceOf(MappingError)
+    expect(Object.keys(server.calls[0]!.headers).filter((h) => /^x-(user|tenant|roles?|department)/i.test(h))).toEqual([])
   })
 })
