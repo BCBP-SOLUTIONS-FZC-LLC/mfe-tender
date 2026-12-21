@@ -280,6 +280,14 @@ function buildKtiFields(): KtiField[] {
 
 export const MOCK_KTI_FIELDS = buildKtiFields()
 
+/** The evidence tier of each tender's recommendation: all four tiers show, and a tender with none is Not graded. */
+const ADVISORY_TIER: Record<string, TenderDetail['advisoryEvidenceTier']> = {
+  'tnd-1001': 'PARTIAL',
+  'tnd-1002': 'SUPPORTED',
+  'tnd-1003': 'INSUFFICIENT',
+  'tnd-1004': 'NOT_COMPUTED',
+}
+
 export function getTenderDetail(id: string): TenderDetail | undefined {
   const base = MOCK_TENDERS.find((t) => t.id === id)
   if (!base) return undefined
@@ -305,7 +313,7 @@ export function getTenderDetail(id: string): TenderDetail | undefined {
     workflowProgress: base.stageProgress,
     advisoryOutcome: 'BID',
     advisoryConfidence: 83,
-    advisoryEvidenceTier: 'PARTIAL',
+    advisoryEvidenceTier: ADVISORY_TIER[id],
     accessLevel: 'Admin',
     restrictedAt: base.restricted ? '2026-11-01T10:00:00Z' : undefined,
     restrictedBy: base.restricted ? 'Tender Director' : undefined,
@@ -337,6 +345,46 @@ export function getTenderDetail(id: string): TenderDetail | undefined {
       { label: 'Clarification deadline', value: '2026-11-20' },
     ],
   }
+}
+
+type Q = { reason: string; cause?: string }
+
+/**
+ * One document per Ingestion state, hold and quarantine reason (LLM spec §9.5), so every C4 notice and remedy can be seen
+ * and tested: `doc-1x` are the other states and holds, `doc-2x` the quarantine reasons, `doc-3x` the stage failures.
+ */
+function aiStateDocuments(): TenderDocument[] {
+  const base = { language: 'English', translationAvailable: false } as const
+  const doc = (n: number, name: string, role: string, parseStatus: TenderDocument['parseStatus'], ingestion: TenderDocument['ingestion'], evidence: TenderDocument['evidenceStatus'] = 'Missing'): TenderDocument => ({
+    id: `doc-${n}`, name, role, version: 'v1', parseStatus, evidenceStatus: evidence, ingestion, ...base,
+  })
+  const quarantined = (n: number, name: string, role: string, q: Q) => doc(n, name, role, 'Quarantined', { state: 'quarantined', quarantine: q })
+  return [
+    doc(10, 'Cover-letter.docx', 'Client Documents', 'Queued', { state: 'received' }, 'Pending'),
+    doc(11, 'Scope-of-works-v1.pdf', 'Technical Documents', 'Indexed', { state: 'superseded' }, 'Verified'),
+    doc(12, 'Old-pricing-draft.xlsx', 'Commercial Documents', 'Indexed', { state: 'purged' }, 'Missing'),
+    doc(13, 'Method-statement.pdf', 'Technical Documents', 'Parsing', { state: 'parsing', holdReason: 'collection_frozen', heldSince: '2026-12-19T07:45:00Z' }, 'Pending'),
+    doc(14, 'Security-policy.pdf', 'Legal Documents', 'Parsing', { state: 'parsing', holdReason: 'key_access_denied', heldSince: '2026-12-19T11:10:00Z' }, 'Pending'),
+    doc(15, 'Insurance-certificate.pdf', 'Legal Documents', 'Indexed', { state: 'indexed', pagesNeedsReview: 1 }, 'AI Extracted'),
+    doc(16, 'Org-chart.pdf', 'Client Documents', 'Indexed', { state: 'indexed' }, 'Verified'),
+    quarantined(20, 'Photos.heic', 'Site Photos', { reason: 'unsupported_format' }),
+    quarantined(21, 'Survey-data.csv', 'Technical Documents', { reason: 'size_exceeded' }),
+    quarantined(22, 'Blank-scan.pdf', 'Client Documents', { reason: 'empty_extraction' }),
+    quarantined(23, 'Large-scan.pdf', 'Technical Documents', { reason: 'parse_timeout' }),
+    quarantined(24, 'Contract-template.docx', 'Legal Documents', { reason: 'collection_contract_violation' }),
+    quarantined(25, 'Late-upload.pdf', 'Client Documents', { reason: 'collection_purging' }),
+    quarantined(26, 'Malformed-request.pdf', 'Client Documents', { reason: 'input_contract_violation' }),
+    quarantined(27, 'Unknown-reason.pdf', 'Client Documents', { reason: 'a_reason_from_a_newer_ingestion' }),
+    quarantined(30, 'Protected-spec.pdf', 'Technical Documents', { reason: 'stage_failure', cause: 'password_protected' }),
+    quarantined(31, 'Truncated-drawings.pdf', 'Technical Documents', { reason: 'stage_failure', cause: 'corrupt_file' }),
+    quarantined(32, 'Shared-folder-link.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'source_unavailable' }),
+    quarantined(33, 'Encrypted-source.pdf', 'Legal Documents', { reason: 'stage_failure', cause: 'source_decrypt_failed' }),
+    quarantined(34, 'Waiting-too-long.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'hold_timeout' }),
+    quarantined(35, 'Slow-stage.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'stage_timeout' }),
+    quarantined(36, 'Dead-lettered.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'dlq_drained' }),
+    quarantined(37, 'Odd-failure.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'unclassified' }),
+    quarantined(38, 'New-cause.pdf', 'Client Documents', { reason: 'stage_failure', cause: 'a_cause_from_a_newer_ingestion' }),
+  ]
 }
 
 export const MOCK_DOCUMENTS: TenderDocument[] = [
@@ -432,6 +480,7 @@ export const MOCK_DOCUMENTS: TenderDocument[] = [
     evidenceStatus: 'Missing',
     ingestion: { state: 'quarantined', quarantine: { reason: 'store_failure', cause: 'retry_exhausted' } },
   },
+  ...aiStateDocuments(),
 ]
 
 export const MOCK_RISKS: RiskItem[] = [
@@ -729,6 +778,52 @@ export const MOCK_DELIVERABLES: DeliverableItem[] = [
       { ref: 's-5.2', type: 'legal_declarations', title: '5.2 Legal declarations', tier: 'SUPPORTED', generationState: 'pending', reviewState: 'Draft' },
     ],
   },
+  {
+    id: 'del-4',
+    name: 'Quality & HSE Plan',
+    stageName: 'Drafting',
+    department: 'HSE',
+    contributingDepartments: ['HSE', 'Quality'],
+    tiers: ['Preparation', 'Review', 'Approval'],
+    sectionComplete: 2,
+    sectionCount: 6,
+    progress: 30,
+    comments: 1,
+    owedCorrections: 1,
+    dependencies: ['Method statement'],
+    eligibility: 'NOT_GENERATABLE',
+    capability: 'quality-hse-plan',
+    sections: [
+      { ref: 's-6.1', type: 'quality_policy', title: '6.1 Quality policy', tier: 'SUPPORTED', generationState: 'complete', reviewState: 'Approved' },
+      { ref: 's-6.2', type: 'hse_plan', title: '6.2 HSE plan', tier: 'PARTIAL', generationState: 'complete', reviewState: 'Returned' },
+      { ref: 's-6.3', type: 'emergency_response', title: '6.3 Emergency response', tier: 'INSUFFICIENT', generationState: 'failed', reviewState: 'Draft' },
+      { ref: 's-6.4', type: 'waste_management', title: '6.4 Waste management', tier: 'NOT_COMPUTED', generationState: 'pending', reviewState: 'Draft' },
+      { ref: 's-6.5', type: 'training_plan', title: '6.5 Training plan', tier: 'PARTIAL', generationState: 'complete', reviewState: 'In review' },
+      { ref: 's-6.6', type: 'legacy_annex', title: '6.6 Legacy annex', tier: 'INSUFFICIENT', generationState: 'complete', reviewState: 'Abandoned' },
+    ],
+  },
+  {
+    id: 'del-5',
+    name: 'Past Performance Volume',
+    stageName: 'Drafting',
+    department: 'Business development',
+    contributingDepartments: ['Business development'],
+    tiers: ['Preparation', 'Review'],
+    sectionComplete: 4,
+    sectionCount: 4,
+    progress: 100,
+    comments: 0,
+    owedCorrections: 0,
+    dependencies: [],
+    eligibility: 'GENERATABLE',
+    capability: 'past-performance',
+    // A run Drafting never reported back on, older than the six-hour window: shown as not running, Generate offered again.
+    liveRun: { generationId: 'gen-old-1', startedAt: Date.now() - 8 * 3_600_000 },
+    sections: [
+      { ref: 's-7.1', type: 'reference_projects', title: '7.1 Reference projects', tier: 'SUPPORTED', generationState: 'complete', reviewState: 'Approved' },
+      { ref: 's-7.2', type: 'client_testimonials', title: '7.2 Client testimonials', tier: 'SUPPORTED', generationState: 'complete', reviewState: 'Approved' },
+    ],
+  },
 ]
 
 export const MOCK_GAPS: GapItem[] = [
@@ -766,6 +861,39 @@ export const MOCK_GAPS: GapItem[] = [
     detectionMethod: 'Manual review',
     linkedField: 'Local content rules',
     status: 'In progress',
+  },
+  {
+    id: 'G-111',
+    summary: 'Reference library is empty for past-performance sections',
+    type: 'Missing Input',
+    location: 'Past Performance Volume',
+    severity: 'Med',
+    detectionMethod: 'AI generation',
+    status: 'Open',
+    foundBy: 'ai_generation',
+    gapReport: { missingRoles: [], unresolvedEntities: [], emptyCollections: ['Reference library'], blocking: false },
+  },
+  {
+    id: 'G-112',
+    summary: 'Standards referenced in the specification could not be identified',
+    type: 'Missing Input',
+    location: 'Technical Specification',
+    severity: 'Med',
+    detectionMethod: 'AI pre-check',
+    status: 'Open',
+    foundBy: 'ai_precheck',
+    gapReport: { missingRoles: [], unresolvedEntities: ['ISO 9001 clause reference', 'a local building code'], emptyCollections: [], blocking: false },
+  },
+  {
+    id: 'G-113',
+    summary: 'No pricing documents and no site survey for the commercial sections',
+    type: 'Missing Input',
+    location: 'Commercial Proposal',
+    severity: 'High',
+    detectionMethod: 'AI generation',
+    status: 'Open',
+    foundBy: 'ai_generation',
+    gapReport: { missingRoles: ['Bill of quantities', 'Site survey'], unresolvedEntities: [], emptyCollections: ['Pricing history'], blocking: true },
   },
 ]
 

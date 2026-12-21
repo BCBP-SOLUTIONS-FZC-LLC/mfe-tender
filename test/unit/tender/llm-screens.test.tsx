@@ -18,6 +18,11 @@ import { VIEWER, startPlatform } from '../../fixtures/platform'
 import { fakeRepository, renderPage, tenderDetail } from '../../fixtures/workspace-pages'
 
 const llmWith = (over: Partial<LlmPort>): LlmPort => ({ ...createFixtureLlm(), ...over })
+/** The Generate button of one Deliverable's card, once the page has loaded. */
+const generateFor = async (name = 'Technical Proposal') => {
+  const card = (await screen.findByRole('heading', { name })).closest('section') as HTMLElement
+  return within(card).getByRole('button', { name: 'Generate whole Deliverable' })
+}
 const cardOf = (label: string) => screen.getAllByText(label)[0]!.closest('[data-field]') as HTMLElement
 
 describe('C5 Key Tender Information: provenance and evidence', () => {
@@ -239,7 +244,8 @@ describe('C8 Deliverables: evidence and generation', () => {
     renderPage(<DeliverablesPage />)
     registerNavigator(navigator)
     await screen.findAllByText('Technical Proposal')
-    expect(screen.getAllByRole('button', { name: 'Generate whole Deliverable' })).toHaveLength(1)
+    // Technical Proposal, and Past Performance Volume, whose recorded run is older than the window.
+    expect(screen.getAllByRole('button', { name: 'Generate whole Deliverable' })).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Generation in progress — open' }))
     expect(navigator.mock.calls[0]!.slice(0, 2)).toEqual(['drafting', '/drafting/tenders/tnd-1001/generations/gen-live-1'])
   })
@@ -257,7 +263,7 @@ describe('C8 Deliverables: evidence and generation', () => {
     const startGeneration = vi.fn(createFixtureLlm().startGeneration)
     const { telemetry } = renderPage(<DeliverablesPage />, { llm: llmWith({ startGeneration }) })
     registerNavigator(navigator)
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     expect(await screen.findByText('What each section needs before the AI writes it')).toBeInTheDocument()
     expect(screen.getByText('Missing documents: Bill of quantities')).toBeInTheDocument()
     expect(screen.getByText('Sections with missing inputs will be marked as gaps.')).toBeInTheDocument()
@@ -268,7 +274,8 @@ describe('C8 Deliverables: evidence and generation', () => {
     expect(navigator.mock.calls[0]!.slice(0, 2)).toEqual(['drafting', '/drafting/tenders/tnd-1001/generations/gen-1'])
     expect(await screen.findByText('Generation started for “Technical Proposal”.')).toBeInTheDocument()
     expect(telemetry.recordAction).toHaveBeenCalledWith('generation_start', 'success')
-    expect(screen.queryByRole('button', { name: 'Generate whole Deliverable' })).not.toBeInTheDocument()
+    // Technical Proposal now has a run; Past Performance Volume (an expired run) still offers Generate.
+    expect(screen.getAllByRole('button', { name: 'Generate whole Deliverable' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Generation in progress — open' })).toHaveLength(2)
   })
 
@@ -282,7 +289,7 @@ describe('C8 Deliverables: evidence and generation', () => {
       }),
     })
     registerNavigator(navigator)
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     fireEvent.click(await screen.findByRole('button', { name: 'Start' }))
     expect(await screen.findByText('This generation had already started: opening it.')).toBeInTheDocument()
     expect(screen.queryByText('Sections with missing inputs will be marked as gaps.')).not.toBeInTheDocument()
@@ -297,7 +304,7 @@ describe('C8 Deliverables: evidence and generation', () => {
     })
     const { telemetry } = renderPage(<DeliverablesPage />, { llm: llmWith({ startGeneration }) })
     registerNavigator(vi.fn())
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     fireEvent.click(await screen.findByRole('button', { name: 'Start anyway' }))
     expect(await screen.findByText("Your plan doesn't include this AI feature. Ask a workspace owner or admin to upgrade. Reference: trace-123")).toBeInTheDocument()
     expect(telemetry.recordAction).toHaveBeenCalledWith('generation_start', 'failure')
@@ -308,7 +315,7 @@ describe('C8 Deliverables: evidence and generation', () => {
 
   it('says so when the pre-flight cannot run, and still lets the person cancel', async () => {
     renderPage(<DeliverablesPage />, { llm: llmWith({ requiredInputCheck: async () => Promise.reject(await rgProblem('RETRIEVAL_FAILED', 503)) }) })
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     expect(await screen.findByText('Search is unavailable right now. Try again. Reference: trace-123')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByText(/Generate Technical Proposal/)).not.toBeInTheDocument()
@@ -327,7 +334,7 @@ describe('C8 Deliverables: evidence and generation', () => {
     const startGeneration = vi.fn()
     const nobody = startPlatform({ user: { sub: '', email: 'x@example.com' } })
     const { telemetry } = renderPage(<DeliverablesPage />, { llm: llmWith({ startGeneration }), wrapper: nobody.Wrapper })
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     fireEvent.click(await screen.findByRole('button', { name: 'Start anyway' }))
     expect(await screen.findByText("We can't tell who is signed in, so the AI can't be started. Sign in again.")).toBeInTheDocument()
     expect(startGeneration).not.toHaveBeenCalled()
@@ -345,7 +352,7 @@ describe('C8 Deliverables: evidence and generation', () => {
         },
       }),
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     fireEvent.click(await screen.findByRole('button', { name: 'Start anyway' }))
     expect(await screen.findByText(/Generation started for “Technical Proposal”\. .*your plan/)).toBeInTheDocument()
   })
@@ -360,7 +367,7 @@ describe('C8 Deliverables: evidence and generation', () => {
 
   it('counts the pre-flight and the diagnosis as loads', async () => {
     const { telemetry, unmount } = renderPage(<DeliverablesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(await generateFor())
     await screen.findByText('Missing documents: Bill of quantities')
     expect(telemetry.loadStarted).toHaveBeenCalledWith('llm_preflight')
     unmount()
@@ -372,7 +379,7 @@ describe('C8 Deliverables: evidence and generation', () => {
   it('disables Generate with its reason in a read-only workspace, and hides it without use:ai-drafting', async () => {
     const readOnly = startPlatform({ context: { readOnly: true } })
     const { unmount } = renderPage(<DeliverablesPage />, { wrapper: readOnly.Wrapper })
-    const button = await screen.findByRole('button', { name: 'Generate whole Deliverable' })
+    const button = await generateFor()
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('title', 'Workspace is read-only (subscription ended)')
     unmount()

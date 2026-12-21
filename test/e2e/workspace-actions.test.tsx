@@ -142,7 +142,8 @@ describe('workspace actions', { timeout: 20_000 }, () => {
 
   it('covers quarantined replace and risk validation paths', async () => {
     go('/t/demo/tenders/tnd-1001/documents')
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace file' }))
+    // Several documents are quarantined in the fixtures (one per Ingestion reason): replace the first.
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Replace file' }))[0]!)
     fireEvent.change(screen.getByLabelText('Choose the replacement file'), {
       target: { files: [new File(['clean'], 'Clean-scan.pdf', { type: 'application/pdf' })] },
     })

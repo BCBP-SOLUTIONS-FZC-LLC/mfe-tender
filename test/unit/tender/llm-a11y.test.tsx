@@ -1,7 +1,7 @@
 // WCAG 2.1 A/AA structure (names, labels, roles, headings, ids) of the LLM states, with axe-core. These states need
 // use:ai-drafting, which the standalone page in test/browser (anonymous) never has, so they are checked here. happy-dom
 // has no layout, so colour contrast is not measured: the colours are the shared tokens test/browser already checks.
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { describe, expect, it, vi } from 'vitest'
 import { registerNavigator } from '@bcbp-solutions-fzc-llc/frontend-sdk/nav'
@@ -47,7 +47,7 @@ describe('LLM states: axe-core structure', () => {
   it('C8 with the roll-up, the section chips and the Generate dialog open', async () => {
     registerNavigator(vi.fn())
     renderPage(<DeliverablesPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate whole Deliverable' }))
+    fireEvent.click(within((await screen.findByRole('heading', { name: 'Technical Proposal' })).closest('section') as HTMLElement).getByRole('button', { name: 'Generate whole Deliverable' }))
     await screen.findByText('Missing documents: Bill of quantities')
     expect(await violations()).toEqual([])
   })
