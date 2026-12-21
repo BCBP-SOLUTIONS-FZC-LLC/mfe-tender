@@ -121,3 +121,65 @@ tests:
         exp_samples:
           - labels: 'tender_management_tenders:action_failure_ratio:rate1h{domain="tender_management",service="tenders",environment="prod",action="intake_reject"}'
             value: 0.25
+
+  # 20% of R&G calls fail at 5 a minute: both burn windows exceed 14.4x (14.4%), the fast AI alert pages.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="re_extract",outcome="success"}'
+        values: '0+4x90'
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="re_extract",outcome="error"}'
+        values: '0+1x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderAiCallErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              domain: tender_management
+              service: tenders
+              environment: prod
+            exp_annotations:
+              summary: "Calls to LLM Retrieval & Generation are failing fast enough to exhaust the monthly error budget"
+              description: "Over 14.4% of R&G calls in prod failed with a system or transport fault in both the last hour and the last 5 minutes."
+              runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderaicallerrorbudgetburnfast"
+
+  # Healthy (0.2% faults): nothing fires. A quiet environment (one call every 10 minutes, all failing) is under the traffic guard.
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="start_generation",outcome="success"}'
+        values: '0+4.99x400'
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="start_generation",outcome="error"}'
+        values: '0+0.01x400'
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="dev",operation="start_generation",outcome="error"}'
+        values: '0+0.1x400'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderAiCallErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 390m
+        alertname: TenderAiCallErrorBudgetBurnSlow
+        exp_alerts: []
+
+  # 8% of R&G calls fail for 7 hours: under the fast threshold (14.4%), over the slow one (6%).
+  - interval: 1m
+    input_series:
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="required_input_check",outcome="success"}'
+        values: '0+4.6x450'
+      - series: 'tender_management_tenders_llm_calls_total{domain="tender_management",service="tenders",environment="prod",operation="required_input_check",outcome="error"}'
+        values: '0+0.4x450'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: TenderAiCallErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 420m
+        alertname: TenderAiCallErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: tender_management
+              service: tenders
+              environment: prod
+            exp_annotations:
+              summary: "Calls to LLM Retrieval & Generation are failing faster than the error budget allows"
+              description: "Over 6% of R&G calls in prod failed with a system or transport fault in both the last 6 hours and the last 30 minutes."
+              runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderaicallerrorbudgetburnslow"

@@ -161,7 +161,7 @@ describe('SLOs', () => {
 
   it('are this remote\'s, in Sloth prometheus/v1', () => {
     expect(sloFile).toMatchObject({ version: 'prometheus/v1', service: 'tenders', labels: { domain: 'tender_management' } })
-    expect(sloFile.slos.map((s) => s.name).sort()).toEqual(['load-availability', 'load-latency'])
+    expect(sloFile.slos.map((s) => s.name).sort()).toEqual(['ai-call-availability', 'load-availability', 'load-latency'])
   })
 
   it('query only this remote\'s metrics, with their own labels and values', () => {
@@ -179,6 +179,12 @@ describe('SLOs', () => {
     expect(fast.expr).toContain(`(14.4 * ${budget})`)
     expect(slow.expr).toContain(`(6 * ${budget})`)
     expect(availability.alerting.name).toBe('TenderLoadErrorBudgetBurn')
+
+    const ai = sloFile.slos.find((s) => s.name === 'ai-call-availability')!
+    const aiBudget = Number((1 - ai.objective / 100).toFixed(6))
+    expect(alerts.find((a) => a.alert === 'TenderAiCallErrorBudgetBurnFast')!.expr).toContain(`(14.4 * ${aiBudget})`)
+    expect(alerts.find((a) => a.alert === 'TenderAiCallErrorBudgetBurnSlow')!.expr).toContain(`(6 * ${aiBudget})`)
+    expect(ai.alerting.name).toBe('TenderAiCallErrorBudgetBurn')
 
     const slowLoads = alerts.find((a) => a.alert === latency.alerting.name)!
     expect(slowLoads.expr).toContain('load_slow_ratio')

@@ -88,6 +88,7 @@ Defined in [`monitoring/slo/tenders.slo.yml`](../monitoring/slo/tenders.slo.yml)
 |---|---|---|---|
 | Load availability | `loads_total{outcome="success"}` / all `loads_total` | 99.5% | 28 days |
 | Load latency | successful loads within 2 s (`load_duration_seconds_bucket{outcome="success",le="2"}`) / successful loads | 95% | 28 days |
+| AI call availability | `llm_calls_total{outcome="success"}` / all `llm_calls_total` (a 403, 409, 422 or 429 is an answer, so `success`) | 99% | 28 days |
 
 Browser metrics depend on telemetry consent, so the SLIs are ratios over consenting users, not counts of all traffic: alert on ratios, never on volume. The objectives are starting points while the screens run on fixtures (a fixture load almost never fails and takes milliseconds); revisit them when a tenders API is behind the loader. Product usage (`actions_total`, `step_up_required_total`) has no SLO: it describes behaviour, not health.
 
@@ -178,6 +179,20 @@ The same failure at 6 times the allowed rate over 6 hours and 30 minutes: not an
 ### TenderLoadsSlow
 
 Over 10% of successful loads took more than 2 s for an hour. Check *Load time p95 by resource* for the screen, then the shell's Core Web Vitals and, once a tenders API exists, its server latency (`platform_http_request_duration_seconds`) for the same window. Slow devices and networks raise browser-side times without a server change: compare environments before acting.
+
+### TenderAiCallErrorBudgetBurnFast
+
+R&G calls are failing with 5xx, timeouts or network faults fast enough to exhaust the 28-day budget (over 14.4% in both the last hour and the last 5 minutes). Only the AI controls are affected (Re-extract, Generate and its pre-flight, the role proposal at upload, the access diagnosis); every other screen works.
+
+1. Find the operation: the dashboard's *R&G call error ratio by operation*, or `tender_management_tenders:llm_calls_by_operation:rate5m`.
+2. Read the remote's `R&G call failed` warnings in the same window: `status`, `errorCode` (for example `RETRIEVAL_FAILED`, `SCOPE_STORE_UNAVAILABLE`, `INFERENCE_UNAVAILABLE`) and the `traceId`, which finds R&G's side of the call.
+3. A timeout on `re_extract` alone is usually the 100 s wait, not a fault of the remote: check R&G's own dashboard for inference latency.
+4. To stop users hitting it while it is fixed, turn the `tenders.ai-preview` flag off, or leave `LLM_ADAPTER` on the fixture, which hides the AI controls. Nothing else in the remote depends on R&G.
+5. A fault only on one environment after a deploy: check the shell's `/remotes/manifest.json` and the gateway route to R&G.
+
+### TenderAiCallErrorBudgetBurnSlow
+
+The same, slower: over 6% of R&G calls failed in both the last 6 hours and the last 30 minutes. Follow the fast-burn steps; there is time to find the operation and the `errorCode` before the budget is spent. A steady `QUOTA_EXHAUSTED` is not this alert (it is an answer, counted as `success`): see the actions' refused share on the dashboard.
 
 ### The metrics gate is red
 
