@@ -39,7 +39,7 @@ The advisory outcome and confidence show as given, else `—`; never pre-selecte
 
 ## Documents (C4)
 
-Upload / Replace click a hidden file input → `sha256Hex(file)` (Web Crypto, `shared/utilities/files.ts`) → `planDocumentUpload` (new `v1`, `Queued`) or `planDocumentReplacement` (quarantined only, next version) → `useEditableList` saves the list; `document_upload` / `document_replace` recorded. A result that arrives after unmount is dropped. The bytes go nowhere (no upload API).
+Upload / Replace click a hidden file input → `sha256Hex(file)` (Web Crypto, `shared/utilities/files.ts`) → for an upload, R-6 (`LlmPort.proposeRole`, the first 1,000,000 characters of text) proposes a role a person confirms (none, a refusal or a failure adds it with the default role) → `planDocumentUpload` (new `v1`, `Queued`) or `planDocumentReplacement` (quarantined only, next version) → `useEditableList` saves the list; `document_upload` / `document_replace` recorded. Each version also shows Ingestion's state through `describeIngestion` (fixture data); Set role and Retry processing are `planDocumentRole` / `planDocumentRetry` (`document_set_role`, `document_retry`). A result that arrives after unmount is dropped. The bytes go nowhere (no upload API).
 
 ## Clarifications, Stages (C13, C7)
 

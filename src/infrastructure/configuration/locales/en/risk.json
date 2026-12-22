@@ -30,5 +30,6 @@
   "risk.categoryContractual": "Contractual",
   "risk.categoryDelivery": "Delivery",
   "risk.currentDecision": "Recorded decision: {choice}",
-  "risk.decidedBy": "By {decider} · {at}"
+  "risk.decidedBy": "By {decider} · {at}",
+  "risk.evidenceTier": "Evidence"
 }

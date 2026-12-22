@@ -10,3 +10,10 @@ const SERVICE_UNAVAILABLE = await parseProblemResponse(mockProblem(PlatformProbl
 export function serviceUnavailable(): ProblemError {
   return new ProblemError(SERVICE_UNAVAILABLE)
 }
+
+/** An R&G problem (`errorCode`, `traceId`), parsed by the SDK as the browser would read it. */
+export async function rgProblem(errorCode: string, status: number): Promise<ProblemError> {
+  const body = { type: `https://errors.bcbp.io/retrieval-generation/${errorCode.toLowerCase().replaceAll('_', '-')}`, title: errorCode, status, errorCode, traceId: 'trace-123' }
+  const response = new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/problem+json' } })
+  return new ProblemError(await parseProblemResponse(response))
+}

@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import {
   ACTION_OUTCOMES,
+  LLM_OPERATIONS,
   LOAD_OUTCOMES,
   LOAD_RESOURCES,
   METRICS,
@@ -31,6 +32,8 @@ const VOCAB: Record<keyof typeof METRICS, Record<string, readonly string[]>> = {
   stepUpRequired: { action: STEP_UP_ACTIONS },
   loads: { resource: LOAD_RESOURCES, outcome: LOAD_OUTCOMES },
   loadDuration: { resource: LOAD_RESOURCES, outcome: LOAD_OUTCOMES },
+  llmCalls: { operation: LLM_OPERATIONS, outcome: LOAD_OUTCOMES },
+  llmCallDuration: { operation: LLM_OPERATIONS, outcome: LOAD_OUTCOMES },
 }
 type Contract = { name: string; labels: readonly string[]; vocab: Record<string, readonly string[]> }
 const byName = new Map<string, Contract>(Object.entries(METRICS).map(([key, m]) => [m.name, { ...m, vocab: VOCAB[key as keyof typeof METRICS] }]))
@@ -158,7 +161,7 @@ describe('SLOs', () => {
 
   it('are this remote\'s, in Sloth prometheus/v1', () => {
     expect(sloFile).toMatchObject({ version: 'prometheus/v1', service: 'tenders', labels: { domain: 'tender_management' } })
-    expect(sloFile.slos.map((s) => s.name).sort()).toEqual(['load-availability', 'load-latency'])
+    expect(sloFile.slos.map((s) => s.name).sort()).toEqual(['ai-call-availability', 'load-availability', 'load-latency'])
   })
 
   it('query only this remote\'s metrics, with their own labels and values', () => {
@@ -176,6 +179,12 @@ describe('SLOs', () => {
     expect(fast.expr).toContain(`(14.4 * ${budget})`)
     expect(slow.expr).toContain(`(6 * ${budget})`)
     expect(availability.alerting.name).toBe('TenderLoadErrorBudgetBurn')
+
+    const ai = sloFile.slos.find((s) => s.name === 'ai-call-availability')!
+    const aiBudget = Number((1 - ai.objective / 100).toFixed(6))
+    expect(alerts.find((a) => a.alert === 'TenderAiCallErrorBudgetBurnFast')!.expr).toContain(`(14.4 * ${aiBudget})`)
+    expect(alerts.find((a) => a.alert === 'TenderAiCallErrorBudgetBurnSlow')!.expr).toContain(`(6 * ${aiBudget})`)
+    expect(ai.alerting.name).toBe('TenderAiCallErrorBudgetBurn')
 
     const slowLoads = alerts.find((a) => a.alert === latency.alerting.name)!
     expect(slowLoads.expr).toContain('load_slow_ratio')

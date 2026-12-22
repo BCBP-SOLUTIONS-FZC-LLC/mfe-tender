@@ -7,7 +7,7 @@ sequenceDiagram
     participant OTel as /otel (OTLP)
 
     Page->>Port: recordAction(action, outcome) / recordStepUpRequired(action) / loadStarted(resource)
-    Note over Port: closed vocabularies: TENDER_ACTIONS (18), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (4), LOAD_OUTCOMES
+    Note over Port: closed vocabularies: TENDER_ACTIONS (23), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (8), LLM_OPERATIONS (6), LOAD_OUTCOMES
     Port->>Adapter: the injected adapter (TenderServicesProvider)
     Adapter->>Meter: look the instrument up per data point (never at module scope)
     alt the shell manifest lists tenders with ownerDomain tender_management

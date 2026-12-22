@@ -55,5 +55,19 @@
   "access.notActiveMember": "Only active members of the workspace can be granted access.",
   "access.forbidden": "You don't have permission to manage access to this tender.",
   "access.unavailable": "Access could not be updated right now. Try again shortly.",
-  "access.grantsUnavailable": "The access grants could not be loaded."
+  "access.grantsUnavailable": "The access grants could not be loaded.",
+  "access.aiTitle": "AI access diagnosis",
+  "access.aiDiagnostic": "Diagnostic — not the source of truth",
+  "access.aiFreshness": "As of {asOf}, refreshed within {seconds} s",
+  "access.aiNotProjected": "No grants have been projected for AI yet.",
+  "access.aiNone": "No one has AI access projected on this tender.",
+  "access.aiColSubject": "Subject",
+  "access.aiColLevel": "AI level",
+  "access.aiColSource": "Source",
+  "access.aiColProjected": "Projected",
+  "access.aiColExpires": "Expires",
+  "access.aiLevelAnswer": "Answer",
+  "access.aiLevelGenerate": "Generate",
+  "access.aiNoExpiry": "Never",
+  "access.aiEditHint": "Grants are changed above, through IAM's Tender ACL. This table only shows what the AI service last saw."
 }

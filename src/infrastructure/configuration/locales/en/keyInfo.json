@@ -33,5 +33,14 @@
   "keyInfo.noSource": "No source linked",
   "keyInfo.auditTrail": "Audit trail",
   "keyInfo.auditCorrectedBy": "→ corrected by {name}",
-  "keyInfo.selectField": "Select a field to highlight its source clause."
+  "keyInfo.selectField": "Select a field to highlight its source clause.",
+  "keyInfo.reextractAll": "Re-extract with AI",
+  "keyInfo.reextracting": "Re-extracting…",
+  "keyInfo.suggestionsReady": "New values are suggestions beside the current ones: accept each one you want.",
+  "keyInfo.suggested": "Suggested:",
+  "keyInfo.acceptSuggestion": "Accept",
+  "keyInfo.dismissSuggestion": "Dismiss",
+  "keyInfo.suggestionAccepted": "{label} updated from the suggestion.",
+  "keyInfo.reextractCancel": "Cancel",
+  "keyInfo.reextractCancelled": "Re-extraction cancelled. Your values are unchanged."
 }

@@ -21,7 +21,7 @@ interface Doc {
   components?: { schemas?: Record<string, Schema>; parameters?: Record<string, Json>; responses?: Record<string, Json> }
 }
 
-export const SERVICES = ['workflow-definition-service', 'workflow-execution-service', 'workflow-stream-gateway', 'iam-org-membership', 'iam-tender-acl', 'iam-user-profile'] as const
+export const SERVICES = ['workflow-definition-service', 'workflow-execution-service', 'workflow-stream-gateway', 'iam-org-membership', 'iam-tender-acl', 'iam-user-profile', 'llm-retrieval-generation'] as const
 export type Service = (typeof SERVICES)[number]
 
 /** OpenAPI 3.0's `nullable` without a `type` (an allOf) is invalid for Ajv: rewrite it as `null` or the schema. */
@@ -171,6 +171,19 @@ export function conformance(call: Captured, answer: { status: number; body?: unk
     out.push(...unknownKeys(doc, schema, answer.body, `answer ${answer.status}`).map((k) => `${k} is not in the Swagger`))
   } else if (schema && answer.status !== 204) out.push(`${answer.status} should carry a body`)
   return { service: hit.service, swaggerPath: hit.path, problems: out }
+}
+
+/** Whether a captured request's JSON body is what the operation's `requestBody` schema allows: valid, and no key it does not declare. */
+export function requestProblems(call: Captured): string[] {
+  const hit = findOperation(call.method, call.pathname)
+  const doc = docs.get(hit.service)!
+  const content = deref(doc, hit.op['requestBody'])?.['content'] as Record<string, { schema?: Json }> | undefined
+  const schema = content?.['application/json']?.schema
+  if (!schema) return call.body === undefined ? [] : [`${hit.method} ${hit.path} declares no JSON body`]
+  if (call.body === undefined) return []
+  const validate = validator(hit.service, schema)
+  const out = validate(call.body) ? [] : (validate.errors ?? []).map((e) => `request${e.instancePath} ${e.message}`)
+  return [...out, ...unknownKeys(doc, schema, call.body, 'request').map((k) => `${k} is not in the Swagger`)]
 }
 
 /** Replaces fetch: records each request and answers with what `reply` queued. */

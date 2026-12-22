@@ -52,7 +52,7 @@ Local development runs the standalone page at `http://localhost:5003`.
 
 ## Screens and actions overview
 
-**14 screens** under `/t/:slug/tenders` (C1, C2 and the 12 workspace tabs C3–C8, C12–C17), and **18 recorded actions** (`TENDER_ACTIONS` in `src/domain/events/tender-events.ts`, each counted as `tender_management_tenders_actions_total{action,outcome}`). Source of truth: `src/app/routes/index.tsx` for the screens, the pages under `src/presentation/pages/` for what each can change. Every write renders only behind a permission gate; the gates are UI hints and the APIs decide.
+**14 screens** under `/t/:slug/tenders` (C1, C2 and the 12 workspace tabs C3–C8, C12–C17), and **23 recorded actions** (`TENDER_ACTIONS` in `src/domain/events/tender-events.ts`, each counted as `tender_management_tenders_actions_total{action,outcome}`). Source of truth: `src/app/routes/index.tsx` for the screens, the pages under `src/presentation/pages/` for what each can change. Every write renders only behind a permission gate; the gates are UI hints and the APIs decide.
 
 **Gates:** `UpdateOnly` = `update:tender` and not a read-only tenant; `DeleteOnly` = `UpdateOnly` plus `delete:tender`; `StartWorkflowOnly` = `start:workflows` (Start and Change pickers); `ManageRunsOnly` = `manage:workflow-runs` (the Stage override); `ManageAccessOnly` = `manage:tender-access` (live access grants only); **step-up** = a login newer than the tenant's MFA window (`useStepUp`), else the action is held and counted in `step_up_required_total{action}`.
 
@@ -68,16 +68,16 @@ Local development runs the standalone page at `http://localhost:5003`.
 | # | Tab | Purpose | Writes (action → rule) | Gate |
 |---|---|---|---|---|
 | C3 | Overview (index) | Status, lifecycle rail, tasks, evidence; owner, workflow, outcome, withdrawal | `tender_withdraw` → `planWithdrawal`; owner, workflow and outcome through `reassignOwner`, `assignWorkflow`, `recordOutcome` (not counted) | `UpdateOnly`; withdraw `DeleteOnly` |
-| C4 | `documents` | Repository by role, parsing status, quarantine replacement | `document_upload` → `planDocumentUpload`, `document_replace` → `planDocumentReplacement` (`not-quarantined`); a real file, SHA-256 in the browser | `UpdateOnly` |
-| C5 | `key-information` | Key tender information with sources; correct, mark not applicable, re-extract | `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract` (not counted) | `UpdateOnly` |
-| C6 | `risk` | Advisory recommendation, risk matrix, evidence; the bid decision | `bid_decision` → `recordBidDecision` / `planBidDecision` (`choice-required`, `rationale-required`); decider = the signed-in approver | `UpdateOnly` + **step-up** |
+| C4 | `documents` | Repository by role, Ingestion index status, hold, quarantine reason and remedy | `document_upload` → `planDocumentUpload`, `document_replace` → `planDocumentReplacement` (`not-quarantined`), `document_set_role` → `planDocumentRole`, `document_retry` → `planDocumentRetry`; `describeIngestion` words each state; a real file, SHA-256 in the browser | `UpdateOnly` |
+| C5 | `key-information` | Key tender information with sources; correct, mark not applicable, re-extract with AI (R-4) as suggestions | `planKtiValue`, `planKtiOutcome`, `planKtiNotApplicable`, `planKtiReextract`, `planKtiSuggestions`, `planKtiAcceptSuggestion` (`kti_reextract`, `kti_accept_suggestion`) | `UpdateOnly`; Re-extract also `use:ai-drafting` |
+| C6 | `risk` | Advisory recommendation with its evidence tier, risk matrix; the bid decision | `bid_decision` → `recordBidDecision` / `planBidDecision` (`choice-required`, `rationale-required`); decider = the signed-in approver | `UpdateOnly` + **step-up** |
 | C7 | `stages`, `stages/:stageKey`, `stages/:stageKey/activity` | Per Stage: engine status, progress, workflow and version, assignees, pause reason, earlier runs, the progress graph, a start preview (workflow picker, steps, default people, Change; Start is still a fixture action), a run page and its activity; free-text assignee override | `stage_workflow_start` → `planWorkflowStart` (`stage-closed`), `stage_override` → `planStageOverride` | `UpdateOnly` |
-| C8 | `deliverables` | Deliverables per stage, evidence quality; Sections in Drafting | `deliverable_abandon` → `planDeliverableAbandon` | Abandon `DeleteOnly` |
-| C12 | `gaps` | Gaps with severity and links; resolve | `gap_resolve` → `planGapResolution` (`note-required`) | `UpdateOnly` |
+| C8 | `deliverables` | Deliverables per stage, evidence roll-up and section chips; Generate whole Deliverable (R-7, W-1) | `deliverable_abandon` → `planDeliverableAbandon`; `generation_start` → `planGeneration` (`not-generatable`, `run-live`) | Abandon `DeleteOnly`; Generate `use:ai-drafting` |
+| C12 | `gaps` | Gaps with severity and links, found-by AI and its gap report; resolve | `gap_resolve` → `planGapResolution` (`note-required`) | `UpdateOnly` |
 | C13 | `clarifications` | Raise, record the client's response, accept, follow up | `clarification_draft` → `planClarification`, `clarification_respond` → `planClarificationResponse`, `clarification_accept` → `planClarificationAcceptance` (`response-required`), `clarification_follow_up` → `planClarificationFollowUp` | `UpdateOnly` |
 | C14 | `decisions` | Decision timeline with filters; record a decision (`recordedBy` = the signed-in user) | `decision_record` → `planDecision` (`fields-required`) | `UpdateOnly` |
 | C15 | `submission` | Submission record and artifact integrity (read-only) | — | — |
-| C16 | `access` | Restriction and access grants | `access_restrict` → `restrictTender` / `planRestriction`, `access_grant` → `planAccessGrant` / `planGrantExpiry` (`expiry-invalid`; default expiry today + 90 days), `access_revoke` | `UpdateOnly` + **step-up**; revoke `DeleteOnly` + **step-up**. With `TENDER_ACCESS_ADAPTER = 'api'` the grants go to IAM's Tender ACL routes (TAC-1/2/3, no modify-expiry) behind `ManageAccessOnly` + **step-up**; default `fixture` |
+| C16 | `access` | Restriction and access grants; AI access diagnosis (P-1, P-3, `read:collection-grants`) | `access_restrict` → `restrictTender` / `planRestriction`, `access_grant` → `planAccessGrant` / `planGrantExpiry` (`expiry-invalid`; default expiry today + 90 days), `access_revoke` | `UpdateOnly` + **step-up**; revoke `DeleteOnly` + **step-up**. With `TENDER_ACCESS_ADAPTER = 'api'` the grants go to IAM's Tender ACL routes (TAC-1/2/3, no modify-expiry) behind `ManageAccessOnly` + **step-up**; default `fixture` |
 | C17 | `activity` | Activity feed (read-only) | — | — |
 
 Each screen also counts its loads in `loads_total{resource,outcome}` (`tender_list`, `tender_detail`, `intake`, `workspace_register`, `stage_runs`, `stage_activity`). Rules, failures and flows in detail: [LLD §6.3 and §7](./docs/lld/mfe-tender-lld.md#63-rules-domainrulestender-rulests); sequence diagrams: [ARCHITECTURE.md § Write flow](./ARCHITECTURE.md#write-flow).
@@ -552,7 +552,7 @@ The image takes `BUILD_VERSION` and `SOURCE_DATE_EPOCH` as build args. Nothing e
 
 ## Observability
 
-The shell starts telemetry for the page. This remote adds four Tier 3 metrics: screen loads (the availability and latency SLIs) and workflow usage. Names, labels, SLOs, rules, alerts and the dashboard are in [docs/observability.md](./docs/observability.md) and `monitoring/`.
+The shell starts telemetry for the page. This remote adds six Tier 3 metrics: screen loads and R&G calls (the availability and latency SLIs of each) and workflow usage. Names, labels, SLOs, rules, alerts and the dashboard are in [docs/observability.md](./docs/observability.md) and `monitoring/`.
 
 **Identity when the shell has loaded it.** `domain` `tender_management` (the shell manifest's `ownerDomain`), `service` `tenders`. `getServiceMeter` refuses any other owner. The standalone page's `initializeCore` identity is `mfe-tender` / `portal`, and it records no metrics.
 

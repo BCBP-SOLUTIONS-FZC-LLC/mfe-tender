@@ -66,6 +66,45 @@ groups:
           histogram_quantile(0.95,
             sum by (le, domain, service, environment, resource) (rate(tender_management_tenders_load_duration_seconds_bucket{outcome="success"}[15m])))
 
+      # ── AI availability SLI: calls to LLM Retrieval & Generation that ended in a system or transport fault ──
+      # (an answer such as a 403 or a 429 is `success`: see docs/observability.md § Metric inventory.)
+      - record: tender_management_tenders:llm_error_ratio:rate5m
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total{outcome="error"}[5m]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total[5m]))
+
+      - record: tender_management_tenders:llm_error_ratio:rate30m
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total{outcome="error"}[30m]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total[30m]))
+
+      - record: tender_management_tenders:llm_error_ratio:rate1h
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total{outcome="error"}[1h]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total[1h]))
+
+      - record: tender_management_tenders:llm_error_ratio:rate6h
+        expr: |
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total{outcome="error"}[6h]))
+            /
+          sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total[6h]))
+
+      # Traffic guard for the AI burn-rate alerts: R&G calls per second over the last hour.
+      - record: tender_management_tenders:llm_calls:rate1h
+        expr: sum by (domain, service, environment) (rate(tender_management_tenders_llm_calls_total[1h]))
+
+      # Per operation, for the dashboard and for finding which call fails.
+      - record: tender_management_tenders:llm_calls_by_operation:rate5m
+        expr: sum by (domain, service, environment, operation, outcome) (rate(tender_management_tenders_llm_calls_total[5m]))
+
+      - record: tender_management_tenders:llm_call_duration_seconds:p95_15m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, domain, service, environment, operation) (rate(tender_management_tenders_llm_call_duration_seconds_bucket{outcome="success"}[15m])))
+
       # ── Product usage (no SLO, no paging) ──
       - record: tender_management_tenders:actions:rate5m
         expr: sum by (domain, service, environment, action, outcome) (rate(tender_management_tenders_actions_total[5m]))
@@ -127,3 +166,36 @@ groups:
           summary: "Tender screens are loading slowly"
           description: "Over 10% of successful tender data loads in {{ $labels.environment }} took longer than 2 s over the last hour."
           runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderloadsslow"
+
+      # AI availability SLO 99% over 28 days (error budget 1%), the same multi-window burn rates as the loads. The
+      # traffic guard (>= 1 call a minute over the hour) keeps a quiet environment from paging on one failure. A starting
+      # point while the AI features sit behind the `tenders.ai-preview` flag on a fixture port; revisit it with real traffic.
+      - alert: TenderAiCallErrorBudgetBurnFast
+        expr: |
+          tender_management_tenders:llm_error_ratio:rate1h > (14.4 * 0.01)
+            and
+          tender_management_tenders:llm_error_ratio:rate5m > (14.4 * 0.01)
+            and
+          tender_management_tenders:llm_calls:rate1h > (1 / 60)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Calls to LLM Retrieval & Generation are failing fast enough to exhaust the monthly error budget"
+          description: "Over 14.4% of R&G calls in {{ $labels.environment }} failed with a system or transport fault in both the last hour and the last 5 minutes."
+          runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderaicallerrorbudgetburnfast"
+
+      - alert: TenderAiCallErrorBudgetBurnSlow
+        expr: |
+          tender_management_tenders:llm_error_ratio:rate6h > (6 * 0.01)
+            and
+          tender_management_tenders:llm_error_ratio:rate30m > (6 * 0.01)
+            and
+          tender_management_tenders:llm_calls:rate1h > (1 / 60)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Calls to LLM Retrieval & Generation are failing faster than the error budget allows"
+          description: "Over 6% of R&G calls in {{ $labels.environment }} failed with a system or transport fault in both the last 6 hours and the last 30 minutes."
+          runbook_url: "https://github.com/BCBP-SOLUTIONS-FZC-LLC/mfe-tender/blob/main/docs/observability.md#tenderaicallerrorbudgetburnslow"

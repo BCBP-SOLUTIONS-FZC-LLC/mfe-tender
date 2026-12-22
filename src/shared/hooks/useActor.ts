@@ -8,6 +8,11 @@ export function useActorName(): string {
   return user?.name ?? user?.email ?? t('user.default')
 }
 
+/** An Idempotency-Key: a full UUID, so two intents never share one. */
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID()
+}
+
 /** A client-side id for a row added before the backend assigns one. */
 export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`

@@ -13,6 +13,7 @@ import gaps from './locales/en/gaps.json'
 import intake from './locales/en/intake.json'
 import keyInfo from './locales/en/keyInfo.json'
 import list from './locales/en/list.json'
+import llm from './locales/en/llm.json'
 import overview from './locales/en/overview.json'
 import risk from './locales/en/risk.json'
 import runActivity from './locales/en/runActivity.json'
@@ -45,6 +46,7 @@ export const EN_MESSAGES: Record<string, string> = {
   ...submission,
   ...access,
   ...activity,
+  ...llm,
 }
 
 /** Registers the catalogs with the SDK runtime (once per runtime; tests start a fresh one each). */

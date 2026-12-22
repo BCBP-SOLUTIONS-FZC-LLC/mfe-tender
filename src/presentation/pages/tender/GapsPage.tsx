@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useRouteTemplate, useT } from '@bcbp-solutions-fzc-llc/frontend-sdk/react'
 import {
   Badge,
@@ -14,6 +15,7 @@ import {
 } from '../../components/ui'
 import { listGaps, planGapResolution } from '../../../application/use-cases/tender'
 import type { GapResolution } from '../../../domain/entities/tender'
+import { GapReportList } from '../../components/llm'
 import { UpdateOnly } from '../../features/tender/useTenderAccess'
 import { useEditableList } from '../../features/tender/useTenderData'
 import { useDraft } from '../../../shared/hooks/useDraft'
@@ -118,6 +120,19 @@ export default function GapsPage() {
                   <dt className="text-xs text-aura-muted">{t('gaps.detectionMethod')}</dt>
                   <dd className="m-0 mt-0.5">{selected.detectionMethod}</dd>
                 </div>
+                {selected.foundBy ? (
+                  <div>
+                    <dt className="text-xs text-aura-muted">
+                      {selected.foundBy === 'ai_precheck' ? t('llm.foundByPrecheck') : t('llm.foundByGeneration')}
+                    </dt>
+                    <dd className="m-0 mt-1">
+                      {selected.gapReport ? <GapReportList report={selected.gapReport} /> : null}
+                      <Link className="mt-2 inline-block text-sm font-medium text-[color:var(--aura-primary-ink)] underline" to="../documents">
+                        {t('llm.gapUpload')}
+                      </Link>
+                    </dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt className="text-xs text-aura-muted">{t('gaps.relatedField')}</dt>
                   <dd className="m-0 mt-0.5">{selected.linkedField ?? '—'}</dd>

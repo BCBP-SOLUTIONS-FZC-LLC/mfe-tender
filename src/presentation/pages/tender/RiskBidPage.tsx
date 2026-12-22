@@ -12,12 +12,13 @@ import {
   TextArea,
   formatWhen,
 } from '../../components/ui'
-import { listRisks, recordBidDecision } from '../../../application/use-cases/tender'
+import { listRisks, parseTier, recordBidDecision } from '../../../application/use-cases/tender'
 import { APP_ID } from '../../../shared/constants/app'
 import { UpdateOnly } from '../../features/tender/useTenderAccess'
 import { useReadFixture } from '../../features/tender/useTenderData'
 import { useDraft } from '../../../shared/hooks/useDraft'
 import type { BidChoice, RiskItem, TenderDetail } from '../../../domain/entities/tender'
+import { TierBadge } from '../../components/llm'
 import { useActorName } from '../../../shared/hooks/useActor'
 import { useTenderRepository, useTenderTelemetry } from '../../features/tender/services'
 
@@ -110,6 +111,9 @@ export default function RiskBidPage() {
       {message ? <MessageBanner tone="warning">{message}</MessageBanner> : null}
 
       <Panel title={t('risk.overallRecommendation')}>
+        <p className="m-0 mb-3 flex items-center gap-2 text-xs uppercase text-aura-muted">
+          {t('risk.evidenceTier')} <TierBadge tier={parseTier(tender.advisoryEvidenceTier)} />
+        </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <p className="m-0 text-xs uppercase text-aura-muted">{t('risk.advisoryOutcome')}</p>

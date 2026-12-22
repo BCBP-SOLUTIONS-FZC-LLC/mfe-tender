@@ -3,6 +3,7 @@ import type {
   AccessGrant,
   BidChoice,
   ClarificationItem,
+  DeliverableItem,
   GapItem,
   GapResolution,
   IntakeItem,
@@ -11,6 +12,8 @@ import type {
   StageWorkflow,
   TenderDocument,
 } from '../entities/tender'
+import type { ExtractionResult, StartGenerationInput } from '../entities/llm'
+import { canGenerateWhole, isRunLive } from './evidence-rules'
 import type { TenderPatch } from '../value-objects/tender-patch'
 
 export type RuleFailure =
@@ -20,6 +23,7 @@ export type RuleFailure =
   | 'fields-required'
   | 'choice-required'
   | 'rationale-required'
+  | 'no-recipient'
   | 'note-required'
   | 'question-required'
   | 'response-required'
@@ -27,6 +31,9 @@ export type RuleFailure =
   | 'expiry-invalid'
   | 'stage-closed'
   | 'not-quarantined'
+  | 'role-required'
+  | 'not-generatable'
+  | 'run-live'
 
 type Ok<T extends object = Record<string, never>> = { ok: true } & T
 type Err<F extends RuleFailure = RuleFailure> = { ok: false; failure: F }
@@ -304,15 +311,41 @@ export function planDocumentUpload(input: {
 export function planDocumentReplacement(
   doc: TenderDocument,
   file: { name: string; sha256: string },
-): Ok<{ patch: Pick<TenderDocument, 'name' | 'version' | 'parseStatus' | 'evidenceStatus' | 'sha256'> }> | Err<'not-quarantined' | 'fields-required'> {
+): Ok<{ patch: Pick<TenderDocument, 'name' | 'version' | 'parseStatus' | 'evidenceStatus' | 'sha256' | 'ingestion'> }> | Err<'not-quarantined' | 'fields-required'> {
   if (doc.parseStatus !== 'Quarantined') return { ok: false, failure: 'not-quarantined' }
   const name = text(file.name)
   if (!name || !file.sha256) return { ok: false, failure: 'fields-required' }
   const current = Number(doc.version.replace(/\D/g, '')) || 1
   return {
     ok: true,
-    patch: { name, version: `v${current + 1}`, parseStatus: 'Queued', evidenceStatus: 'Pending', sha256: file.sha256 },
+    patch: {
+      name,
+      version: `v${current + 1}`,
+      parseStatus: 'Queued',
+      evidenceStatus: 'Pending',
+      sha256: file.sha256,
+      ingestion: { state: 'received' },
+    },
   }
+}
+
+/** Sets the role of a version Ingestion quarantined as `out_of_taxonomy`, and queues it for processing again. */
+export function planDocumentRole(
+  doc: TenderDocument,
+  role: string,
+): Ok<{ patch: Pick<TenderDocument, 'role' | 'parseStatus' | 'ingestion'> }> | Err<'not-quarantined' | 'role-required'> {
+  if (doc.parseStatus !== 'Quarantined') return { ok: false, failure: 'not-quarantined' }
+  const chosen = text(role)
+  if (!chosen) return { ok: false, failure: 'role-required' }
+  return { ok: true, patch: { role: chosen, parseStatus: 'Queued', ingestion: { state: 'received' } } }
+}
+
+/** "Retry processing" on a quarantined version: Tender asks Ingestion to run it again; it goes back to `received`. */
+export function planDocumentRetry(
+  doc: TenderDocument,
+): Ok<{ patch: Pick<TenderDocument, 'parseStatus' | 'ingestion'> }> | Err<'not-quarantined'> {
+  if (doc.parseStatus !== 'Quarantined') return { ok: false, failure: 'not-quarantined' }
+  return { ok: true, patch: { parseStatus: 'Queued', ingestion: { state: 'received' } } }
 }
 
 /** The approver's own bid decision. The decider is the signed-in approver, never typed. */
@@ -347,4 +380,54 @@ export function planKtiNotApplicable(actor: string): Pick<KtiField, 'outcome' | 
 
 export function planKtiReextract(): Pick<KtiField, 'reextractQueued'> {
   return { reextractQueued: true }
+}
+
+/** Puts a new extraction's values beside the current ones as unaccepted suggestions. A value equal to the current one is no suggestion. */
+export function planKtiSuggestions(fields: readonly KtiField[], result: ExtractionResult): KtiField[] {
+  if (result.refused) return [...fields]
+  return fields.map((field) => {
+    const value = result.fields[field.id]?.['value']
+    if (typeof value !== 'string' || !value.trim() || value.trim() === field.value) return { ...field, reextractQueued: false }
+    return { ...field, reextractQueued: false, suggestion: { value: value.trim(), evidenceTier: result.tier } }
+  })
+}
+
+/** A person accepts one suggestion: it becomes the value, with the AI as extractor and the person's name on the correction. */
+export function planKtiAcceptSuggestion(field: KtiField, actor: string): Partial<KtiField> | undefined {
+  if (!field.suggestion) return undefined
+  return {
+    value: field.suggestion.value,
+    outcome: 'Found',
+    evidenceTier: field.suggestion.evidenceTier,
+    correctedBy: actor,
+    suggestion: undefined,
+  }
+}
+
+/** What Start sends: the Deliverable's own capability, its section types, and the people the run is for. */
+export function planGeneration(input: {
+  deliverable: DeliverableItem
+  tenderId: string
+  me: string
+  reviewers: readonly string[]
+  idempotencyKey: string
+  now: number
+}): Ok<{ request: StartGenerationInput; sectionTypes: string[] }> | Err<'not-generatable' | 'run-live' | 'no-recipient'> {
+  const { deliverable } = input
+  if (isRunLive(deliverable.liveRun, input.now)) return { ok: false, failure: 'run-live' }
+  if (!canGenerateWhole(deliverable.eligibility)) return { ok: false, failure: 'not-generatable' }
+  const ids = [...new Set([input.me, ...input.reviewers].filter(Boolean))].slice(0, 50)
+  if (ids.length === 0) return { ok: false, failure: 'no-recipient' }
+  return {
+    ok: true,
+    sectionTypes: [...new Set(deliverable.sections.map((s) => s.type))].slice(0, 100),
+    request: {
+      tenderId: input.tenderId,
+      capability: deliverable.capability,
+      targetRef: deliverable.id,
+      requestedMode: 'automation',
+      recipients: ids.map((id) => ({ kind: 'user' as const, id })),
+      idempotencyKey: input.idempotencyKey,
+    },
+  }
 }

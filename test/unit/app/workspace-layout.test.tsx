@@ -7,13 +7,14 @@ import { describe, expect, it, vi } from 'vitest'
 import TenderWorkspaceLayout from '../../../src/app/layouts/TenderWorkspaceLayout'
 import type { TenderRepository } from '../../../src/domain/repositories/tender-repository'
 import { fixtureTenderRepository } from '../../../src/infrastructure/api/fixture-tender-repository'
+import { fixtureLlm } from '../../../src/infrastructure/api/fixture-llm'
 import { TenderServicesProvider } from '../../../src/presentation/features/tender/services'
 import { serviceUnavailable } from '../../fixtures/problem'
 
 function renderWorkspace(repository: TenderRepository, tenderId: string) {
-  const telemetry = { recordAction: vi.fn(), recordStepUpRequired: vi.fn(), loadStarted: vi.fn(() => vi.fn()) }
+  const telemetry = { recordAction: vi.fn(), recordStepUpRequired: vi.fn(), loadStarted: vi.fn(() => vi.fn()), llmCallStarted: vi.fn(() => vi.fn()) }
   return render(
-    <TenderServicesProvider services={{ repository, telemetry }}>
+    <TenderServicesProvider services={{ repository, telemetry, llm: fixtureLlm }}>
       <MemoryRouter initialEntries={[`/tenders/${tenderId}`]}>
         <Routes>
           <Route path="/tenders/:tenderId" element={<TenderWorkspaceLayout />}>

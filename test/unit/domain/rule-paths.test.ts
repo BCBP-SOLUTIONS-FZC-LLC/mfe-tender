@@ -236,7 +236,7 @@ describe('access, decisions, clarifications, stages, deliverables', () => {
     const doc = { id: 'd1', name: 'old.pdf', version: 'v2', parseStatus: 'Quarantined' } as TenderDocument
     expect(planDocumentReplacement(doc, { name: 'new.pdf', sha256: 'cd' })).toEqual({
       ok: true,
-      patch: { name: 'new.pdf', version: 'v3', parseStatus: 'Queued', evidenceStatus: 'Pending', sha256: 'cd' },
+      patch: { name: 'new.pdf', version: 'v3', parseStatus: 'Queued', evidenceStatus: 'Pending', sha256: 'cd', ingestion: { state: 'received' } },
     })
     expect(planDocumentReplacement({ ...doc, version: 'draft' }, { name: 'n.pdf', sha256: 'cd' })).toMatchObject({ patch: { version: 'v2' } })
     expect(planDocumentReplacement({ ...doc, parseStatus: 'Indexed' }, { name: 'n.pdf', sha256: 'cd' })).toEqual({ ok: false, failure: 'not-quarantined' })

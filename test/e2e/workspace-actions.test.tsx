@@ -78,8 +78,9 @@ describe('workspace actions', { timeout: 20_000 }, () => {
     fireEvent.click(screen.getByRole('link', { name: 'Deliverables' }))
     fireEvent.click((await screen.findAllByRole('button', { name: 'Open Sections' }))[0]!)
     expect(screen.getByText(/mock deep link/)).toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Request generation' })[0]!)
-    expect(screen.getByText(/Automated generation requested/)).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Generate whole Deliverable' })[0]!)
+    expect(await screen.findByText('What each section needs before the AI writes it')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Abandon' })[0]!)
     fireEvent.change(screen.getByPlaceholderText('Reason…'), {
       target: { value: 'Out of scope' },
@@ -141,7 +142,8 @@ describe('workspace actions', { timeout: 20_000 }, () => {
 
   it('covers quarantined replace and risk validation paths', async () => {
     go('/t/demo/tenders/tnd-1001/documents')
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }))
+    // Several documents are quarantined in the fixtures (one per Ingestion reason): replace the first.
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Replace file' }))[0]!)
     fireEvent.change(screen.getByLabelText('Choose the replacement file'), {
       target: { files: [new File(['clean'], 'Clean-scan.pdf', { type: 'application/pdf' })] },
     })

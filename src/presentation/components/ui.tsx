@@ -195,16 +195,20 @@ export function SecondaryButton({
   children,
   onClick,
   disabled,
+  title,
 }: {
   children: ReactNode
   onClick?: () => void
   disabled?: boolean
+  /** Why the button is disabled, where that is the reason. */
+  title?: string
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={title}
       className={btnOutline}
     >
       {children}

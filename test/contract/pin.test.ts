@@ -10,11 +10,12 @@ const DIR = join(__dirname, 'swagger')
 const pin = JSON.parse(readFileSync(join(DIR, 'PIN.json'), 'utf8')) as { pinnedOn: string; files: Record<string, string> }
 
 describe('pinned Swagger', () => {
-  it('has exactly the three Workflow services and the three IAM services this remote reads', () => {
+  it('has exactly the three Workflow services, the three IAM services and R&G this remote reads', () => {
     expect(Object.keys(pin.files).sort()).toEqual([
       'iam-org-membership.yaml',
       'iam-tender-acl.yaml',
       'iam-user-profile.yaml',
+      'llm-retrieval-generation.yaml',
       'workflow-definition-service.yaml',
       'workflow-execution-service.yaml',
       'workflow-stream-gateway.yaml',

@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import type { TenderTelemetry } from '../../../domain/events/tender-events'
 import type { TenderPatch } from '../../../domain/value-objects/tender-patch'
+import type { LlmPort } from '../../../domain/repositories/llm-port'
 import type { TenderAccessPort } from '../../../domain/repositories/tender-access-port'
 import type { TenderRepository } from '../../../domain/repositories/tender-repository'
 
@@ -10,6 +11,8 @@ export type TenderServices = {
   telemetry: TenderTelemetry
   /** IAM's Tender ACL grants; absent where a test mounts only the repository. */
   access?: TenderAccessPort
+  /** R&G's calls: the extraction, role proposal, pre-flight, start and diagnosis ports (LLD §15 item 29). */
+  llm: LlmPort
 }
 
 const TenderServicesContext = createContext<TenderServices | null>(null)
@@ -33,6 +36,11 @@ export function useTenderRepository(): TenderRepository {
 /** The access-grants port; `live` says whether it is IAM's. */
 export function useTenderAccessPort(): TenderAccessPort | undefined {
   return useTenderServices().access
+}
+
+/** R&G's port. */
+export function useLlm(): LlmPort {
+  return useTenderServices().llm
 }
 
 /** Where tender action events go. */

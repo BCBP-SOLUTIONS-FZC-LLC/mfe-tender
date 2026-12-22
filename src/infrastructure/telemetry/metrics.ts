@@ -9,6 +9,7 @@ import { getLogger } from '@bcbp-solutions-fzc-llc/frontend-sdk/logging'
 import { getServiceMeter, type Counter, type Histogram } from '@bcbp-solutions-fzc-llc/frontend-sdk/metrics'
 import type {
   ActionOutcome,
+  LlmOperation,
   LoadOutcome,
   LoadResource,
   StepUpAction,
@@ -19,8 +20,8 @@ import { APP_ID } from '../../shared/constants/app'
 
 // The vocabularies are the domain's (domain/events/tender-events.ts). They are re-exported because this
 // file is the metric contract the inventory test and docs/observability.md read.
-export { ACTION_OUTCOMES, LOAD_OUTCOMES, LOAD_RESOURCES, STEP_UP_ACTIONS, TENDER_ACTIONS } from '../../domain/events/tender-events'
-export type { ActionOutcome, LoadOutcome, LoadResource, StepUpAction, TenderAction } from '../../domain/events/tender-events'
+export { ACTION_OUTCOMES, LLM_OPERATIONS, LOAD_OUTCOMES, LOAD_RESOURCES, STEP_UP_ACTIONS, TENDER_ACTIONS } from '../../domain/events/tender-events'
+export type { ActionOutcome, LlmOperation, LoadOutcome, LoadResource, StepUpAction, TenderAction } from '../../domain/events/tender-events'
 
 export const METRICS = {
   actions: {
@@ -43,9 +44,19 @@ export const METRICS = {
     help: 'Time from starting a screen data load to its result, by resource and outcome. The latency SLI.',
     labels: ['resource', 'outcome'],
   },
+  llmCalls: {
+    name: 'tender_management_tenders_llm_calls_total',
+    help: 'Calls this remote made to LLM Retrieval & Generation that finished, by operation and outcome (error for a system or transport fault: 5xx, timeout, network; an answer such as a 403 or 429 is success here). The availability SLI of the AI features.',
+    labels: ['operation', 'outcome'],
+  },
+  llmCallDuration: {
+    name: 'tender_management_tenders_llm_call_duration_seconds',
+    help: 'Time from starting a call to LLM Retrieval & Generation to its result, by operation and outcome. The latency SLI of the AI features.',
+    labels: ['operation', 'outcome'],
+  },
 } as const
 
-type TenderMetrics = { actions: Counter; stepUpRequired: Counter; loads: Counter; loadDuration: Histogram }
+type TenderMetrics = { actions: Counter; stepUpRequired: Counter; loads: Counter; loadDuration: Histogram; llmCalls: Counter; llmCallDuration: Histogram }
 
 /** Creates the instruments. Throws InvalidMetricError when a definition breaks the standard. */
 export function defineTenderMetrics(): TenderMetrics {
@@ -55,6 +66,8 @@ export function defineTenderMetrics(): TenderMetrics {
     stepUpRequired: meter.counter(METRICS.stepUpRequired.name, METRICS.stepUpRequired.help, METRICS.stepUpRequired.labels),
     loads: meter.counter(METRICS.loads.name, METRICS.loads.help, METRICS.loads.labels),
     loadDuration: meter.histogram(METRICS.loadDuration.name, METRICS.loadDuration.help, METRICS.loadDuration.labels),
+    llmCalls: meter.counter(METRICS.llmCalls.name, METRICS.llmCalls.help, METRICS.llmCalls.labels),
+    llmCallDuration: meter.histogram(METRICS.llmCallDuration.name, METRICS.llmCallDuration.help, METRICS.llmCallDuration.labels),
   }
 }
 
@@ -90,6 +103,25 @@ export function recordLoad(resource: LoadResource, outcome: LoadOutcome, seconds
   })
 }
 
+/** One finished R&G call: counted, and its duration observed, under the same operation and outcome. */
+export function recordLlmCall(operation: LlmOperation, outcome: LoadOutcome, seconds: number): void {
+  record((m) => {
+    m.llmCalls.add(1, { operation, outcome })
+    m.llmCallDuration.record(seconds, { operation, outcome })
+  })
+}
+
+/** Starts an R&G call's clock; the returned function records it once. `record` is recordLlmCall; a test passes its own. */
+export function llmCallStarted(operation: LlmOperation, record: typeof recordLlmCall = recordLlmCall): (outcome: LoadOutcome) => void {
+  const started = performance.now()
+  let done = false
+  return (outcome) => {
+    if (done) return
+    done = true
+    record(operation, outcome, (performance.now() - started) / 1000)
+  }
+}
+
 /**
  * Starts a load's clock; the returned function records it once (a second call is ignored). `record`
  * is recordLoad; a test passes its own to see the measured seconds.
@@ -105,4 +137,4 @@ export function loadStarted(resource: LoadResource, record: typeof recordLoad = 
 }
 
 /** The TenderTelemetry the composition root hands to presentation. */
-export const tenderTelemetry: TenderTelemetry = { recordAction, recordStepUpRequired, loadStarted }
+export const tenderTelemetry: TenderTelemetry = { recordAction, recordStepUpRequired, loadStarted, llmCallStarted }

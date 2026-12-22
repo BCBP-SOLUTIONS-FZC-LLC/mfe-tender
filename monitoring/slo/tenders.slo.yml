@@ -46,3 +46,19 @@ slos:
       ticket_alert:
         labels:
           severity: warning
+
+  - name: ai-call-availability
+    objective: 99
+    description: Calls to LLM Retrieval & Generation (re-extract, pre-flight, generation start, role proposal, access diagnosis) that finish without a 5xx, timeout or network fault, over 28 days. An answer such as a 403 or a 429 counts as success.
+    sli:
+      events:
+        error_query: sum by (environment) (rate(tender_management_tenders_llm_calls_total{outcome="error"}[{{.window}}]))
+        total_query: sum by (environment) (rate(tender_management_tenders_llm_calls_total[{{.window}}]))
+    alerting:
+      name: TenderAiCallErrorBudgetBurn
+      page_alert:
+        labels:
+          severity: critical
+      ticket_alert:
+        labels:
+          severity: warning

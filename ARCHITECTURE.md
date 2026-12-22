@@ -536,7 +536,7 @@ sequenceDiagram
 | Audit fields are the signed-in user | `useActorName()`: bid decider, grantor, restrictor, a decision's `recordedBy` |
 | One snapshot per write | `tender-edits.ts` replaces the patches object on each write, so `useSyncExternalStore` sees the change and an unchanged read returns the same object |
 | Signed-out writes do not fail | The SDK refuses the write; the adapter catches it; the change lasts until reload and the banner says so |
-| Every outcome is counted | `actions_total{action,outcome}` (18 actions) |
+| Every outcome is counted | `actions_total{action,outcome}` (23 actions) |
 
 ---
 
@@ -625,7 +625,7 @@ flowchart TD
 
 ## Observability
 
-The shell starts telemetry for the page. This remote adds four Tier 3 metrics: screen loads (the availability and latency SLIs) and workflow usage. Names, labels, the SLOs, the rules and the dashboard (`monitoring/`): [docs/observability.md](docs/observability.md).
+The shell starts telemetry for the page. This remote adds six Tier 3 metrics: screen loads and R&G calls (the availability and latency SLIs of each) and workflow usage. Names, labels, the SLOs, the rules and the dashboard (`monitoring/`): [docs/observability.md](docs/observability.md).
 
 > Source: [`docs/architecture/mermaid/observability-stack.mmd`](docs/architecture/mermaid/observability-stack.mmd)
 
@@ -675,7 +675,7 @@ sequenceDiagram
     participant OTel as /otel (OTLP)
 
     Page->>Port: recordAction(action, outcome) / recordStepUpRequired(action) / loadStarted(resource)
-    Note over Port: closed vocabularies: TENDER_ACTIONS (18), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (4), LOAD_OUTCOMES
+    Note over Port: closed vocabularies: TENDER_ACTIONS (23), ACTION_OUTCOMES, STEP_UP_ACTIONS (4), LOAD_RESOURCES (8), LLM_OPERATIONS (6), LOAD_OUTCOMES
     Port->>Adapter: the injected adapter (TenderServicesProvider)
     Adapter->>Meter: look the instrument up per data point (never at module scope)
     alt the shell manifest lists tenders with ownerDomain tender_management

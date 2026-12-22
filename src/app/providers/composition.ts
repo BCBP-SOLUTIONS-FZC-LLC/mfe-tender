@@ -2,6 +2,8 @@ import { createApiClient, type ApiClient } from '@bcbp-solutions-fzc-llc/fronten
 import { fixtureTenderRepository } from '../../infrastructure/api/fixture-tender-repository'
 import { fixtureEventSource, fixturePeople, fixtureStageStart, fixtureWorkflowCatalog, fixtureWorkflowRuns } from '../../infrastructure/api/fixture-workflow'
 import { fixtureTenderAccess } from '../../infrastructure/api/fixture-tender-access'
+import { fixtureLlm } from '../../infrastructure/api/fixture-llm'
+import { createRgAdapter } from '../../infrastructure/api/rg-client'
 import { createPeopleAdapter } from '../../infrastructure/api/iam-people'
 import { createTenderAccessAdapter } from '../../infrastructure/api/iam-tender-acl'
 import { createPollingEventSource } from '../../infrastructure/api/polling-event-source'
@@ -9,7 +11,9 @@ import { createWorkflowCatalogAdapter } from '../../infrastructure/api/workflow-
 import { createWorkflowRunAdapter } from '../../infrastructure/api/workflow-execution'
 import type { ApiScope } from '../../infrastructure/api/scope'
 import { tenderTelemetry } from '../../infrastructure/telemetry/metrics'
+import { observeLlm } from '../../infrastructure/telemetry/observed-llm'
 import type { TenderTelemetry } from '../../domain/events/tender-events'
+import type { LlmPort } from '../../domain/repositories/llm-port'
 import type { TenderAccessPort } from '../../domain/repositories/tender-access-port'
 import type { TenderRepository } from '../../domain/repositories/tender-repository'
 import type { PeoplePort, RunEventSource, StageStartPort, WorkflowCatalogPort, WorkflowRunPort } from '../../domain/repositories/workflow-ports'
@@ -21,11 +25,18 @@ export const tenderRepository: TenderRepository = fixtureTenderRepository
 /** Which adapter the Access page's grants use: fixtures until the IAM Tender ACL routes are switched on (LLD §15 item 25). */
 export const TENDER_ACCESS_ADAPTER: 'fixture' | 'api' = 'fixture'
 
+/**
+ * Which adapter the LLM calls use: fixtures until LLM-FE-Q1 settles whether the browser calls R&G directly and the
+ * Tender reads exist (LLD §15 item 29). The API adapter is built and contract-tested against the pinned R&G Swagger.
+ */
+export const LLM_ADAPTER: 'fixture' | 'api' = 'fixture'
+
 /** The adapters presentation is given, through TenderServicesProvider in app/routes/index.tsx. */
-export const tenderServices: { repository: TenderRepository; telemetry: TenderTelemetry; access: TenderAccessPort } = {
+export const tenderServices: { repository: TenderRepository; telemetry: TenderTelemetry; access: TenderAccessPort; llm: LlmPort } = {
   repository: tenderRepository,
   telemetry: tenderTelemetry,
   access: createTenderAccess(),
+  llm: observeLlm(createLlm(), tenderTelemetry),
 }
 
 export type WorkflowServices = {
@@ -86,4 +97,10 @@ export const workflowServices: WorkflowServices = createWorkflowServices()
 export function createTenderAccess(o: { adapter?: 'fixture' | 'api'; client?: ApiClient; tenantId?: () => string | undefined } = {}): TenderAccessPort {
   if ((o.adapter ?? TENDER_ACCESS_ADAPTER) !== 'api') return fixtureTenderAccess
   return createTenderAccessAdapter({ client: o.client ?? lazyApiClient(), tenantId: o.tenantId ?? (() => undefined) })
+}
+
+/** The R&G port the choice names; the API one reads nothing of its own: identity is the gateway's. */
+export function createLlm(o: { adapter?: 'fixture' | 'api'; client?: ApiClient; tenantId?: () => string | undefined } = {}): LlmPort {
+  if ((o.adapter ?? LLM_ADAPTER) !== 'api') return fixtureLlm
+  return createRgAdapter({ client: o.client ?? lazyApiClient(), tenantId: o.tenantId ?? (() => undefined) })
 }
